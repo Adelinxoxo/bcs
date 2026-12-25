@@ -1046,7 +1046,7 @@ export default class Bets extends ModuleInstance {
 
     /** Everything the player owns that can be worn as a restraint. */
     inventory(): SetItem[] {
-        return Asset.filter((a) => a.Group.Category === "Item" && a.Group.Family === Player.AssetFamily && a.Enable && a.Wear
+        return Asset.filter((a) => a.Group.Category === "Item" && a.Group.Family === Player.AssetFamily && a.Enable && a.Wear && !a.IsLock
             && !a.OwnerOnly && !a.LoverOnly && !a.FamilyOnly && InventoryAvailable(Player, a.Name, a.Group.Name))
             .map((a) => ({ group: a.Group.Name as AssetGroupItemName, asset: a.Name, name: a.Description, strict: false }));
     }

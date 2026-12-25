@@ -44,7 +44,7 @@ beforeEach(() => {
     player().Appearance = [];
     Object.assign(g, {
         AssetGet: (_f: string, group: string, name: string) => (name.startsWith("No") ? null
-            : { Name: name, Description: name, Group: { Name: group, Category: group.startsWith("Item") ? "Item" : "Appearance" } }),
+            : { Name: name, Description: name, IsLock: name.endsWith("Padlock"), Group: { Name: group, Category: group.startsWith("Item") ? "Item" : "Appearance" } }),
         InventoryGet: (_c: unknown, group: string) => worn.get(group) ?? null,
         InventoryWear: (_c: unknown, name: string, group: string, _col: unknown, _dif: unknown, _m: unknown, craft: object) => {
             const item = { Asset: { Name: name, Group: { Name: group } }, Craft: craft };
@@ -376,7 +376,7 @@ test("broken and oversized stakes never reach the table", () => {
     const bad: unknown[] = [
         null, { ...base, kind: "nope" }, { ...base, kind: "rules", rules: { "no.such.rule": {} } }, { ...base, who: 55, kind: "freedom" },
         { ...base, kind: "time", minutes: 0 }, { ...base, kind: "time", minutes: 1e9 }, { ...base, kind: "set", items: [] },
-        { ...base, kind: "set", items: [{ group: "Cloth", asset: "Dress" }] }, { ...base, kind: "set", items: [{ group: "ItemArms", asset: "Rope", craft: { Description: "x".repeat(50_000) } }] },
+        { ...base, kind: "set", items: [{ group: "Cloth", asset: "Dress" }] }, { ...base, kind: "set", items: [{ group: "ItemMisc", asset: "ExclusivePadlock" }] }, { ...base, kind: "set", items: [{ group: "ItemArms", asset: "Rope", craft: { Description: "x".repeat(50_000) } }] },
     ];
     for (const raw of bad) {
         assert.equal(cleanStake(raw, players), null, JSON.stringify(raw)?.slice(0, 80));

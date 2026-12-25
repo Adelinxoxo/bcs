@@ -134,7 +134,8 @@ export function cleanItems(raw: unknown): SetItem[] | null {
     for (const entry of raw as (Partial<SetItem> | null)[]) {
         const asset = entry && isText(entry.group, 40) && isText(entry.asset, 100)
             ? AssetGet("Female3DCG", entry.group, entry.asset as AssetName) : null;
-        if (!asset || asset.Group.Category !== "Item" || items.some((item) => item.group === entry!.group)) {
+        // A padlock worn as an item is never valid: the game would correct it again and again, forever
+        if (!asset || asset.IsLock || asset.Group.Category !== "Item" || items.some((item) => item.group === entry!.group)) {
             continue;
         }
         const { color, difficulty, property, craft } = entry!;
