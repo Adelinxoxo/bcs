@@ -70,7 +70,7 @@ function curse(event: Event): void {
         <div v-if="found.length > 0" class="flex max-h-52 flex-col overflow-y-auto">
             <button v-for="{ item, crafted } in found" :key="`${crafted}${item.group}${item.asset}${item.name}`" class="flex items-baseline gap-3 rounded px-2 py-1 text-left hover:bg-surface-hover" @click="add(item)">
                 <span class="min-w-0 flex-1 truncate">{{ item.name }}</span>
-                <span class="text-sm text-fg-dim">{{ crafted ? "Crafted, " : "" }}{{ placeName(item.group) }}</span>
+                <span class="text-sm text-fg-dim">{{ item.once ? "LSCG curse, " : crafted ? "Crafted, " : "" }}{{ placeName(item.group) }}</span>
             </button>
         </div>
         <p v-else-if="place || search" class="text-fg-dim">You own nothing like that.</p>

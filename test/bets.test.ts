@@ -4,6 +4,7 @@ import { OWN_WAY_OUT, SHOW_MS } from "@/modules/Bets";
 import type { TableEdit } from "@/modules/Bets";
 import { cleanStake, toss } from "@/system/bets/BetTypes";
 import type { Stake } from "@/system/bets/BetTypes";
+import { curseSleeps, hasOwnCurse } from "@/system/bets/Lscg";
 import { hex, sha256 } from "@/utils/Crypto";
 import { getChatroomCharacter } from "@/utils/BCSCharacter";
 import { DAY, HOUR } from "@/utils/Duration";
@@ -451,4 +452,66 @@ test("anything with somebody else's padlock on it stays, whatever was lost", asy
     bets.tick();
     assert.equal(worn.get("ItemArms"), locked);
     assert.equal(worn.get("ItemMouth")!.Asset.Name, "Gag");
+});
+
+const lscg = (more: object = {}): object => ({ CursedItemModule: { enabled: true, Vulnerable: true, CursedItems: [{ Name: "Bimbo Collar", Enabled: true }], ...more } });
+const craftSet = (who: number): TableEdit => ({
+    add: { kind: "set", name: "x", who, minutes: 60, items: [{ group: "ItemNeck", asset: "Collar", name: "Cursed Bimbo Collar", once: true, craft: { Name: "Cursed Bimbo Collar", MemberNumber: STRANGER } }] },
+});
+
+test("a craft with an LSCG curse goes on one time, keeps its maker, and the bet is paid", async () => {
+    await sitDown();
+    await put(craftSet(ME));
+    await play(false);
+    assert.equal(bets.Debts.length, 1);
+    later(SHOW_MS);
+    bets.tick();
+    assert.equal((worn.get("ItemNeck")!.Craft as { MemberNumber: number }).MemberNumber, STRANGER, "LSCG asks the maker for the outfit");
+    assert.equal(bets.Debts.length, 0);
+    // The curse is done and the item evaporates
+    worn.delete("ItemNeck");
+    later(HOUR);
+    bets.tick();
+    assert.equal(worn.has("ItemNeck"), false);
+});
+
+test("what an LSCG curse puts on is left alone, also where something else was lost before", async () => {
+    await sitDown();
+    await put(set(ME));
+    await play(false);
+    later(SHOW_MS);
+    bets.tick();
+    await put({ again: true });
+    await put(craftSet(ME));
+    await play(false);
+    later(SHOW_MS);
+    bets.tick();
+    const armbinder = { Asset: { Name: "Armbinder", Group: { Name: "ItemArms" } } };
+    worn.set("ItemArms", armbinder);
+    worn.delete("ItemNeck");
+    bets.tick();
+    const real = Date.now;
+    Date.now = () => real() + 60_000;
+    bets.tick();
+    bets.tick();
+    Date.now = real;
+    assert.equal(worn.get("ItemArms"), armbinder);
+    assert.equal(worn.get("ItemMouth")!.Asset.Name, "Gag", "the rest of the lost set holds");
+    assert.deepEqual(bets.Debts.map((debt) => debt.items.map((item) => item.group)), [["ItemMouth"]]);
+});
+
+test("only crafts with a working curse in LSCG count as cursed", () => {
+    const own = g.Player as unknown as { LSCG?: object };
+    const craft = { Name: "Cursed Bimbo Collar", Description: "" };
+    assert.equal(hasOwnCurse(craft), false, "no LSCG");
+    own.LSCG = lscg();
+    assert.equal(hasOwnCurse(craft), true);
+    assert.equal(hasOwnCurse({ Name: "Bimbo Collar", Description: "" }), false, "LSCG wants the word");
+    assert.equal(hasOwnCurse({ Name: "Bimbo Collar", Description: "This is enchanted!" }), true);
+    assert.equal(hasOwnCurse({ Name: "Cursed Rope", Description: "" }), false);
+    own.LSCG = lscg({ enabled: false });
+    assert.equal(hasOwnCurse(craft), false);
+    assert.match(curseSleeps(them, "T")!, /does not have LSCG/);
+    assert.match(curseSleeps(character(STRANGER, { LSCG: lscg({ Vulnerable: false }) }), "T")!, /switched off/);
+    assert.equal(curseSleeps(character(STRANGER, { LSCG: lscg() }), "T"), null);
 });

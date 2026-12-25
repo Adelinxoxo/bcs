@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, shallowRef } from "vue";
 import { useBcsVersion } from "@/ui/composables";
 import { LENGTHS, lengthText } from "@/system/bets/BetTypes";
 import type { SetItem, StakeKind } from "@/system/bets/BetTypes";
@@ -17,10 +17,11 @@ const bets = core.ModuleManager.getModule<Bets>("bets")!;
 const rules = core.ModuleManager.getModule<Rules>("rules")!;
 const mine = props.who === Player.MemberNumber;
 
-type Choice = "rule" | "preset" | Exclude<StakeKind, "rules">;
+type Choice = "rule" | "preset" | "craft" | Exclude<StakeKind, "rules">;
 const KINDS: { id: Choice; label: string; kind: StakeKind }[] = [
     { id: "rule", label: "Rules", kind: "rules" },
     { id: "preset", label: "A preset", kind: "rules" },
+    { id: "craft", label: "Crafted item", kind: "set" },
     { id: "set", label: "Restraints", kind: "set" },
     { id: "time", label: "Time", kind: "time" },
     { id: "double", label: "Double or nothing", kind: "double" },
@@ -58,7 +59,21 @@ const set = ref(bets.Sets.length > 0 ? 0 : -1);
 const picked = ref<{ items: SetItem[]; cursed?: SetItem["group"] }>({ items: [] });
 const hidden = ref(false);
 
-const ready = computed(() => kind.value !== null && (kind.value !== "rule" || chosen.value.length > 0) && (kind.value !== "set" || set.value >= 0 || picked.value.items.length > 0));
+/** The player's crafts, the ones with an LSCG curse first. */
+const crafts = bets.crafts().sort((a, b) => Number(b.once ?? false) - Number(a.once ?? false) || a.name.localeCompare(b.name));
+const craftSearch = ref("");
+const foundCrafts = computed(() => crafts.filter((item) => item.name.toLocaleLowerCase().includes(craftSearch.value.trim().toLocaleLowerCase())));
+const craft = shallowRef<SetItem | null>(null);
+
+const items = computed(() => (kind.value === "craft" ? craft.value ? [craft.value] : [] : kind.value === "set" ? (sets.value[set.value] ?? picked.value).items : []));
+/** An LSCG curse is paid the moment it is on, so it needs no time. */
+const timeless = computed(() => items.value.length > 0 && items.value.every((item) => item.once));
+const curseNote = computed(() => {
+    version.value;
+    return items.value.some((item) => item.once) ? bets.curseNote(props.who) : null;
+});
+
+const ready = computed(() => kind.value !== null && (kind.value !== "rule" || chosen.value.length > 0) && (kind.value !== "craft" || craft.value !== null) && (kind.value !== "set" || set.value >= 0 || picked.value.items.length > 0));
 
 function done(): void {
     const base = { who: props.who, minutes: Number(minutes.value) };
@@ -74,6 +89,9 @@ function done(): void {
             emit("add", { ...base, kind: "rules", name, rules: content });
             break;
         }
+        case "craft":
+            emit("add", { ...base, minutes: timeless.value ? 60 : base.minutes, kind: "set", name: craft.value!.name.slice(0, 60), items: items.value, hidden: hidden.value });
+            break;
         case "set": {
             const { items, cursed } = sets.value[set.value] ?? picked.value;
             const name = sets.value[set.value]?.name ?? (items.length === 1 ? items[0]!.name.slice(0, 60) : `${items[0]!.name.slice(0, 40)} and more`);
@@ -117,22 +135,44 @@ function done(): void {
             </select>
             <span class="text-sm text-fg-dim">{{ presets[preset]!.description }}</span>
         </label>
+        <template v-else-if="kind === 'craft'">
+            <p v-if="crafts.length === 0" class="text-fg-dim">You have no crafted items to wear.</p>
+            <template v-else>
+                <input v-model="craftSearch" type="text" placeholder="Find one of your crafts" aria-label="Find one of your crafts">
+                <div class="flex max-h-52 flex-col overflow-y-auto">
+                    <button
+                        v-for="(item, i) in foundCrafts"
+                        :key="i"
+                        class="flex items-baseline gap-3 rounded px-2 py-1 text-left hover:bg-surface-hover"
+                        :class="{ 'bg-surface-hover font-semibold': craft === item }"
+                        :aria-pressed="craft === item"
+                        @click="craft = item"
+                    >
+                        <span class="min-w-0 flex-1 truncate">{{ item.name }}</span>
+                        <span v-if="item.once" class="text-sm text-accent">LSCG curse</span>
+                    </button>
+                </div>
+            </template>
+        </template>
         <template v-else-if="kind === 'set'">
                 <select v-if="sets.length > 0" v-model="set" aria-label="Set of restraints">
                     <option :value="-1">Pick items now</option>
                     <option v-for="(s, i) in sets" :key="s.id" :value="i">{{ s.name }} ({{ s.items.length }} items{{ s.cursed ? ", cursed" : "" }})</option>
                 </select>
                 <ItemsEditor v-if="set === -1" :items="picked.items" :cursed="picked.cursed" @change="(items, cursed) => picked = { items, cursed }" />
-                <label class="flex cursor-pointer items-center gap-3">
-                    <input v-model="hidden" type="checkbox" role="switch">
-                    <span>Keep it a mystery until it is lost</span>
-                </label>
         </template>
         <p v-else-if="kind === 'time'" class="text-fg-dim">Everything with a timer on {{ mine ? "you" : "them" }} lasts that much longer when {{ mine ? "you lose" : "they lose" }}, and that much shorter when {{ mine ? "you win" : "they win" }}.</p>
         <p v-else-if="kind === 'double'" class="text-fg-dim">What {{ mine ? "you still owe" : "they still owe you" }} from earlier bets lasts twice as long when {{ mine ? "you lose" : "they lose" }}, and is over when {{ mine ? "you win" : "they win" }}.</p>
         <p v-else-if="kind === 'freedom'" style="color: var(--bcs-owner);">{{ mine ? "If you lose, you become their submissive." : "If they lose, they become your submissive." }} It starts as a trial, as always in the club.</p>
 
-        <label v-if="kind && !['double', 'freedom'].includes(kind)" class="flex items-center gap-3">
+        <label v-if="kind === 'craft' || kind === 'set'" class="flex cursor-pointer items-center gap-3">
+            <input v-model="hidden" type="checkbox" role="switch">
+            <span>Keep it a mystery until it is lost</span>
+        </label>
+        <p v-if="curseNote" style="color: var(--bcs-owner);">{{ curseNote }}</p>
+        <p v-else-if="timeless" class="text-fg-dim">It is put on one time. After that the curse does its work, and the bet is paid.</p>
+
+        <label v-if="kind && !timeless && !['double', 'freedom'].includes(kind)" class="flex items-center gap-3">
             <span>{{ kind === "time" ? "How much" : "How long" }}</span>
             <select v-model="minutes">
                 <option v-for="length in LENGTHS.filter((l) => kind !== 'time' || l.minutes > 0)" :key="length.minutes" :value="length.minutes">{{ kind === "time" ? lengthText(length.minutes) : length.label }}</option>

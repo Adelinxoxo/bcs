@@ -9,6 +9,7 @@ import type { BCSCharacter } from "@/utils/BCSCharacter";
 import { jsonClone } from "@/utils/BCUtils";
 import { hex, sha256 } from "@/utils/Crypto";
 import { DAY, MINUTE } from "@/utils/Duration";
+import { curseSleeps, hasOwnCurse, looksCursed } from "@/system/bets/Lscg";
 import { MAX_STAKES, cleanItems, cleanStake, stakeText, toss } from "@/system/bets/BetTypes";
 import type { Game, Outcome, RestraintSet, SetItem, Stake } from "@/system/bets/BetTypes";
 import { captureItemSpec } from "@/system/curses/CurseTypes";
@@ -31,6 +32,8 @@ const ROLLING_LASTS = 30_000;
 export const SHOW_MS = 3200;
 /** From the cursed piece to the rest of the set. */
 const CURSE_WAITS = 6000;
+/** LSCG looks for new cursed crafts every 5 seconds and then asks their maker. */
+const CURSE_STARTS = 20_000;
 /** Something lost without an end can be ended by the loser after this long. */
 export const OWN_WAY_OUT = 7 * DAY;
 const RESTORE_COOLDOWN = 4000;
@@ -125,6 +128,9 @@ export default class Bets extends ModuleInstance {
         Reference: "bets",
         MenuString: "Bets",
     };
+
+    /** The LSCG craft that was put on last, while it may still be spreading. */
+    private spreading: { group: AssetGroupItemName; craft: string; until: number } | null = null;
 
     override get Permissions(): PermissionDefinition[] {
         return [{ id: "bets.join", label: "Ask me for a bet", defaultRole: Role.Public, defaultSelf: true }];
@@ -850,7 +856,52 @@ export default class Bets extends ModuleInstance {
         return null;
     }
 
+    /** While an LSCG curse spreads, what it puts on stays: a lost item in the same place gives way for good. */
+    private giveWay(): void {
+        const spreading = this.spreading;
+        if (!spreading) {
+            return;
+        }
+        const key = InventoryGet(Player, spreading.group);
+        if (Date.now() > spreading.until && !(key?.Craft && key.Craft.Name === spreading.craft)) {
+            this.spreading = null;
+            return;
+        }
+        const replaced = this.Debts.flatMap((debt) => debt.items).filter((item) => {
+            const worn = InventoryGet(Player, item.group);
+            return !item.once && worn && worn.Asset.Name !== item.asset && !this.untouchable(worn);
+        });
+        if (replaced.length > 0) {
+            this.Data.debts = this.Debts.map((debt) => ({ ...debt, items: debt.items.filter((item) => !replaced.includes(item)) }))
+                .filter((debt) => debt.items.length > 0 || Object.keys(debt.rules).length > 0);
+            this.changed();
+        }
+    }
+
+    /** An LSCG craft is on: that part of the bet is paid, whatever happens to the item now. */
+    private paidOnce(piece: SetItem): void {
+        this.spreading = { group: piece.group, craft: piece.craft?.Name ?? piece.name, until: Date.now() + CURSE_STARTS };
+        const debt = this.Debts.find((d) => d.items.includes(piece));
+        if (!debt) {
+            return;
+        }
+        const items = debt.items.filter((item) => item !== piece);
+        const rest: Debt = { ...debt, items };
+        if (debt.cursed === piece.group) {
+            delete rest.cursed;
+        }
+        const paid = items.length === 0 && Object.keys(debt.rules).length === 0;
+        this.Data.debts = this.Debts.flatMap((d) => (d !== debt ? [d] : paid ? [] : [rest]));
+        if (paid) {
+            const text = `"${piece.name}" is on you now, so your bet with ${debt.winnerName} is paid.`;
+            BCSNotifyPlayer(text);
+            this.record(text);
+        }
+        this.changed();
+    }
+
     private holdRestraints(): void {
+        this.giveWay();
         const curses = this.ModuleManager.getModule<Curses>("curses");
         const now = Date.now();
         for (const group of new Set(this.Debts.flatMap((debt) => debt.items.map((item) => item.group)))) {
@@ -865,7 +916,7 @@ export default class Bets extends ModuleInstance {
                 continue;
             }
             const worn = InventoryGet(Player, group);
-            if (worn?.Asset.Name === piece.asset) {
+            if (worn?.Asset.Name === piece.asset && !piece.once) {
                 state.row = 0;
                 continue;
             }
@@ -882,17 +933,19 @@ export default class Bets extends ModuleInstance {
                 warn(`The lost item on ${group} does not hold, trying again in a minute`);
                 continue;
             }
-            this.putOn(piece);
+            if (this.putOn(piece) && piece.once) {
+                this.paidOnce(piece);
+            }
         }
         this.refreshLooks();
     }
 
-    private putOn(piece: SetItem): void {
+    private putOn(piece: SetItem): boolean {
         const item = InventoryWear(Player, piece.asset as AssetName, piece.group, piece.color ?? null, piece.difficulty ?? null,
             this.me, piece.craft ?? null, false);
         if (!item) {
             warn(`The lost item ${piece.asset} cannot be worn on ${piece.group}`);
-            return;
+            return false;
         }
         if (piece.property !== undefined) {
             item.Property = jsonClone(piece.property);
@@ -903,6 +956,7 @@ export default class Bets extends ModuleInstance {
             InventoryCraft(Player, Player, piece.group, piece.craft, false);
         }
         this.dirty = true;
+        return true;
     }
 
     /** One update for everything that changed: many at once would flood the server. */
@@ -934,6 +988,12 @@ export default class Bets extends ModuleInstance {
         }
     }
 
+    /** Why an LSCG curse would do nothing on this player, or null. */
+    curseNote(member: number): string | null {
+        const character = member === this.me ? Player : FindCharacterInRoom(member, { Name: false, Nickname: false });
+        return character ? curseSleeps(character, member === this.me ? this.myName : this.Other?.name ?? character.Name) : null;
+    }
+
     // --- Saved sets ---
 
     get Sets(): RestraintSet[] {
@@ -944,7 +1004,10 @@ export default class Bets extends ModuleInstance {
     saveWorn(from: Character, name: string): RestraintSet | null {
         const items = cleanItems(from.Appearance
             .filter((item) => item.Asset.Group.Category === "Item")
-            .map((item) => ({ ...captureItemSpec(item, false), group: item.Asset.Group.Name })));
+            .map((item) => ({
+                ...captureItemSpec(item, false), group: item.Asset.Group.Name,
+                once: item.Craft && (item.Craft.MemberNumber === this.me ? hasOwnCurse(item.Craft) : looksCursed(item.Craft)),
+            })));
         return items ? this.saveSet(name, items) : null;
     }
 
@@ -976,7 +1039,7 @@ export default class Bets extends ModuleInstance {
             const asset = craft && Asset.find((a) => a.Name === craft.Item && a.Group.Category === "Item" && a.Group.Family === Player.AssetFamily);
             return craft && asset ? cleanItems([{
                 group: asset.Group.Name, asset: asset.Name, name: craft.Name || asset.Description, color: craft.Color ? craft.Color.split(",") : undefined,
-                craft: { ...craft, MemberNumber: this.me, MemberName: this.myName },
+                craft: { ...craft, MemberNumber: this.me, MemberName: this.myName }, once: hasOwnCurse(craft),
             }]) ?? [] : [];
         });
     }

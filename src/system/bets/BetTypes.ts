@@ -19,6 +19,8 @@ export const GAMES: readonly { id: Game; label: string }[] = [
 /** One piece of a set of restraints. */
 export interface SetItem extends CurseItemSpec {
     group: AssetGroupItemName;
+    /** A cursed craft of LSCG: put on one time, and then it is LSCG's business */
+    once?: boolean;
 }
 
 /** Restraints saved to bet with. */
@@ -92,8 +94,13 @@ export function stakeText(stake: Stake, open: boolean, own = false, lost = false
             return `${count === 1 ? `the rule "${stake.name}"` : `"${stake.name}" (${count} rules)`}, ${howLong(stake.minutes)}`;
         }
         case "set": {
+            // An LSCG curse has no time: it is paid the moment it is on
+            const once = stake.items.every((item) => item.once);
             if (stake.hidden && !open) {
-                return `a mystery item, ${howLong(stake.minutes)}`;
+                return once ? "a mystery item" : `a mystery item, ${howLong(stake.minutes)}`;
+            }
+            if (once) {
+                return `${stake.items.map((item) => `"${item.name}"`).join(" and ")}, with an LSCG curse on it`;
             }
             const count = `${stake.items.length} item${stake.items.length === 1 ? "" : "s"}`;
             const cursed = stake.items.find((item) => item.group === stake.cursed);
@@ -140,6 +147,7 @@ export function cleanItems(raw: unknown): SetItem[] | null {
             difficulty: typeof difficulty === "number" ? difficulty : undefined,
             property: stripLockState(property),
             craft: typeof craft === "object" && craft !== null ? craft : undefined,
+            once: entry!.once === true && typeof craft === "object" && craft !== null ? true : undefined,
         }));
     }
     return items.length > 0 ? items : null;
