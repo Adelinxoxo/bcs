@@ -196,27 +196,14 @@ export default class TextCommands extends ModuleInstance {
         },
         {
             name: "menu",
-            description: "Open the BCS window - yours, or someone's (menu [member number])",
-            handler: (args) => {
+            description: "Open your own BCS window",
+            handler: () => {
                 const gui = this.ModuleManager.getModule<GUIModule>("gui");
                 if (!gui) {
                     return;
                 }
-                const raw = (args[0] ?? "").trim();
-                if (raw === "") {
-                    if (!gui.openModalMenu()) {
-                        this.reply("Could not open the BCS window.");
-                    }
-                    return;
-                }
-                const member = Number.parseInt(raw, 10);
-                if (!Number.isInteger(member) || member < 0) {
-                    this.reply("Usage: /bcs menu [member number]");
-                    return;
-                }
-                const error = gui.openRemoteMenu(member);
-                if (error !== null) {
-                    this.reply(`Cannot open the BCS menu of #${member} - ${EscapeHtml(error)}.`);
+                if (!gui.openModalMenu()) {
+                    this.reply("Could not open the BCS window.");
                 }
             },
         },

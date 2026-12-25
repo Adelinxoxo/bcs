@@ -44,6 +44,8 @@ export class UIWindow {
     /** Reactive for the Vue chrome. */
     readonly minimized = ref(false);
     readonly maximized = ref(false);
+    /** Light colours are on (dark is the default). */
+    readonly light = ref(false);
 
     /** Member number whose BCS this window shows; null = the player's own. */
     private readonly viewingMember = ref<number | null>(null);
@@ -58,7 +60,7 @@ export class UIWindow {
         return this.viewingMember.value;
     }
 
-    /** Switches the open window to another person (null = the player's own BCS). */
+    /** Moves the open window to another person (null = the player's own BCS). */
     view(member: number | null): void {
         this.viewingMember.value = member;
         this.nav?.home();
@@ -228,7 +230,8 @@ export class UIWindow {
     /** Applies the light/dark fallback (Themed's palette wins regardless). */
     applyTheme(): void {
         const theme = this.core.ModuleManager.getModule<Core>("core")?.getSetting<string>("uiTheme");
-        this.host?.classList.toggle("bcs-light", theme === "Light");
+        this.light.value = theme === "Light";
+        this.host?.classList.toggle("bcs-light", this.light.value);
         this.ensureReadableTokens();
     }
 
@@ -415,7 +418,7 @@ export class UIWindow {
     private clampRect(rect: WindowRect | null): WindowRect {
         const vw = window.innerWidth;
         const vh = window.innerHeight;
-        const w = Math.min(Math.max(rect?.w ?? Math.min(1080, vw - 60), MIN_W), Math.max(MIN_W, vw - 20));
+        const w = Math.min(Math.max(rect?.w ?? Math.min(940, vw - 60), MIN_W), Math.max(MIN_W, vw - 20));
         const h = Math.min(Math.max(rect?.h ?? Math.min(740, vh - 60), MIN_H), Math.max(MIN_H, vh - 20));
         const x = Math.min(Math.max(rect?.x ?? (vw - w) / 2, 0), Math.max(0, vw - 120));
         const y = Math.min(Math.max(rect?.y ?? (vh - h) / 2, 0), Math.max(0, vh - 44));

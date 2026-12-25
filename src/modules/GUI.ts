@@ -59,7 +59,12 @@ export class GUI extends ModuleInstance {
         }];
     }
 
-    /** Opens (or focuses) the BCS window - own BCS, or another member's. */
+    /**
+     * Opens (or focuses) the BCS window - own BCS, or another member's.
+     * Someone else's opens from their profile only. No list of people and no
+     * command by number: walking through a room to change everyone should not
+     * be quick.
+     */
     openWindow(member?: number): void {
         if (!this.uiWindow) {
             this.uiWindow = new UIWindow(this.Core);
@@ -102,46 +107,6 @@ export class GUI extends ModuleInstance {
         }
         this.openWindow();
         return true;
-    }
-
-    /** Why this person's BCS cannot be shown right now (null member = the player's own), or null when it can. */
-    viewRefusal(member: number | null): string | null {
-        const character = member === null ? null : getChatroomCharacter(member);
-        if (member === null || character?.isPlayer()) {
-            return this.hardcoreSelfBlocked() ? "Your hands are bound, so you can't open your own BCS." : null;
-        }
-        if (!character) {
-            return "They are not in this room.";
-        }
-        if (character.BCSVersion === null) {
-            return "They don't use BCS.";
-        }
-        const reason = this.remoteViewBlockReason(character);
-        return reason === null ? null : `You can't open their BCS: ${reason}.`;
-    }
-
-    /**
-     * Opens another member's BCS menu by number (the /bcs menu <number>
-     * path) - same gates as clicking the info-sheet button. Returns an
-     * error to show, or null when the window opened.
-     */
-    openRemoteMenu(member: number): string | null {
-        const character = getChatroomCharacter(member);
-        if (!character) {
-            return "they are not in this room";
-        }
-        if (character.isPlayer()) {
-            return this.openModalMenu() ? null : "your hands are bound (hardcore mode)";
-        }
-        if (character.BCSVersion === null) {
-            return "they do not run BCS";
-        }
-        const reason = this.remoteViewBlockReason(character);
-        if (reason !== null) {
-            return reason;
-        }
-        this.openWindow(member);
-        return null;
     }
 
     /** Opens the own window directly on the Rooms screen (room-editor entry point). */
