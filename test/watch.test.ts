@@ -94,7 +94,10 @@ test("the owner's BCS counts how long someone is here without BCS, and starts an
     run(30, 4);
     assert.equal(missing(), undefined, "so does a computer that slept");
     run(34, 2);
-    assert.notEqual(missing(), undefined);
+    const first = missing();
+    assert.notEqual(first, undefined);
+    run(60, 20);
+    assert.deepEqual(missing(), first, "a second visit does not push the first one out");
 });
 
 // --- The save ---

@@ -151,6 +151,8 @@ export default class Watch extends ModuleInstance {
     /** Since when they are in this room, as far as this client saw. */
     private readonly here = new Map<number, number>();
     private readonly answered = new Set<number>();
+    /** Which visit without BCS the player was told about already */
+    private readonly told = new Map<number, number>();
     private lastTick = 0;
 
     private forget(member?: number): void {
@@ -211,9 +213,12 @@ export default class Watch extends ModuleInstance {
             }
             const silent = now - since;
             if (silent >= SILENT_AFTER) {
-                const before = charge.missing?.from === since;
-                this.charges[member] = { ...charge, missing: { from: since, to: now } };
-                if (!before) {
+                // An earlier visit that was not reported yet stays the one to report
+                if (!charge.missing || charge.missing.from === since) {
+                    this.charges[member] = { ...charge, missing: { from: since, to: now } };
+                }
+                if (this.told.get(member) !== since) {
+                    this.told.set(member, since);
                     BCSNotifyPlayer(`${charge.name} has been here for ${duration(silent)} without BCS.`);
                 }
             } else if (silent >= ASK_AGAIN_AFTER) {
