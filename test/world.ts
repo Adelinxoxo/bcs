@@ -59,10 +59,10 @@ export function command(member: number, action: string, rule: string, value: unk
     }).applyRemoteCommand(person(member), member, { action, rule, value, name });
 }
 
-export function runHook(name: string, args: unknown[]): boolean {
+export function runHook(name: string, args: unknown[], game: () => void = () => {}): boolean {
     let reached = false;
     const chain = (hooks[name] ?? []).reduceRight<(a: unknown[]) => unknown>(
-        (next, hook) => (a) => hook(a, next), () => { reached = true; });
+        (next, hook) => (a) => hook(a, next), () => { reached = true; game(); });
     chain(args);
     return reached;
 }

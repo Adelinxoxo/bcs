@@ -7,7 +7,7 @@ import type { Stake } from "@/system/bets/BetTypes";
 import { hex, sha256 } from "@/utils/Crypto";
 import { getChatroomCharacter } from "@/utils/BCSCharacter";
 import { DAY, HOUR } from "@/utils/Duration";
-import { ME, OWNER, STRANGER, SUMMON, TALK, bets, command, core, eternal, g, openToAll, rules, sent, authority } from "./world";
+import { ME, OWNER, STRANGER, SUMMON, TALK, bets, command, core, eternal, g, openToAll, rules, runHook, sent, authority } from "./world";
 
 type Said = { message: string; action?: string; [key: string]: unknown };
 const said = (action: string): Said[] => sent.map((m) => m.data.Dictionary as Said)
@@ -31,6 +31,7 @@ let blocked: string[];
 
 beforeEach(() => {
     core.Data.firstRun = false;
+    bets.Load();
     them = character(STRANGER);
     g.ChatRoomCharacter = [g.Player, them];
     g.ServerPlayerIsInChatRoom = () => true;
@@ -391,4 +392,63 @@ test("walking out in the middle ends the bet without a loss", async () => {
     assert.equal(bets.Table, null);
     assert.equal(bets.Debts.length, 0);
     assert.equal(eternal.Collar, null);
+});
+
+const ownerChanges = (by: number, change: () => void): void => {
+    runHook("ChatRoomSyncItem", [{ Source: by }], change);
+};
+
+test("what the owner takes off by hand stays off, what others take off comes back", async () => {
+    await sitDown();
+    await put(set(ME));
+    await play(false);
+    later(SHOW_MS);
+    bets.tick();
+    assert.equal(worn.size, 2);
+    ownerChanges(50, () => worn.delete("ItemArms"));
+    assert.equal(bets.Debts[0]!.items.length, 2);
+    worn.set("ItemArms", { Asset: { Name: "Rope", Group: { Name: "ItemArms" } } });
+    ownerChanges(OWNER, () => worn.delete("ItemArms"));
+    assert.deepEqual(bets.Debts[0]!.items.map((item) => item.group), ["ItemMouth"]);
+    ownerChanges(OWNER, () => worn.delete("ItemMouth"));
+    assert.equal(bets.Debts.length, 0);
+    bets.tick();
+    assert.equal(worn.size, 0);
+});
+
+test("an owner who takes the cursed piece off in time breaks the curse", async () => {
+    await sitDown();
+    await put(set(ME, { cursed: "ItemArms" }));
+    await play(false);
+    later(SHOW_MS);
+    bets.tick();
+    assert.equal(worn.size, 1);
+    ownerChanges(OWNER, () => worn.delete("ItemArms"));
+    assert.equal(bets.Debts.length, 0);
+});
+
+test("only the owner can end everything at once, in the middle of a bet too", async () => {
+    await sitDown();
+    await put(rule(ME));
+    await put(set(ME));
+    await play(false);
+    await put({ again: true });
+    await receive({ action: "stopAll" });
+    assert.equal(bets.Debts.length, 2);
+    await receive({ action: "stopAll" }, character(OWNER));
+    assert.equal(bets.Table, null);
+    assert.equal(bets.Debts.length, 0);
+    assert.equal(rules.peekRuleState(TALK).active, false);
+});
+
+test("anything with somebody else's padlock on it stays, whatever was lost", async () => {
+    const locked = { Asset: { Name: "Armbinder", Group: { Name: "ItemArms" } }, Property: { LockedBy: "MetalPadlock", LockMemberNumber: OWNER } };
+    worn.set("ItemArms", locked);
+    await sitDown();
+    await put(set(ME));
+    await play(false);
+    later(SHOW_MS);
+    bets.tick();
+    assert.equal(worn.get("ItemArms"), locked);
+    assert.equal(worn.get("ItemMouth")!.Asset.Name, "Gag");
 });

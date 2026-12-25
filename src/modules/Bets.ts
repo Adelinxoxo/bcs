@@ -635,6 +635,7 @@ export default class Bets extends ModuleInstance {
         return {
             dominant: this.Preset === "Dominant",
             ask: this.Data.ask !== false,
+            table: this.Table !== null ? this.Other?.name : undefined,
             debts: this.Debts.map(({ id, winner, winnerName, text, since, until }): DebtInfo => ({ id, winner, winnerName, text, since, until })),
         };
     }
@@ -728,6 +729,39 @@ export default class Bets extends ModuleInstance {
         this.Data.debts = this.Debts.filter((debt) => debt.items.length > 0 || Object.keys(debt.rules).length > 0);
     }
 
+    /** The lost items the player is wearing right now. */
+    private heldNow(): SetItem[] {
+        return this.Debts.flatMap((debt) => debt.items)
+            .filter((item) => this.pieceFor(item.group) === item && InventoryGet(Player, item.group)?.Asset.Name === item.asset);
+    }
+
+    /** What the owner takes off by hand stays off; a cursed piece takes its sleeping curse along. */
+    private ownerTookOff(items: SetItem[]): void {
+        if (items.length === 0) {
+            return;
+        }
+        const groups = new Set(items.map((item) => item.group));
+        this.Data.debts = this.Debts.map((debt) => ({
+            ...debt,
+            items: debt.cursed && !debt.sprung && groups.has(debt.cursed) ? [] : debt.items.filter((item) => !groups.has(item.group)),
+        })).filter((debt) => debt.items.length > 0 || Object.keys(debt.rules).length > 0);
+        const text = `Your owner took off what you had lost in a bet: ${items.map((item) => item.name).join(", ")}. It stays off.`;
+        BCSNotifyPlayer(text);
+        this.record(text);
+        this.changed();
+    }
+
+    /** The owner takes the player out of everything: the table and all that was lost. */
+    stopAll(character: BCSCharacter): void {
+        SendBCSMessage({ message: "Bet", action: "stopAll" }, character.MemberNumber);
+    }
+
+    /** Whom somebody is betting with right now, or null. */
+    remoteTable(character: BCSCharacter): string | null {
+        const name = character.BCSData?.["bets"]?.["table"];
+        return typeof name === "string" ? name : null;
+    }
+
     /** Why the player cannot end this debt themselves, or null. */
     ownWayOut(debt: Debt): number | null {
         const opens = debt.until === null ? debt.since + OWN_WAY_OUT : null;
@@ -771,7 +805,8 @@ export default class Bets extends ModuleInstance {
             }
         }
         for (const slot of Object.values(this.ModuleManager.getModule<Curses>("curses")?.Slots ?? {})) {
-            if (slot.active && typeof slot.conditions?.timerEnd === "number") {
+            const ownersCurse = slot.addedBy !== undefined && this.authority.isOwner(slot.addedBy.member);
+            if (slot.active && typeof slot.conditions?.timerEnd === "number" && (owner || !ownersCurse)) {
                 moves.push((ms) => {
                     if (may(ms, "curses.edit", slot.group)) {
                         slot.conditions!.timerEnd! += ms;
@@ -797,7 +832,10 @@ export default class Bets extends ModuleInstance {
 
     /** Owner and lover items stay where they are, whatever was bet. */
     private untouchable(item: Item): boolean {
-        return InventoryOwnerOnlyItem(item) || InventoryLoverOnlyItem(item) || InventoryFamilyOnlyItem(item);
+        // Also anything somebody else has put a padlock on, the owner first of all
+        const lockedBy = item.Property?.LockedBy ? item.Property.LockMemberNumber : undefined;
+        return InventoryOwnerOnlyItem(item) || InventoryLoverOnlyItem(item) || InventoryFamilyOnlyItem(item)
+            || (lockedBy !== undefined && lockedBy !== this.me);
     }
 
     /** What a lost bet wants in this place right now: the latest one counts. */
@@ -943,6 +981,13 @@ export default class Bets extends ModuleInstance {
         });
     }
 
+    /** Everything the player owns that can be worn as a restraint. */
+    inventory(): SetItem[] {
+        return Asset.filter((a) => a.Group.Category === "Item" && a.Group.Family === Player.AssetFamily && a.Enable && a.Wear
+            && !a.OwnerOnly && !a.LoverOnly && !a.FamilyOnly && InventoryAvailable(Player, a.Name, a.Group.Name))
+            .map((a) => ({ group: a.Group.Name as AssetGroupItemName, asset: a.Name, name: a.Description, strict: false }));
+    }
+
     // --- Messages ---
 
     private onMessage(sender: Character, content: BCSMessageContent): void {
@@ -959,6 +1004,15 @@ export default class Bets extends ModuleInstance {
             const sole = this.authority.SoleControl;
             if (debt && (this.authority.isOwner(member) || (debt.winner === member && (sole === null || sole === member)))) {
                 this.endDebt(debt.id, `${sender.Nickname || sender.Name} let you off: ${debt.text}.`);
+            }
+        } else if (content.action === "stopAll") {
+            if (this.authority.isOwner(member)) {
+                const name = sender.Nickname || sender.Name;
+                this.leave(true, this.Table ? `${name} took you away from the table.` : undefined);
+                for (const debt of [...this.Debts]) {
+                    this.endDebt(debt.id, `${name} let you off: ${debt.text}.`);
+                }
+                this.changed();
             }
         } else if (this.Other?.member === member && content.id === this.Table?.id) {
             void this.inTurn(() => (this.Other?.member === member && content.id === this.Table?.id ? this.atTable(content) : undefined));
@@ -1038,6 +1092,19 @@ export default class Bets extends ModuleInstance {
     }
 
     override Load(): void {
+        for (const name of ["ChatRoomSyncItem", "ChatRoomSyncSingle"] as const) {
+            this.addHook(name, 0, (args, next) => {
+                const data = args[0] as { Source?: number; SourceMemberNumber?: number } | undefined;
+                const from = data?.Source ?? data?.SourceMemberNumber;
+                if (typeof from !== "number" || from === this.me || this.Debts.length === 0 || !this.authority.isOwner(from)) {
+                    return next(args);
+                }
+                const held = this.heldNow();
+                const result = next(args);
+                this.ownerTookOff(held.filter((item) => !this.heldNow().includes(item)));
+                return result;
+            });
+        }
         this.addSyncListener("Bet", (sender, content) => this.onMessage(sender, content));
         this.timer = setInterval(() => {
             try {

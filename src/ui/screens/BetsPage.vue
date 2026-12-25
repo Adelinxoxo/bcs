@@ -56,6 +56,20 @@ async function letOff(debt: DebtInfo): Promise<void> {
         bets.letOff(character, debt.id);
     }
 }
+const playing = computed(() => {
+    version.value;
+    return character && bets.remoteTable(character);
+});
+/** For the owner: out of the table and out of everything lost, in one go. */
+const mayStop = computed(() => {
+    version.value;
+    return character !== null && authority.isOwnerOf(character) && (debts.value.length > 0 || playing.value !== null);
+});
+async function stopAll(): Promise<void> {
+    if (character && await modalConfirm(`End all of ${character.Nickname}'s bets?\n\nThey leave the table, and everything they lost is over.`)) {
+        bets.stopAll(character);
+    }
+}
 /** When the player can end it themselves: null = now. */
 function wayOut(debt: DebtInfo): number | null {
     const own = bets.Debts.find((d) => d.id === debt.id);
@@ -103,6 +117,10 @@ function flipAsk(): void {
         </section>
 
         <section class="flex flex-col gap-2">
+            <div v-if="mayStop && character" class="flex flex-wrap items-center gap-4 pb-3">
+                <button class="rounded-md bg-surface px-4 py-2 hover:bg-surface-hover" style="border: 1px solid var(--bcs-owner); color: var(--bcs-owner);" @click="stopAll()">End all their bets</button>
+                <span v-if="playing">Betting with {{ playing }} right now</span>
+            </div>
             <h2 class="text-lg font-semibold">{{ local ? "What you lost" : "What they lost" }}</h2>
             <p v-if="debts.length === 0" class="text-fg-dim">Nothing right now.</p>
             <div
