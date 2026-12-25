@@ -552,7 +552,13 @@ export default class Rules extends ModuleInstance {
      * BCX toggling its rule immediately un-pauses ours - the query is live.
      */
     ruleDeferredToBCX(id: string): boolean {
-        return this.bcxEquivalentStatus(id) === "inEffect";
+        if (this.bcxEquivalentStatus(id) !== "inEffect") {
+            return false;
+        }
+        // The player's own BCX must not become a way around rules others hold them to
+        return this.ModuleManager.getModule<Core>("core")?.isHeld() !== true
+            && (!this.peekRuleState(id).enforce
+                || this.bcxRuleStates.get(this.registry.get(id)!.bcxEquivalent!)?.isEnforced === true);
     }
 
     /**

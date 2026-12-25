@@ -21,6 +21,9 @@ let sent: { event: string; data: { Dictionary?: unknown } }[];
 export let modules: Record<string, ModuleInstance>;
 export let rules: Rules, authority: Authority, contracts: Contracts, core: Core;
 
+/** What BCX says about every rule; null = BCX is not there. */
+export const bcx: { rule: { inEffect: boolean; isEnforced: boolean } | null } = { rule: null };
+
 export const person = (member: number, canInteract = true) =>
     ({ MemberNumber: member, Name: `M${member}`, CanInteract: () => canInteract }) as unknown as Character;
 
@@ -40,6 +43,7 @@ export function runHook(name: string, args: unknown[]): boolean {
 }
 
 beforeEach(async () => {
+    bcx.rule = null;
     hooks = {};
     sent = [];
     const data: Record<string, Record<string, unknown>> = {};
@@ -62,7 +66,7 @@ beforeEach(async () => {
         },
         SDK: {
             addHook: (_owner: string, name: string, _priority: number, hook: Hook) => { (hooks[name] ??= []).push(hook); return () => {}; },
-            removeHooks: () => {}, patchFunction: () => {}, bcxInstalled: () => false, bcxAPI: () => null,
+            removeHooks: () => {}, patchFunction: () => {}, bcxInstalled: () => bcx.rule !== null, bcxAPI: () => ({ getRuleState: () => bcx.rule }),
         },
         Events: { emit: () => {}, on: () => () => {} },
         ModuleManager: {

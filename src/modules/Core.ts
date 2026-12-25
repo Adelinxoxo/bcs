@@ -91,6 +91,12 @@ export default class Core extends ModuleInstance {
             && this.ModuleManager.getModule<Authority>("authority")?.hasPermission(Player.MemberNumber ?? -1, "authority.edit") === false;
     }
 
+    /** Whether others decide about this player's BCS: they gave it away, or someone keeps it to themselves. */
+    isHeld(): boolean {
+        return this.isLockedOut()
+            || (this.ModuleManager.getModule<Authority>("authority")?.SoleControl ?? null) !== null;
+    }
+
     override get Settings(): AnySetting[] {
         return [
             {
@@ -179,7 +185,8 @@ export default class Core extends ModuleInstance {
                     + "choice: nobody can change it remotely, but the Hardcore Mode rule forces "
                     + "it on while in effect.",
                 default: false,
-                active: () => !this.hardcoreRuleForced(),
+                // It would keep the people in charge out
+                active: () => !this.hardcoreRuleForced() && !this.isHeld(),
             },
             ...(this.bcxInstalled() ? [{
                 type: "checkbox" as const,
@@ -190,6 +197,7 @@ export default class Core extends ModuleInstance {
                     + "so both mods never police the same thing twice. BCS curses also yield "
                     + "when a BCX curse acts on the same item slot.",
                 default: true,
+                active: () => !this.isHeld(),
             }] : []),
             ...this.moduleToggleSettings(),
         ];
