@@ -64,6 +64,10 @@ export class LocalRuleAccess implements RuleAccess {
 
     constructor(private readonly rules: Rules) {}
 
+    private name(id: string): string {
+        return this.rules.Definitions.find((d) => d.id === id)?.name ?? id;
+    }
+
     definitions(): RuleDefinition[] {
         return this.rules.Definitions;
     }
@@ -85,11 +89,19 @@ export class LocalRuleAccess implements RuleAccess {
     }
 
     setActive(id: string, value: boolean): void {
+        const before = this.state(id).active;
         this.rules.setRuleActive(id, value);
+        if (this.state(id).active !== before) {
+            this.rules.recordOwnChange(`You switched ${value ? "on" : "off"} "${this.name(id)}"`);
+        }
     }
 
     setEnforce(id: string, value: boolean): void {
+        const before = this.state(id).enforce;
         this.rules.setRuleEnforce(id, value);
+        if (this.state(id).enforce !== before) {
+            this.rules.recordOwnChange(`You ${value ? "made" : "stopped making"} "${this.name(id)}" block things`);
+        }
     }
 
     setLog(id: string, value: boolean): void {
@@ -143,6 +155,7 @@ export class LocalRuleAccess implements RuleAccess {
     applyPreset(preset: RulePreset | null): void {
         this.rules.applyRulePreset(preset === null ? null : presetPayload(preset),
             { member: Player.MemberNumber ?? -1, name: Player.Name });
+        this.rules.recordOwnChange(preset === null ? "You switched your preset off" : `You put yourself in the preset "${preset.name}"`);
     }
 
     setPunish(id: string, config: RulePunishConfig): void {

@@ -101,11 +101,9 @@ function metaLine(entry: (typeof templates.value)[number]): string {
 <template>
     <div class="mx-auto flex max-w-3xl flex-col gap-3">
         <p class="px-3 text-sm text-fg-dim">
-            Templates snapshot a room's full setup. <strong>Go</strong> joins the room when it
-            exists and recreates it from the snapshot when it does not - also available as
-            <code>/bcs room &lt;name&gt;</code>. On BC's room creation screen, the BCS button
-            on the background preview opens this page and <strong>Fill form</strong> loads a
-            template into the form instead.
+            Save a room with all its settings. <strong>Go</strong> takes you there, and opens the room
+            again if it is gone (also as <code>/bcs room &lt;name&gt;</code>). On the game's own room page, the BCS
+            button at the top brings you here, and <strong>Fill form</strong> puts a saved room into it.
         </p>
 
         <div class="flex items-center gap-3 px-3">

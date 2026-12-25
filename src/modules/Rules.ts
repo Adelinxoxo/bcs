@@ -658,6 +658,7 @@ export default class Rules extends ModuleInstance {
                     // On a locked rule only the owner can have set this timer
                     this.asOwner(() => this.setRuleActive(id, false));
                     BCSNotifyPlayer(`The rule "${name}" has expired.`);
+                    this.ModuleManager.getModule<Logging>("logging")?.log("rule", `The time of the rule "${name}" ran out`);
                 }
             }
             // Same beat keeps the synced BCX coverage map fresh for remote viewers
@@ -808,6 +809,11 @@ export default class Rules extends ModuleInstance {
     private reportTrigger(rule: string, type: "trigger" | "triggerAttempt", target: number | null): void {
         debug(`Rule ${type}: ${rule}`, target === null ? "" : `target #${target}`);
         this.Events.emit("ruleTriggered", { rule, type, target });
+    }
+
+    /** So whoever is in charge can see what the player changed while they were away. */
+    recordOwnChange(text: string): void {
+        this.ModuleManager.getModule<Logging>("logging")?.log("rule", text);
     }
 
     /** Whether the room hears nothing about what this player tries in vain. */

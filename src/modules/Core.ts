@@ -1,6 +1,6 @@
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig, PermissionDefinition } from "@/system/module/ModuleTypes";
-import { BCS_APP_NAME, BCS_AUTHOR, BCS_VERSION, BCS_VERSION_ENDPOINT, BCS_WEBSITE } from "@/system/Constants";
+import { BCS_APP_NAME, BCS_SHORT_NAME, BCS_AUTHOR, BCS_VERSION, BCS_VERSION_ENDPOINT, BCS_WEBSITE } from "@/system/Constants";
 import { log, warn } from "@/system/Console";
 import { InfoBeep } from "@/utils/BCUtils";
 import { BCSVersionCompare, parseBCSVersion } from "@/utils/Version";
@@ -631,13 +631,25 @@ export default class Core extends ModuleInstance {
             this.Events.emit("roomMembersChanged", undefined);
             return result;
         });
+        // A new owner changes what an open window may do
+        this.addHook("ChatRoomSyncCharacter", 0, (args, next) => {
+            const member = args[0]?.Character?.MemberNumber;
+            const owner = (): number | undefined =>
+                ChatRoomCharacter.find((c) => c.MemberNumber === member)?.Ownership?.MemberNumber;
+            const before = owner();
+            const result = next(args);
+            if (owner() !== before) {
+                this.Events.emit("roomMembersChanged", undefined);
+            }
+            return result;
+        });
         const mode = this.BCMode === "tandem"
             ? `tandem with BCX v${window.bcx?.version ?? "?"}`
             : "standalone";
         if (this.isFirstRun()) {
             InfoBeep(`Welcome to ${BCS_APP_NAME}! Open your character profile and click the BCS button to get set up.`, 10_000);
         } else {
-            InfoBeep(`${BCS_APP_NAME} v${BCS_VERSION} Ready! (${mode})`);
+            InfoBeep(`${BCS_SHORT_NAME} is ready.${this.BCMode === "tandem" ? " BCX runs too: what both do is left to BCX." : ""}`);
         }
         log(`Ready! Running ${mode}.`);
 
