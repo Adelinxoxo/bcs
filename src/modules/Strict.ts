@@ -18,7 +18,7 @@ export const STRICT_MINIMUM = 7 * DAY;
 export const RESET_WAIT = 24 * HOUR;
 export const RESET_WAIT_STRICT = 7 * DAY;
 /** An opened reset closes again, so nobody keeps one ready just in case. */
-export const RESET_OPEN = 3 * DAY;
+export const RESET_OPEN = 24 * HOUR;
 /** An owner who was not seen for this long no longer keeps the way out shut. */
 export const OWNER_ABSENT = 30 * DAY;
 
@@ -300,7 +300,7 @@ export default class Strict extends ModuleInstance {
                 return `You can reset your BCS in ${duration(status.opens - clubTime())}.`;
             case "ask": {
                 const wait = duration(status.wait);
-                if (!await this.confirm(`Ask for a full reset?\n\nYou can do it in ${wait}, and then have 3 days for it. `
+                if (!await this.confirm(`Ask for a full reset?\n\nYou can do it in ${wait}, and then have ${duration(RESET_OPEN)} for it. `
                     + "It wipes your whole BCS. People here are told that you asked, and again when you do it.")) {
                     return "Nothing was changed.";
                 }
