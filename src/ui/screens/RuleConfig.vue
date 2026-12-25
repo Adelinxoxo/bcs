@@ -234,12 +234,14 @@ function pickMembers(setting: AnySetting): void {
         </p>
         <p v-else-if="bcxStatus === 'inEffect'" class="rounded-lg px-3 py-2 text-sm" style="background: rgba(218,165,32,0.12); color: #daa520;">
             {{ state.active
-                ? "Paused - BCX's matching rule is in effect, so BCS defers to it."
-                : "BCX's matching rule is in effect - activating this in BCS is redundant while it is." }}
+                ? "BCX handles this one, so it waits here. Switch it off in BCX to use this one."
+                : "BCX has this rule on already." }}
         </p>
         <p v-else-if="bcxStatus === 'active'" class="rounded-lg px-3 py-2 text-sm" style="background: rgba(176,160,104,0.12); color: #b0a068;">
-            BCX has this rule active, but its conditions do not hold right now - BCS is not
-            deferring{{ state.active ? "" : "; activating it here lets BCS cover the gap" }}.
+            BCX has this rule on, but it does not count there right now.
+        </p>
+        <p v-else-if="bcxStatus === 'both'" class="rounded-lg px-3 py-2 text-sm" style="background: rgba(176,160,104,0.12); color: #b0a068;">
+            BCX has this rule on too. Both count.
         </p>
 
         <p v-if="ownerLocked && !isOwner" class="rounded-lg px-3 py-2 text-sm" style="background: rgba(218,165,32,0.12); color: #daa520;">

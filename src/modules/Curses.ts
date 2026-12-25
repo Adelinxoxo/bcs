@@ -17,6 +17,7 @@ import type { Originator } from "@/system/module/ModuleTypes";
 import type Authority from "@/modules/Authority";
 import type Logging from "@/modules/Logging";
 import type Core from "@/modules/Core";
+import type Overlap from "@/modules/Overlap";
 
 const TICK_MS = 1500;
 /** Minimum time between restorations of the same slot, to avoid fighting loops. */
@@ -27,12 +28,6 @@ const NOTIFY_COOLDOWN_MS = 10_000;
 const MAX_CONSECUTIVE_RESTORES = 4;
 /** How long a non-converging slot's enforcement stays paused. */
 const SUSPEND_MS = 60_000;
-/**
- * How long a slot yields after a BCX curse acted on the same group. Re-arms
- * afterwards: if BCX still curses the slot, its next trigger re-yields; if
- * BCX's curse was lifted, the BCS curse quietly resumes enforcing.
- */
-const BCX_YIELD_MS = 5 * 60_000;
 
 /**
  * Body groups BC lets players customize (skin, hair, eyes, genitals...) -
@@ -60,6 +55,8 @@ export default class Curses extends ModuleInstance {
     /** Restores since the slot last checked compliant; guards against fight loops. */
     private readonly consecutiveRestores = new Map<string, number>();
     private readonly suspendedUntil = new Map<string, number>();
+    /** Slots where a BCX curse overruled ours. */
+    private readonly bcxHolds = new Set<string>();
     /** The BCX API survives module toggling; subscribe to it only once. */
     private bcxSubscribed = false;
     /** Groups already notified about yielding to BCX (once per session). */
@@ -481,11 +478,13 @@ export default class Curses extends ModuleInstance {
         if (!this.Config.Active || !this.getSlot(group)) {
             return;
         }
-        const core = this.ModuleManager.getModule<Core>("core");
-        if (core?.bcsLeads()) {
+        this.bcxHolds.add(group);
+        const overlap = this.ModuleManager.getModule<Overlap>("overlap");
+        if (overlap?.mayTakeCurse(group) === true) {
+            // Asked at once: until BCX lets go, the item would come and go
+            void overlap.sync();
             return;
         }
-        this.suspendedUntil.set(group, Date.now() + BCX_YIELD_MS);
         this.consecutiveRestores.delete(group);
         if (!this.bcxYieldNotified.has(group)) {
             this.bcxYieldNotified.add(group);
@@ -599,7 +598,26 @@ export default class Curses extends ModuleInstance {
         SendAction(text);
     }
 
+    /** A slot given up to a BCX curse stays with it until that curse is off, then ours goes on. */
+    private leftToBCX(group: string): boolean {
+        if (!this.bcxHolds.has(group)) {
+            return false;
+        }
+        try {
+            if (this.SDK.bcxAPI()?.getCurseInfo(group as AssetGroupName)?.active === true) {
+                return true;
+            }
+        } catch {
+            // No answer: ours goes on, and yields again if BCX is still there
+        }
+        this.bcxHolds.delete(group);
+        return false;
+    }
+
     private checkSlot(slot: CurseSlotData): void {
+        if (this.leftToBCX(slot.group)) {
+            return;
+        }
         const suspended = this.suspendedUntil.get(slot.group) ?? 0;
         if (Date.now() < suspended) {
             return;

@@ -22,7 +22,17 @@ import type Bets from "@/modules/Bets";
 import type Eternal from "@/modules/Eternal";
 
 /** Status of a BCS rule's BCX equivalent (see {@link Rules.bcxEquivalentStatus}). */
-export type BCXEquivalentStatus = "none" | "active" | "inEffect";
+export type BCXEquivalentStatus = "none" | "active" | "inEffect" | "both";
+
+/**
+ * Rules that change something instead of blocking it. On in BCX and BCS at once
+ * they would undo each other for ever, or do their thing twice.
+ */
+const CLASHING = new Set([
+    "speech.wordReplace", "speech.faltering", "social.greetRoom", "social.farewell",
+    "other.listenToMyVoice", "other.summon", "control.nickname", "control.profile",
+]);
+const clashes = (id: string): boolean => CLASHING.has(id) || id.startsWith("settings.");
 
 type RemoteCommandResult = { ok: true; notify: string; log: string; label: string } | { ok: false; reason: string };
 
@@ -474,9 +484,10 @@ export default class Rules extends ModuleInstance {
 
     /** Whether the rule currently applies (active + conditions met). */
     ruleInEffect(id: string): boolean {
-        // What was lost in a bet counts always: no conditions, no BCX deferral
+        // What was lost in a bet counts always: no conditions; BCX only where it would clash
+        const deferred = this.ruleDeferredToBCX(id);
         if (this.isRuleBetHeld(id)) {
-            return true;
+            return !deferred;
         }
         const state = this.peekRuleState(id);
         // Rules held by the eternal collar apply unconditionally: no conditions, no BCX
@@ -485,27 +496,31 @@ export default class Rules extends ModuleInstance {
             return state.active;
         }
         return state.active
-            // A rule the owner locked never steps aside for a BCX rule someone
-            // else may have set up differently
-            && (this.isRuleOwnerLocked(id) || !this.ruleDeferredToBCX(id))
+            && !deferred
             && conditionsMet(this.effectiveConditions(id), this.ModuleManager.getModule<Roles>("roles"));
+    }
+
+    /**
+     * Whether BCS keeps this rule to itself: the player chose that, or someone
+     * holds them to it, so that their own BCX is no way around it.
+     */
+    private takesFromBCX(id: string): boolean {
+        const core = this.ModuleManager.getModule<Core>("core");
+        return core?.bcsLeads() === true || core?.isHeld() === true || this.isRuleOwnerLocked(id) || this.isRuleBetHeld(id);
     }
 
     /**
      * Live status of this rule's BCX equivalent in tandem mode:
      * "inEffect" - BCX polices it right now (BCS defers);
+     * "both" - on in BCX as well, but BCS does not wait for it;
      * "active" - switched on in BCX but its conditions do not currently hold
      * (BCS does NOT defer - BCX is not policing - but the rule is listed so
      * the full BCX coverage stays visible);
-     * "none" - no equivalent, not added in BCX, or BCS leads.
+     * "none" - no equivalent, or not on in BCX.
      */
     bcxEquivalentStatus(id: string): BCXEquivalentStatus {
         const definition = this.registry.get(id);
         if (!definition?.bcxEquivalent || !this.SDK.bcxInstalled()) {
-            return "none";
-        }
-        const core = this.ModuleManager.getModule<Core>("core");
-        if (core?.bcsLeads()) {
             return "none";
         }
         let state = this.bcxRuleStates.get(definition.bcxEquivalent);
@@ -519,7 +534,7 @@ export default class Rules extends ModuleInstance {
         }
         try {
             if (state?.inEffect === true) {
-                return "inEffect";
+                return this.takesFromBCX(id) && !clashes(id) && this.peekRuleState(id).active ? "both" : "inEffect";
             }
             // `condition` exists once the rule is added in BCX; its `active`
             // flag is BCX's on/off toggle
@@ -531,7 +546,7 @@ export default class Rules extends ModuleInstance {
     }
 
     /**
-     * BCX's names for the rules that are on here, for when BCS leads. Without
+     * BCX's names for the rules that BCS has on and keeps to itself. Without
      * those that only record here while BCX really blocks.
      */
     bcxTwins(): string[] {
@@ -541,7 +556,7 @@ export default class Rules extends ModuleInstance {
         const twins: string[] = [];
         for (const [id, { bcxEquivalent }] of this.registry) {
             const state = this.peekRuleState(id);
-            if (bcxEquivalent && state.active
+            if (bcxEquivalent && (state.active || this.isRuleBetHeld(id)) && this.takesFromBCX(id)
                 && (state.enforce || this.SDK.bcxAPI()?.getRuleState(bcxEquivalent)?.isEnforced !== true)) {
                 twins.push(bcxEquivalent);
             }
@@ -563,8 +578,9 @@ export default class Rules extends ModuleInstance {
         if (this.bcxEquivalentStatus(id) !== "inEffect") {
             return false;
         }
-        // The player's own BCX must not become a way around rules others hold them to
-        return this.ModuleManager.getModule<Core>("core")?.isHeld() !== true
+        // What clashes waits even when BCS keeps the rule to itself: BCX is asked to let go
+        // (see Overlap), and as long as it does not, fighting over it helps nobody
+        return (clashes(id) || !this.takesFromBCX(id))
             && (!this.peekRuleState(id).enforce
                 || this.bcxRuleStates.get(this.registry.get(id)!.bcxEquivalent!)?.isEnforced === true);
     }

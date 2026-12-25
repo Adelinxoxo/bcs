@@ -93,3 +93,33 @@ test("a rule that only records does not switch off one that blocks", async () =>
     await overlap.sync();
     assert.equal(bcx.own!.on[TWIN], true);
 });
+
+const NICK = "control.nickname", NICK_TWIN = "alt_set_nickname";
+
+test("rules that would undo each other never run in both, whoever leads", async () => {
+    for (const leader of ["BCX leads", "BCS leads"]) {
+        bcx.own = { on: { [NICK_TWIN]: true }, refuses: [NICK_TWIN], enforced: true, answers: true };
+        core.setSetting("leader", leader);
+        command(OWNER, "setActive", NICK, true);
+        command(OWNER, "setOwnerLock", NICK, true);
+        await overlap.sync();
+        assert.equal(bcx.own.on[NICK_TWIN], true, "BCX said no");
+        assert.equal(rules.ruleInEffect(NICK), false, `${leader}: so BCS waits`);
+        assert.equal(rules.bcxEquivalentStatus(NICK), "inEffect");
+        bcx.own.on[NICK_TWIN] = false;
+        assert.equal(rules.ruleInEffect(NICK), true, "and takes over once BCX lets go");
+    }
+});
+
+test("held by someone: BCS takes over from BCX without the setting, and says so when it cannot", async () => {
+    bcx.own = { on: { [TWIN]: true }, refuses: [], enforced: true, answers: true };
+    command(OWNER, "setActive", RULE, true);
+    await overlap.sync();
+    assert.equal(bcx.own.on[TWIN], true, "nobody holds them, BCX leads");
+    (authority.Data as Record<string, unknown>).ownerOnly = OWNER;
+    await overlap.sync();
+    assert.equal(bcx.own.on[TWIN], false);
+    bcx.own.on[TWIN] = true;
+    assert.equal(rules.bcxEquivalentStatus(RULE), "both");
+    assert.equal(rules.ruleInEffect(RULE), true);
+});

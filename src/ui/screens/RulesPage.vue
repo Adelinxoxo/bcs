@@ -127,10 +127,37 @@ function noteFor(id: string): string {
     if (access.bcxStatus(id) === "inEffect") {
         return "By BCX";
     }
+    if (access.bcxStatus(id) === "both") {
+        return "Also in BCX";
+    }
     if (state.active && !state.enforce) {
         return "Only recorded";
     }
     return local && state.active && !rules.ruleInEffect(id) ? "Waiting" : "";
+}
+
+/** On in both: the viewer can let BCS have them, as far as the BCX of the other lets them. */
+const inBoth = computed(() => {
+    version.value;
+    return local || !core.SDK.bcxInstalled() ? [] : access.definitions().filter((d) =>
+        d.bcxEquivalent && isOn(d.id) && ["inEffect", "both"].includes(access.bcxStatus(d.id)));
+});
+const bcxAnswer = ref("");
+async function takeFromBCX(): Promise<void> {
+    const twins = inBoth.value.map((d) => d.bcxEquivalent!);
+    const api = core.SDK.bcxAPI();
+    if (!api || props.member === undefined) {
+        return;
+    }
+    bcxAnswer.value = "Asking their BCX...";
+    try {
+        await api.sendQuery("conditionUpdateMultiple", { category: "rules", conditions: twins as BCX_Rule[], data: { active: false } }, props.member);
+        const now = await api.sendQuery("conditionsGet", "rules", props.member);
+        const left = twins.filter((id) => now.conditions[id as BCX_Rule]?.active === true).length;
+        bcxAnswer.value = left === 0 ? "Done. They are off in BCX now." : `Their BCX does not let you change ${left} of them.`;
+    } catch {
+        bcxAnswer.value = "Their BCX did not answer. Try again in a moment.";
+    }
 }
 
 function fixed(id: string): boolean {
@@ -266,6 +293,12 @@ function discard(): void {
             <span>{{ lockedByMe.length === 0 ? "No rule is owner only" : `${lockedByMe.length} rule${lockedByMe.length === 1 ? "" : "s"} owner only` }}</span>
             <button v-if="lockable.length > 0" class="underline underline-offset-2" title="Nobody but you can change the rules that are on now" @click="lockRules(lockable, true)">Make all active rules owner only</button>
             <button v-if="lockedByMe.length > 0" class="underline underline-offset-2" @click="lockRules(lockedByMe, false)">Undo for all</button>
+        </div>
+
+        <div v-if="canEdit && (inBoth.length > 0 || bcxAnswer)" class="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 text-fg-dim">
+            <span v-if="inBoth.length > 0">{{ inBoth.length === 1 ? "One of these rules is" : `${inBoth.length} of these rules are` }} on in their BCX too.</span>
+            <button v-if="inBoth.length > 0" class="underline underline-offset-2 hover:text-fg" title="Switches these rules off in their BCX, so only BCS handles them" @click="takeFromBCX()">Switch off in BCX</button>
+            <span v-if="bcxAnswer" role="status">{{ bcxAnswer }}</span>
         </div>
 
         <div v-if="pendingCount > 0" class="flex shrink-0 items-center gap-3 rounded-md bg-surface px-3 py-2">

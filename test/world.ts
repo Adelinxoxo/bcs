@@ -31,10 +31,12 @@ export const bcx: {
 } = { rule: null, own: null };
 
 const ownBCX = {
-    getRuleState: (id: string) => {
-        const on = bcx.own!.on[id];
-        return { inEffect: on === true, isEnforced: on === true && bcx.own!.enforced, condition: on === undefined ? undefined : { active: on } };
-    },
+    // Like the real one: what it hands out stays up to date
+    getRuleState: (id: string) => ({
+        get inEffect() { return bcx.own?.on[id] === true; },
+        get isEnforced() { return bcx.own?.on[id] === true && bcx.own.enforced; },
+        get condition() { return bcx.own?.on[id] === undefined ? undefined : { active: bcx.own.on[id] }; },
+    }),
     getCurseInfo: () => null,
     sendQuery: async (_type: string, { conditions, data }: { conditions: string[]; data: { active: boolean } }) => {
         if (!bcx.own!.answers) {

@@ -15,8 +15,8 @@ type Kind = "rules" | "curses";
 const KINDS: readonly Kind[] = ["rules", "curses"];
 
 /**
- * When the player lets BCS lead: a rule or curse that is on in BCS is switched
- * off in BCX for as long, so nothing happens twice. This goes through BCX's
+ * When BCS leads, or the player is held to something: a rule or curse that is on
+ * in BCS is switched off in BCX for as long, so nothing happens twice. This goes through BCX's
  * own interface, as the player, so BCX still refuses what its permissions
  * forbid. What was switched off is saved, to switch exactly that back on.
  */
@@ -48,12 +48,20 @@ export default class Overlap extends ModuleInstance {
 
     /** What BCS has on right now, by the name BCX gives it. */
     private wanted(kind: Kind): string[] {
-        if (this.ended || this.ModuleManager.getModule<Core>("core")?.bcsLeads() !== true) {
+        if (this.ended) {
             return [];
         }
-        return (kind === "rules"
-            ? this.ModuleManager.getModule<Rules>("rules")?.bcxTwins()
-            : this.ModuleManager.getModule<Curses>("curses")?.activeGroups()) ?? [];
+        if (kind === "rules") {
+            return this.ModuleManager.getModule<Rules>("rules")?.bcxTwins() ?? [];
+        }
+        const core = this.ModuleManager.getModule<Core>("core");
+        return core?.bcsLeads() === true || core?.isHeld() === true
+            ? this.ModuleManager.getModule<Curses>("curses")?.activeGroups() ?? [] : [];
+    }
+
+    /** Whether BCX may still let go of this curse: BCS wants it, and BCX has not said no. */
+    mayTakeCurse(group: string): boolean {
+        return this.wanted("curses").includes(group) && Date.now() >= (this.refused.get(`curses.${group}`) ?? 0);
     }
 
     private isOnInBCX(api: BCX_ModAPI, kind: Kind, id: string): boolean {
@@ -113,7 +121,7 @@ export default class Overlap extends ModuleInstance {
         this.Data[kind] = this.paused(kind).filter((id) => !kept.includes(id));
         const off = ids.filter((id) => !kept.includes(id));
         if (off.length > 0) {
-            BCSNotifyPlayer(`BCS leads, so this is off in BCX for now: ${this.list(kind, off)}.`);
+            BCSNotifyPlayer(`BCS takes care of this now, so it is off in BCX: ${this.list(kind, off)}.`);
         }
     }
 

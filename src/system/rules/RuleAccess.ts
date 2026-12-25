@@ -352,7 +352,7 @@ export class RemoteRuleAccess implements RuleAccess {
     bcxStatus(id: string): BCXEquivalentStatus {
         const raw = this.character.BCSData?.["rules"]?.["bcxRules"];
         const value = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>)[id] : undefined;
-        return value === "inEffect" || value === "active" ? value : "none";
+        return value === "inEffect" || value === "active" || value === "both" ? value : "none";
     }
 
     pendingCount(): number {
