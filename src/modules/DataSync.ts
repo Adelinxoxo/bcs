@@ -14,6 +14,7 @@ import {
 import type Authority from "@/modules/Authority";
 import type Logging from "@/modules/Logging";
 import type Core from "@/modules/Core";
+import type Bets from "@/modules/Bets";
 import type Pet from "@/modules/Pet";
 import { getChatroomCharacter } from "@/utils/BCSCharacter";
 import { membersValue, stringListValue } from "@/system/gui/Settings";
@@ -70,7 +71,7 @@ export default class DataSync extends ModuleInstance {
 
     /**
      * Synthetic categories: public views computed from otherwise-private
-     * module data ("hardcore" flag; the Pet module's coarse stat levels).
+     * module data ("hardcore" flag; the Pet module's coarse stat levels; lost bets without the saved sets).
      * Compared and broadcast like regular categories.
      */
     private syntheticCategories(): Record<string, Record<string, unknown>> {
@@ -80,6 +81,10 @@ export default class DataSync extends ModuleInstance {
             // Included even while the module is off: the not-sharing tombstone
             // it returns then makes viewers drop stale ring levels
             result["pet"] = pet.publicPetData();
+        }
+        const bets = this.ModuleManager.getModule<Bets>("bets");
+        if (bets) {
+            result["bets"] = bets.publicBets();
         }
         return result;
     }

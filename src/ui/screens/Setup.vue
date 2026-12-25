@@ -40,7 +40,7 @@ const SCOPE: Question = {
     ask: "What may they do with you?",
     answers: [
         { label: "Only put rules on me", set: (p) => { p.scope = "rules"; } },
-        { label: "Everything", note: "Rules, curses, punishments and commands.", set: (p) => { p.scope = "everything"; } },
+        { label: "Everything", note: "Rules, curses and commands.", set: (p) => { p.scope = "everything"; } },
     ],
 };
 const SELF: Question = {
@@ -154,7 +154,7 @@ const SECONDARY = "rounded-lg bg-surface px-4 py-2 hover:bg-surface-hover";
         <template v-else-if="page === 'intro'">
             <h2 class="text-lg font-semibold text-accent">Welcome to Bondage Club Submission</h2>
             <p>
-                BCS lets others put rules, curses and punishments on you, and lets you do the same to them.
+                BCS lets others put rules and curses on you, and lets you do the same to them.
                 First decide who gets to control you.
             </p>
             <p class="text-fg-dim">Whatever you choose, your owner in the game always has full control.</p>

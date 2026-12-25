@@ -29,7 +29,7 @@ export const STATE_LABELS: readonly { id: string; label: string }[] = [
     { id: "enclosed", label: "Enclosed" },
     { id: "edged", label: "Kept on edge" },
     { id: "eternal", label: "Eternal collar" },
-    { id: "punished", label: "Under punishment" },
+    { id: "paying", label: "Paying for a lost bet" },
 ];
 
 /** Display labels for event counters, in presentation order. */
@@ -37,7 +37,8 @@ export const COUNTER_LABELS: readonly { id: string; label: string }[] = [
     { id: "violations", label: "Rules violated" },
     { id: "blocked", label: "Attempts blocked by rules" },
     { id: "curses", label: "Curse enforcements" },
-    { id: "punishments", label: "Punishments received" },
+    { id: "betsWon", label: "Bets won" },
+    { id: "betsLost", label: "Bets lost" },
     { id: "orgasms", label: "Orgasms" },
     { id: "ruined", label: "Ruined orgasms" },
     { id: "messages", label: "Chat messages sent" },

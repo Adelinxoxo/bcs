@@ -27,7 +27,7 @@ test("every setup does what it says, for a stranger, a lover and yourself", () =
         authority.setSetting("authority.edit.self", true);
         use(id);
         assert.equal(core.getPreset(), id);
-        for (const permission of ["rules.edit", "punishments.edit"]) {
+        for (const permission of ["rules.edit", "curses.edit"]) {
             assert.equal(authority.hasPermission(STRANGER, permission), want.stranger, `${id} stranger ${permission}`);
             assert.equal(authority.hasPermission(ME, permission), want.self, `${id} self ${permission}`);
         }

@@ -47,6 +47,11 @@ export class UIWindow {
     /** Light colours are on (dark is the default). */
     readonly light = ref(false);
 
+    /** Only the bets are shown: the player may not use the rest right now. */
+    readonly betsOnly = ref(false);
+    /** Shows one of the tabs; set by the app while the window is open. */
+    goTo: ((tab: "bets") => void) | null = null;
+
     /** Member number whose BCS this window shows; null = the player's own. */
     private readonly viewingMember = ref<number | null>(null);
 
@@ -200,6 +205,8 @@ export class UIWindow {
         this.vueApp?.unmount();
         this.vueApp = null;
         this.nav = null;
+        this.goTo = null;
+        this.betsOnly.value = false;
         this.host.remove();
         this.host = null;
         debug("BCS window closed");

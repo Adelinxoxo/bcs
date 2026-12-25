@@ -5,28 +5,18 @@ import { useBcsVersion, useNow } from "@/ui/composables";
 import SettingRow from "@/ui/components/SettingRow.vue";
 import Conditions from "@/ui/screens/Conditions.vue";
 import { PICKER_KEY } from "@/ui/picker";
-import RulePunish from "@/ui/screens/RulePunish.vue";
 import { LocalRuleAccess, RemoteRuleAccess } from "@/system/rules/RuleAccess";
 import { bcsCharacter } from "@/ui/composables";
-import type { RuleAccess } from "@/system/rules/RuleAccess";
 import type Authority from "@/modules/Authority";
-import type { PunishmentDefinition } from "@/system/punishments/PunishmentTypes";
 import { describeConditions, formatDuration } from "@/system/conditions/Conditions";
-import { defaultPunishConfig } from "@/system/punishments/PunishmentTypes";
 import { membersValue } from "@/system/gui/Settings";
 import type { AnySetting } from "@/system/gui/Settings";
-import type Contracts from "@/modules/Contracts";
-import type Punishments from "@/modules/Punishments";
 import type Rules from "@/modules/Rules";
 
 const props = defineProps<{
     ruleId: string;
     /** Viewing/editing another character's rule. */
     member?: number;
-    /** Injected access (e.g. a contract draft); wins over member. */
-    access?: RuleAccess;
-    /** Contract-draft mode: live-state banners and punishments are hidden. */
-    draft?: boolean;
     /** Shown beside the rules list, which has the send bar already. */
     beside?: boolean;
 }>();
@@ -40,21 +30,18 @@ function touch(): void {
 }
 
 const rules = core.ModuleManager.getModule<Rules>("rules")!;
-const character = props.access ? null : bcsCharacter(props.member);
+const character = bcsCharacter(props.member);
 // A remote target that no longer resolves must NEVER fall back to local
 // access - rule ids are identical on every client, so the edits would
 // silently apply to the viewer's own rules.
 const dead = computed(() => {
     version.value;
-    return props.access === undefined && props.member !== undefined && (character === null || bcsCharacter(props.member) === null);
+    return props.member !== undefined && (character === null || bcsCharacter(props.member) === null);
 });
-const access = props.access
-    ?? (character
-        ? new RemoteRuleAccess(rules, core.ModuleManager.getModule<Authority>("authority"), character)
-        : new LocalRuleAccess(rules));
-const isDraft = props.draft === true;
-/** Local live state (punishment/contract binding) is meaningless remotely. */
-const local = props.access === undefined && props.member === undefined;
+const access = character
+    ? new RemoteRuleAccess(rules, core.ModuleManager.getModule<Authority>("authority"), character)
+    : new LocalRuleAccess(rules);
+const local = props.member === undefined;
 const definition = rules.getDefinition(props.ruleId);
 
 const state = computed(() => {
@@ -72,24 +59,18 @@ const canEdit = computed(() => {
 });
 const collarLocked = computed(() => {
     version.value;
-    return !isDraft && access.collarLocked(props.ruleId);
+    return access.collarLocked(props.ruleId);
 });
-const contractBound = computed(() => {
+/** Lost in a bet; only the player's own is known here. */
+const betHeld = computed(() => {
     version.value;
-    return local && rules.isRuleContractBound(props.ruleId);
-});
-const punishmentForced = computed(() => {
-    version.value;
-    return local && rules.isRulePunishmentForced(props.ruleId);
+    return local && rules.isRuleBetHeld(props.ruleId);
 });
 const bcxStatus = computed(() => {
     version.value;
-    return isDraft ? "none" : access.bcxStatus(props.ruleId);
+    return access.bcxStatus(props.ruleId);
 });
-const locked = computed(() => collarLocked.value || contractBound.value);
-
-const contractTitle = computed(() =>
-    core.ModuleManager.getModule<Contracts>("contracts")?.boundBy(props.ruleId)?.title ?? "?");
+const locked = computed(() => collarLocked.value || betHeld.value);
 
 interface Toggle {
     label: string;
@@ -99,7 +80,7 @@ interface Toggle {
 }
 
 const toggles = computed<Toggle[]>(() => [
-    { label: isDraft ? "Included in the contract" : "Rule is active", value: state.value.active, lockable: true, set: (v) => access.setActive(props.ruleId, v) },
+    { label: "Rule is active", value: state.value.active, lockable: true, set: (v) => access.setActive(props.ruleId, v) },
     { label: "Enforce (block the action)", value: state.value.enforce, lockable: true, set: (v) => access.setEnforce(props.ruleId, v) },
     { label: "Log violations", value: state.value.log, lockable: false, set: (v) => access.setLog(props.ruleId, v) },
     { label: "Tell the room when they try", value: state.value.announce, lockable: false, set: (v) => access.setAnnounce(props.ruleId, v) },
@@ -132,7 +113,7 @@ const usesGlobal = computed(() => state.value.useGlobal === true);
 const conditionsSummary = computed(() => {
     version.value;
     if (usesGlobal.value) {
-        return isDraft ? "Follows the signer's global conditions" : `Global: ${describeConditions(access.globalConditions())}`;
+        return `Global: ${describeConditions(access.globalConditions())}`;
     }
     return describeConditions(state.value.conditions);
 });
@@ -193,39 +174,13 @@ function openConditions(): void {
             title: `Conditions - ${definition?.name ?? ""}`,
             props: {
                 removeLabel: "Deactivate & clear",
-                hideTimer: !isDraft,
+                hideTimer: true,
                 get: () => access.state(props.ruleId).conditions ?? {},
                 set: (c: unknown) => access.setConditions(props.ruleId, c as never),
                 canEdit: () => canEdit.value,
             },
         });
     }
-}
-
-// --- Punishments attachment ---
-const punishSummary = computed(() => {
-    const punish = state.value.punish;
-    if (!punish || punish.punishments.length === 0) {
-        return "No punishments attached";
-    }
-    return `${punish.punishments.length} punishment${punish.punishments.length === 1 ? "" : "s"}`
-        + (punish.threshold > 1 ? ` after ${punish.threshold} violations in ${punish.windowMin} min` : ", every violation");
-});
-
-function openPunish(): void {
-    nav.push({
-        component: RulePunish,
-        title: `Punishments - ${definition?.name ?? ""}`,
-        props: {
-            get: () => access.state(props.ruleId).punish ?? defaultPunishConfig(),
-            set: (c: unknown) => access.setPunish(props.ruleId, c as never),
-            canEdit: () => canEdit.value,
-            // Remote: the target's punishment definitions from their mirror
-            definitions: () => (character
-                ? ((character.BCSData?.["punishments"]?.["punishments"] ?? {}) as Record<string, PunishmentDefinition>)
-                : core.ModuleManager.getModule<Punishments>("punishments")?.Definitions ?? {}),
-        },
-    });
 }
 
 // --- Custom settings ---
@@ -274,8 +229,8 @@ function pickMembers(setting: AnySetting): void {
         <p v-if="collarLocked" class="rounded-lg px-3 py-2 text-sm" style="background: rgba(224,82,82,0.12); color: #e05252;">
             Held by an eternal collar. It is always on until the owner takes the collar off.
         </p>
-        <p v-else-if="contractBound" class="rounded-lg px-3 py-2 text-sm" style="background: rgba(169,127,224,0.12); color: #a97fe0;">
-            Bound by the signed contract "{{ contractTitle }}" - sealed until the contract ends.
+        <p v-else-if="betHeld" class="rounded-lg px-3 py-2 text-sm" style="background: rgba(169,127,224,0.12); color: #a97fe0;">
+            You lost this rule in a bet. It counts everywhere and always until that is over.
         </p>
         <p v-else-if="bcxStatus === 'inEffect'" class="rounded-lg px-3 py-2 text-sm" style="background: rgba(218,165,32,0.12); color: #daa520;">
             {{ state.active
@@ -285,9 +240,6 @@ function pickMembers(setting: AnySetting): void {
         <p v-else-if="bcxStatus === 'active'" class="rounded-lg px-3 py-2 text-sm" style="background: rgba(176,160,104,0.12); color: #b0a068;">
             BCX has this rule active, but its conditions do not hold right now - BCS is not
             deferring{{ state.active ? "" : "; activating it here lets BCS cover the gap" }}.
-        </p>
-        <p v-if="punishmentForced" class="rounded-lg px-3 py-2 text-sm" style="background: rgba(224,82,82,0.12); color: #e05252;">
-            Enforced as a punishment right now - unconditional until the punishment ends.
         </p>
 
         <p v-if="ownerLocked && !isOwner" class="rounded-lg px-3 py-2 text-sm" style="background: rgba(218,165,32,0.12); color: #daa520;">
@@ -328,7 +280,7 @@ function pickMembers(setting: AnySetting): void {
         </section>
 
         <!-- Timer -->
-        <label v-if="!isDraft && state.active" class="flex flex-wrap items-center gap-3 px-3" :class="{ 'opacity-50': !canEdit || locked }">
+        <label v-if="state.active" class="flex flex-wrap items-center gap-3 px-3" :class="{ 'opacity-50': !canEdit || locked }">
             <span class="min-w-0 flex-1">Switch off by itself</span>
             <select :disabled="!canEdit || locked" @change="setTimer($event)">
                 <option value="">{{ timerLeft === null ? "Never" : `In ${formatDuration(timerLeft)}` }}</option>
@@ -354,7 +306,7 @@ function pickMembers(setting: AnySetting): void {
                 <button
                     class="rounded-lg bg-bg px-3 py-1.5 hover:bg-surface-hover disabled:opacity-50"
                     style="border: 1px solid var(--bcs-border);"
-                    :disabled="locked || (isDraft && usesGlobal)"
+                    :disabled="locked"
                     :title="usesGlobal
                         ? 'When rules following the global set are in effect - editing affects all of them'
                         : 'When this rule is in effect'"
@@ -362,17 +314,6 @@ function pickMembers(setting: AnySetting): void {
                 >{{ usesGlobal ? "Global conditions..." : "Conditions..." }}</button>
                 <span class="min-w-0 flex-1 truncate text-sm text-fg-dim">{{ conditionsSummary }}</span>
             </div>
-        </section>
-
-        <!-- Punishments -->
-        <section v-if="!isDraft" class="flex items-center gap-3 rounded-lg bg-surface p-3" style="border: 1px solid var(--bcs-border);">
-            <button
-                class="rounded-lg bg-bg px-3 py-1.5 hover:bg-surface-hover"
-                style="border: 1px solid var(--bcs-border);"
-                title="What happens when this rule is broken"
-                @click="openPunish()"
-            >Punishments...</button>
-            <span class="min-w-0 flex-1 truncate text-sm text-fg-dim">{{ punishSummary }}</span>
         </section>
 
         <!-- Custom settings -->

@@ -25,7 +25,7 @@ import { readCollar } from "@/modules/Eternal";
 import type Eternal from "@/modules/Eternal";
 import type Overlap from "@/modules/Overlap";
 import type Rules from "@/modules/Rules";
-import type Contracts from "@/modules/Contracts";
+import type Bets from "@/modules/Bets";
 import type { GUI as GUIModule } from "@/modules/GUI";
 
 /** The Protection rule that forces both hardcore options on while in effect. */
@@ -192,7 +192,7 @@ export default class Core extends ModuleInstance {
                 category: "Hardcore mode",
                 label: "Hardcore: block bound people from using my BCS",
                 hoverText: "Anyone whose hands are bound is refused when they try to change "
-                    + "anything in your BCS (rules, curses, punishments, roles, commands, ...) - "
+                    + "anything in your BCS (rules, curses, roles, commands, ...) - "
                     + "helpless people should not be configuring anyone. This is your personal "
                     + "choice: nobody can change it remotely, but the Hardcore Mode rule forces "
                     + "it on while in effect.",
@@ -237,8 +237,8 @@ export default class Core extends ModuleInstance {
 
     /** Whether the player has this feature module switched on. */
     isModuleEnabled(slug: string): boolean {
-        // An eternal collar or a signed contract keeps the Rules module on -
-        // switching it off would silently disarm the locked/bound rules
+        // An eternal collar or a lost bet keeps the Rules module on -
+        // switching it off would silently disarm the locked rules
         if (slug === "rules" && this.rulesModuleLocked() !== null) {
             return true;
         }
@@ -263,8 +263,8 @@ export default class Core extends ModuleInstance {
         if (this.wearsEternalCollar()) {
             return "you wear an eternal collar";
         }
-        if (this.ModuleManager.getModule<Contracts>("contracts")?.hasBoundRules() === true) {
-            return "a signed contract binds your rules";
+        if ((this.ModuleManager.getModule<Bets>("bets")?.Debts.length ?? 0) > 0) {
+            return "you still have to pay for a lost bet";
         }
         if (this.hasOwnerLocks()) {
             return "your owner has locked rules";

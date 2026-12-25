@@ -82,7 +82,7 @@ function detail(item: RuleMigrationItem | CurseMigrationItem): string {
         return parts.join(" · ");
     }
     if (item.locked) {
-        return "held in BCS by an eternal collar, a contract or a punishment";
+        return "held in BCS by an eternal collar or a lost bet";
     }
     const parts = [item.bcxActive ? "on" : "added but switched off"];
     parts.push(item.enforce ? "enforced" : "not enforced");

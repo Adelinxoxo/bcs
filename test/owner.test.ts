@@ -1,8 +1,7 @@
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import type Roles from "@/modules/Roles";
-import type Contracts from "@/modules/Contracts";
-import { CO_OWNER, ME, OWNER, STRANGER, SUMMON, TALK, authority, command, contracts, core, g, modules, openToAll, person, rules, runHook } from "./world";
+import { CO_OWNER, ME, OWNER, STRANGER, SUMMON, TALK, authority, command, core, g, modules, openToAll, person, rules, runHook } from "./world";
 
 test("the owner passes every permission, whatever the settings and lists say", () => {
     const player = g.Player as { BlackList: number[]; GhostList: number[] };
@@ -86,37 +85,6 @@ test("shared conditions cannot be used to switch a locked rule off", () => {
     assert.equal(command(STRANGER, "setGlobalConditions", "", {}).ok, false);
     assert.equal(rules.setGlobalConditions({}), false);
     assert.equal(command(OWNER, "setGlobalConditions", "", {}).ok, true);
-});
-
-test("a contract never stops the owner, and cannot take a locked rule", () => {
-    const payload = {
-        title: "T", text: "", author: STRANGER, authorName: "S", policy: "author", durationMin: 0,
-        rules: { [TALK]: { active: true, enforce: true, log: true, announce: true, useGlobal: true, settings: {} } },
-    } as unknown as Parameters<Contracts["sign"]>[0];
-    assert.equal(contracts.sign(payload), true);
-    assert.equal(command(CO_OWNER, "setActive", TALK, false).ok, false);
-    assert.equal(command(OWNER, "setActive", TALK, false).ok, true);
-    assert.equal(rules.peekRuleState(TALK).active, false);
-    const id = Object.keys(contracts.Signed)[0]!;
-    rules.setRuleActive(TALK, true);
-    contracts.endContract(id, "released");
-    assert.equal(rules.peekRuleState(TALK).active, true, "ending the contract no longer touches the owner's rule");
-    command(OWNER, "setOwnerLock", TALK, true);
-    assert.match(String(contracts.sign(payload)), /owner has locked/);
-});
-
-test("the owner can end anyone's contract", () => {
-    contracts.sign({
-        title: "T", text: "", author: STRANGER, authorName: "S", policy: "author", durationMin: 0,
-        rules: { [TALK]: { active: true, enforce: true, log: true, announce: true, useGlobal: true, settings: {} } },
-    } as unknown as Parameters<Contracts["sign"]>[0]);
-    const id = Object.keys(contracts.Signed)[0]!;
-    const release = (member: number) => (contracts as unknown as { onContractCommand(s: Character, c: unknown): void })
-        .onContractCommand(person(member), { action: "release", id });
-    release(CO_OWNER);
-    assert.ok(contracts.Signed[id]);
-    release(OWNER);
-    assert.equal(contracts.Signed[id], undefined);
 });
 
 test("the Dominant preset and bound hands do not stop the owner", () => {
@@ -220,18 +188,4 @@ test("only the owner has that switch, and it ends with the ownership", () => {
     assert.equal(authority.OwnerOnly, false, "a new owner starts fresh");
     player.Ownership = null;
     assert.equal(authority.OwnerOnly, false);
-});
-
-test("contracts are no way around that switch", () => {
-    const payload = {
-        title: "T", text: "", author: STRANGER, authorName: "S", policy: "author", durationMin: 0,
-        rules: { [TALK]: { active: true, enforce: true, log: true, announce: true, useGlobal: true, settings: {} } },
-    } as unknown as Parameters<Contracts["sign"]>[0];
-    assert.equal(contracts.sign(payload), true);
-    const id = Object.keys(contracts.Signed)[0]!;
-    ownerOnly(OWNER, true);
-    (contracts as unknown as { onContractCommand(s: Character, c: unknown): void }).onContractCommand(person(STRANGER), { action: "release", id });
-    assert.ok(contracts.Signed[id], "its author cannot change the rules by releasing it");
-    contracts.endContract(id, "released");
-    assert.match(String(contracts.sign(payload)), /only one person/);
 });

@@ -9,7 +9,7 @@ import { BCSNotifyPlayer, SafeReasonSuffix, SendBCSMessage } from "@/utils/Messa
 import { jsonClone } from "@/utils/BCUtils";
 import { debug } from "@/system/Console";
 import type Authority from "@/modules/Authority";
-import type Punishments from "@/modules/Punishments";
+import type Bets from "@/modules/Bets";
 import type Eternal from "@/modules/Eternal";
 import type Logging from "@/modules/Logging";
 import type Core from "@/modules/Core";
@@ -52,7 +52,7 @@ export default class Statistics extends ModuleInstance {
         Description: "Tracks time spent bound, items worn, rule violations and more",
         Active: true,
         HoverText: "BCS counts how your play time is spent - restrained, gagged, in which "
-            + "items - plus rule violations, punishments and other events. Who may view or reset "
+            + "items - plus rule violations, bets and other events. Who may view or reset "
             + "the numbers is controlled in Authority.",
         PublicData: false,
         Reference: "statistics",
@@ -210,7 +210,7 @@ export default class Statistics extends ModuleInstance {
             this.flush();
         }));
         this.eventUnsubs.push(this.Events.on("curseTriggered", () => this.bump("curses")));
-        this.eventUnsubs.push(this.Events.on("punishmentStarted", () => this.bump("punishments")));
+        this.eventUnsubs.push(this.Events.on("betEnded", ({ won }) => this.bump(won ? "betsWon" : "betsLost")));
 
         // Orgasm counting: BC calls this once per orgasm event; the global
         // ActivityOrgasmRuined decides whether it completes or is ruined
@@ -340,13 +340,7 @@ export default class Statistics extends ModuleInstance {
             { id: "enclosed", check: () => Player.IsEnclose() },
             { id: "edged", check: () => Player.IsEdged() },
             { id: "eternal", check: () => this.ModuleManager.getModule<Eternal>("eternal")?.Collar != null },
-            {
-                id: "punished",
-                check: () => {
-                    const active = this.ModuleManager.getModule<Punishments>("punishments")?.Active;
-                    return active !== undefined && Object.keys(active).length > 0;
-                },
-            },
+            { id: "paying", check: () => (this.ModuleManager.getModule<Bets>("bets")?.Debts.length ?? 0) > 0 },
         ];
     }
 

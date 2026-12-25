@@ -59,7 +59,7 @@ export const SETUPS: readonly Setup[] = [
     {
         id: "Public slut",
         name: "Public slut",
-        blurb: "Anyone in the club may use you: rules, curses, punishments and commands. You can still change things yourself.",
+        blurb: "Anyone in the club may use you: rules, curses and commands. You can still change things yourself.",
         plan: { who: Role.Public, scope: "everything", self: true, see: Role.Public },
     },
     {
@@ -75,7 +75,7 @@ export function setupById(id: string): Setup | undefined {
 }
 
 /** Day-to-day control: what "everything" hands out on top of the rules. */
-const CONTROL = ["curses.edit", "punishments.edit", "punishments.lift", "commands.use", "log.view", "log.praise",
+const CONTROL = ["curses.edit", "commands.use", "log.view", "log.praise",
     "log.note", "stats.view", "relationships.view", "pet.train"];
 
 /** Only looking, never changing: stays with the player in every setup. */
@@ -99,6 +99,9 @@ export function planPermissions(
         } else if (def.id === "gui.view") {
             // Whoever may change something must be able to see it
             role = Math.max(plan.who, plan.see);
+        } else if (def.id === "bets.join") {
+            // Asking for a bet controls nothing: the player has to say yes to every one
+            role = Role.Public;
         }
         result[def.id] = { role, self: plan.self ? def.defaultSelf : LOOKING.includes(def.id) };
     }
@@ -125,7 +128,7 @@ export function describePlan(plan: SetupPlan, dominant: boolean, hasOwner: boole
     const lines = [`${WHO[plan.who]} can control you.`];
     if (plan.who !== Role.BCOwner) {
         lines.push(plan.scope === "everything"
-            ? "They can change your rules, curses and punishments, and give you commands."
+            ? "They can change your rules and curses, and give you commands."
             : "They can put rules on you and change them, but nothing else.");
         if (plan.who > Role.Owner) {
             lines.push("Only your owner and co-owners decide who has control.");
@@ -137,7 +140,7 @@ export function describePlan(plan: SetupPlan, dominant: boolean, hasOwner: boole
     if (dominant) {
         lines.push(hasOwner
             ? "You have an owner, so their rules still apply to you."
-            : "Rules, curses and punishments never apply to you.");
+            : "Rules and curses never apply to you.");
     }
     if (plan.self) {
         lines.push("You can change everything yourself, and pick another setup at any time.");

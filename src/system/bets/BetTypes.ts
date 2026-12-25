@@ -1,0 +1,210 @@
+import { DAY, HOUR, MINUTE } from "@/utils/Duration";
+import { RULE_DEFINITIONS } from "@/rules/index";
+import { stripLockState } from "@/system/curses/CurseTypes";
+import type { CurseItemSpec } from "@/system/curses/CurseTypes";
+import type { PresetRules } from "@/system/rules/RulePresets";
+import { jsonClone } from "@/utils/BCUtils";
+
+/**
+ * What two people can bet, and how the toss is decided. Pure data and logic:
+ * everything that arrives from the other side goes through here first.
+ */
+
+export type Game = "coin" | "dice";
+export const GAMES: readonly { id: Game; label: string }[] = [
+    { id: "coin", label: "Flip a coin" },
+    { id: "dice", label: "Roll dice" },
+];
+
+/** One piece of a set of restraints. */
+export interface SetItem extends CurseItemSpec {
+    group: AssetGroupItemName;
+}
+
+/** Restraints saved to bet with. */
+export interface RestraintSet {
+    id: string;
+    name: string;
+    items: SetItem[];
+    /** The cursed piece: it goes on alone, and then brings all the others along */
+    cursed?: AssetGroupItemName;
+}
+
+interface StakeBase {
+    id: string;
+    /** Who has to pay it when they lose */
+    who: number;
+    /** Who put it on the table */
+    by: number;
+}
+
+export type Stake = StakeBase & (
+    /** Rules that go on; `rules` says which, with settings */
+    | { kind: "rules"; name: string; rules: PresetRules; minutes: number }
+    /** Restraints that go on and come back when taken off */
+    | { kind: "set"; name: string; items: SetItem[]; cursed?: AssetGroupItemName; hidden: boolean; minutes: number }
+    /** That much longer on everything with a timer when lost, that much shorter when won */
+    | { kind: "time"; minutes: number }
+    /** What they still owe the other one: twice as long when lost, gone when won */
+    | { kind: "double" }
+    /** They become the other one's submissive */
+    | { kind: "freedom" }
+);
+
+export type StakeKind = Stake["kind"];
+
+/** How long something lost stays on; 0 = until the winner lets go. */
+export const LENGTHS: readonly { minutes: number; label: string }[] = [
+    { minutes: 10, label: "10 minutes" },
+    { minutes: 30, label: "30 minutes" },
+    { minutes: 60, label: "1 hour" },
+    { minutes: 120, label: "2 hours" },
+    { minutes: 360, label: "6 hours" },
+    { minutes: 720, label: "12 hours" },
+    { minutes: 1440, label: "1 day" },
+    { minutes: 4320, label: "3 days" },
+    { minutes: 10080, label: "7 days" },
+    { minutes: 0, label: "until the winner lets go" },
+];
+export const LONGEST = 30 * DAY;
+export const MAX_STAKES = 12;
+const MAX_ITEMS = 30;
+/** One set travels in one hidden chat message, together with everything else on the table. */
+const MAX_SET_SIZE = 40_000;
+
+/** "90 minutes", "2 hours": exact, unlike the rounded duration(). */
+export function lengthText(minutes: number): string {
+    for (const [unit, size] of [["day", DAY / MINUTE], ["hour", HOUR / MINUTE]] as const) {
+        if (minutes >= size && minutes % size === 0) {
+            return `${minutes / size} ${unit}${minutes === size ? "" : "s"}`;
+        }
+    }
+    return `${minutes} minute${minutes === 1 ? "" : "s"}`;
+}
+
+const howLong = (minutes: number): string => (minutes === 0 ? "until the winner lets go" : `for ${lengthText(minutes)}`);
+
+/** A stake in words. `open` also says what is in a hidden one; `own` speaks to the one who pays it. */
+export function stakeText(stake: Stake, open: boolean, own = false): string {
+    switch (stake.kind) {
+        case "rules": {
+            const count = Object.keys(stake.rules).length;
+            return `${count === 1 ? `the rule "${stake.name}"` : `"${stake.name}" (${count} rules)`}, ${howLong(stake.minutes)}`;
+        }
+        case "set": {
+            if (stake.hidden && !open) {
+                return `a mystery item, ${howLong(stake.minutes)}`;
+            }
+            const count = `${stake.items.length} item${stake.items.length === 1 ? "" : "s"}`;
+            const cursed = stake.items.find((item) => item.group === stake.cursed);
+            return `${cursed ? `the cursed "${cursed.name}", which brings "${stake.name}" along` : `the set "${stake.name}"`} (${count}), ${howLong(stake.minutes)}`;
+        }
+        case "time":
+            return `${lengthText(stake.minutes)} more on everything with a timer. Winning takes ${lengthText(stake.minutes)} off`;
+        case "double":
+            return `double or nothing: what ${own ? "you" : "they"} still owe lasts twice as long. Winning ends it`;
+        case "freedom":
+            return own ? "your freedom: you become the winner's submissive" : "their freedom: they become the winner's submissive";
+    }
+}
+
+const isText = (value: unknown, max: number): value is string => typeof value === "string" && value.length > 0 && value.length <= max;
+
+function cleanMinutes(raw: unknown, open: boolean): number | null {
+    return Number.isInteger(raw) && (raw as number) >= (open ? 0 : 1) && (raw as number) * MINUTE <= LONGEST ? raw as number : null;
+}
+
+/** Restraints that exist in this game, without locks; null when nothing usable is left. */
+export function cleanItems(raw: unknown): SetItem[] | null {
+    if (!Array.isArray(raw) || raw.length > MAX_ITEMS || JSON.stringify(raw).length > MAX_SET_SIZE) {
+        return null;
+    }
+    const items: SetItem[] = [];
+    for (const entry of raw as (Partial<SetItem> | null)[]) {
+        const asset = entry && isText(entry.group, 40) && isText(entry.asset, 100)
+            ? AssetGet("Female3DCG", entry.group, entry.asset as AssetName) : null;
+        if (!asset || asset.Group.Category !== "Item" || items.some((item) => item.group === entry!.group)) {
+            continue;
+        }
+        const { color, difficulty, property, craft } = entry!;
+        items.push(jsonClone({
+            group: entry!.group!,
+            asset: asset.Name,
+            name: isText(entry!.name, 100) ? entry!.name : asset.Description,
+            strict: false,
+            color: typeof color === "string" || Array.isArray(color) ? color : undefined,
+            difficulty: typeof difficulty === "number" ? difficulty : undefined,
+            property: stripLockState(property),
+            craft: typeof craft === "object" && craft !== null ? craft : undefined,
+        }));
+    }
+    return items.length > 0 ? items : null;
+}
+
+function cleanRules(raw: unknown): PresetRules | null {
+    const rules: PresetRules = {};
+    for (const [id, settings] of Object.entries((typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>)) {
+        const definition = RULE_DEFINITIONS.find((d) => d.id === id);
+        if (definition && typeof settings === "object" && settings !== null) {
+            rules[id] = Object.fromEntries(Object.entries(settings).filter(([name]) => definition.settings?.some((s) => s.name === name)));
+        }
+    }
+    return Object.keys(rules).length > 0 ? rules : null;
+}
+
+/** A stake from anywhere, rebuilt from its known parts; null when it makes no sense. */
+export function cleanStake(raw: unknown, players: readonly number[]): Stake | null {
+    const value = raw as Record<string, unknown> | null;
+    if (typeof value !== "object" || value === null || !isText(value.id, 40)
+        || !players.includes(value.who as number) || !players.includes(value.by as number)) {
+        return null;
+    }
+    const base = { id: value.id, who: value.who as number, by: value.by as number };
+    const minutes = cleanMinutes(value.minutes, value.kind !== "time");
+    switch (value.kind) {
+        case "rules": {
+            const rules = cleanRules(value.rules);
+            return rules && minutes !== null && isText(value.name, 60) ? { ...base, kind: "rules", name: value.name, rules, minutes } : null;
+        }
+        case "set": {
+            const items = cleanItems(value.items);
+            if (!items || minutes === null || !isText(value.name, 60)) {
+                return null;
+            }
+            const cursed = items.find((item) => item.group === value.cursed)?.group;
+            return { ...base, kind: "set", name: value.name, items, ...(cursed ? { cursed } : {}), hidden: value.hidden === true, minutes };
+        }
+        case "time":
+            return minutes === null ? null : { ...base, kind: "time", minutes };
+        case "double":
+        case "freedom":
+            return { ...base, kind: value.kind };
+        default:
+            return null;
+    }
+}
+
+export interface Outcome {
+    /** Index of the winner: 0 = whoever started the bet */
+    winner: 0 | 1;
+    /** Coin: which side came up. The one who started has heads */
+    heads?: boolean;
+    /** Dice: both rolls, two dice each */
+    rolls?: [[number, number], [number, number]];
+}
+
+/** Turns the shared random bytes into a result, the same on both sides. */
+export function toss(game: Game, bytes: Uint8Array): Outcome {
+    if (game === "dice") {
+        const dice = [...bytes].map((b) => 1 + (b % 6));
+        // The same for both: they roll again
+        for (let i = 0; i + 3 < dice.length; i += 4) {
+            const [a, b, c, d] = dice.slice(i, i + 4) as [number, number, number, number];
+            if (a + b !== c + d) {
+                return { winner: a + b > c + d ? 0 : 1, rolls: [[a, b], [c, d]] };
+            }
+        }
+    }
+    const heads = (bytes[0]! & 1) === 0;
+    return { winner: heads ? 0 : 1, heads };
+}

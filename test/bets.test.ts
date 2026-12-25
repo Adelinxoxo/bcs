@@ -1,0 +1,394 @@
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, test } from "node:test";
+import { OWN_WAY_OUT, SHOW_MS } from "@/modules/Bets";
+import type { TableEdit } from "@/modules/Bets";
+import { cleanStake, toss } from "@/system/bets/BetTypes";
+import type { Stake } from "@/system/bets/BetTypes";
+import { hex, sha256 } from "@/utils/Crypto";
+import { getChatroomCharacter } from "@/utils/BCSCharacter";
+import { DAY, HOUR } from "@/utils/Duration";
+import { ME, OWNER, STRANGER, SUMMON, TALK, bets, command, core, eternal, g, openToAll, rules, sent, authority } from "./world";
+
+type Said = { message: string; action?: string; [key: string]: unknown };
+const said = (action: string): Said[] => sent.map((m) => m.data.Dictionary as Said)
+    .filter((d) => d?.message === "Bet" && d.action === action);
+const last = (action: string): Said => said(action).at(-1)!;
+const roomHeard = (text: string): boolean => sent.some((m) => JSON.stringify(m.data).includes(text));
+const player = (): { Ownership: unknown; Appearance: Item[] } => g.Player as never;
+
+const character = (member: number, more: object = {}): Character =>
+    ({ MemberNumber: member, Name: `M${member}`, IsPlayer: () => false, CanInteract: () => true, ...more }) as unknown as Character;
+let them: Character;
+const receive = (content: object, sender = them): Promise<void> => {
+    (bets as unknown as { onMessage(s: Character, c: unknown): void }).onMessage(sender, { message: "Bet", id: bets.Table?.id, ...content });
+    return bets.settled();
+};
+const later = (ms: number): void => { g.CurrentTime = (g.CurrentTime as number) + ms; };
+
+interface Worn { Asset: { Name: string; Group: { Name: string } }; Property?: object; Craft?: object }
+let worn: Map<string, Worn>;
+let blocked: string[];
+
+beforeEach(() => {
+    core.Data.firstRun = false;
+    them = character(STRANGER);
+    g.ChatRoomCharacter = [g.Player, them];
+    g.ServerPlayerIsInChatRoom = () => true;
+    // The rest of a toss is only for show; the tests look at what is decided
+    g.setTimeout = ((run: () => void) => { waiting.push(run); return 0; }) as never;
+    waiting = [];
+    worn = new Map();
+    blocked = [];
+    player().Appearance = [];
+    Object.assign(g, {
+        AssetGet: (_f: string, group: string, name: string) => (name.startsWith("No") ? null
+            : { Name: name, Description: name, Group: { Name: group, Category: group.startsWith("Item") ? "Item" : "Appearance" } }),
+        InventoryGet: (_c: unknown, group: string) => worn.get(group) ?? null,
+        InventoryWear: (_c: unknown, name: string, group: string, _col: unknown, _dif: unknown, _m: unknown, craft: object) => {
+            const item = { Asset: { Name: name, Group: { Name: group } }, Craft: craft };
+            worn.set(group, item);
+            return item;
+        },
+        InventoryRemove: (_c: unknown, group: string) => { worn.delete(group); },
+        InventoryIsPermissionBlocked: (_c: unknown, name: string) => blocked.includes(name),
+        InventoryOwnerOnlyItem: (item: Worn) => item.Asset.Name === "OwnersCollar",
+        InventoryLoverOnlyItem: () => false, InventoryFamilyOnlyItem: () => false,
+        ValidationSanitizeProperties: () => false, InventoryCraft: () => {}, CharacterRefresh: () => {}, ChatRoomCharacterUpdate: () => {},
+    });
+});
+const realTimeout = globalThis.setTimeout;
+let waiting: (() => void)[] = [];
+const show = (): void => { waiting.splice(0).forEach((run) => run()); };
+afterEach(() => { g.setTimeout = realTimeout; bets.Unload(); });
+
+/** The player starts a bet and the other one sits down. */
+async function sitDown(): Promise<void> {
+    assert.equal(bets.ask(STRANGER), null);
+    await receive({ action: "join" });
+    assert.equal(bets.Phase, "open");
+}
+async function put(edit: TableEdit): Promise<void> {
+    bets.edit(edit);
+    await bets.settled();
+}
+const rule = (who: number, minutes = 60, id = TALK): TableEdit => ({ add: { kind: "rules", name: "x", who, minutes, rules: { [id]: {} } } });
+const set = (who: number, more: object = {}): TableEdit => ({
+    add: {
+        kind: "set", name: "Ropes", who, minutes: 60,
+        items: [{ group: "ItemArms", asset: "Rope", name: "My rope" }, { group: "ItemMouth", asset: "Gag", name: "My gag" }],
+        ...more,
+    },
+});
+
+/** Plays the other side honestly, with a secret that makes the player win or lose. */
+async function play(win: boolean): Promise<void> {
+    await bets.agree();
+    const table = bets.Table!;
+    const mine = (bets as unknown as { mine: { secret: string } }).mine.secret;
+    let secret: string;
+    for (let i = 0; ; i++) {
+        secret = `s${i}`;
+        const secrets = table.seats[0].member === ME ? [mine, secret] : [secret, mine];
+        const outcome = toss(table.game, await sha256([table.id, table.rev, ...secrets].join(":")));
+        if ((table.seats[outcome.winner].member === ME) === win) {
+            break;
+        }
+    }
+    await receive({ action: "agree", table: last("agree").table, commit: hex(await sha256(secret)) });
+    assert.equal(bets.Phase, "rolling");
+    await receive({ action: "secret", secret });
+    assert.equal(bets.Phase, "done");
+    assert.equal(bets.Result!.won, win);
+}
+
+test("both sides get the same fair toss", async () => {
+    for (const game of ["coin", "dice"] as const) {
+        let first = 0;
+        for (let i = 0; i < 4000; i++) {
+            const outcome = toss(game, await sha256(`n${i}`));
+            first += outcome.winner === 0 ? 1 : 0;
+            if (outcome.rolls) {
+                const [a, b] = outcome.rolls.map(([x, y]) => x + y) as [number, number];
+                assert.equal(outcome.winner, a > b ? 0 : 1);
+            }
+        }
+        assert.ok(first > 1850 && first < 2150, `${game}: ${first}`);
+    }
+    // Six times the same: the coin side of the bytes decides
+    assert.equal(toss("dice", new Uint8Array(32)).winner, 0);
+});
+
+test("a lost rule stays on until its time is over, for everyone but the owner", async () => {
+    openToAll();
+    await sitDown();
+    await put(rule(ME));
+    await play(false);
+    assert.equal(rules.peekRuleState(TALK).active, true);
+    assert.equal(rules.ruleInEffect(TALK), true);
+    rules.setRuleActive(TALK, false);
+    assert.equal(rules.peekRuleState(TALK).active, true);
+    assert.equal(rules.setRuleConditions(TALK, { roomNames: "nowhere" }), false);
+    assert.equal(command(STRANGER, "setActive", TALK, false).ok, false);
+    assert.notEqual(core.setupRefusal("Dominant"), null);
+    show();
+    assert.ok(roomHeard("Sub loses"));
+    later(HOUR + SHOW_MS);
+    bets.tick();
+    assert.equal(rules.peekRuleState(TALK).active, false);
+    assert.equal(bets.Debts.length, 0);
+});
+
+test("winning costs the player nothing, and the other one pays on their side", async () => {
+    await sitDown();
+    await put(rule(ME));
+    await put(rule(STRANGER));
+    await play(true);
+    assert.equal(rules.peekRuleState(TALK).active, false);
+    assert.equal(bets.Debts.length, 0);
+});
+
+test("the owner can end a bet, and their own change survives it", async () => {
+    await sitDown();
+    await put(rule(ME));
+    await put(rule(ME, 60, SUMMON));
+    await play(false);
+    assert.equal(command(OWNER, "setActive", TALK, false).ok, true);
+    assert.equal(rules.peekRuleState(TALK).active, false);
+    assert.equal(bets.Debts.length, 1);
+    await receive({ action: "letOff", debt: bets.Debts[0]!.id }, character(50));
+    assert.equal(bets.Debts.length, 1, "not just anyone");
+    await receive({ action: "letOff", debt: bets.Debts[0]!.id }, character(OWNER));
+    assert.equal(bets.Debts.length, 0);
+    assert.equal(rules.peekRuleState(SUMMON).active, false);
+});
+
+test("two bets about one rule: it ends with the last one, as it was before the first", async () => {
+    await sitDown();
+    await put(rule(ME, 60));
+    await put(rule(ME, 180));
+    await play(false);
+    later(HOUR + SHOW_MS);
+    bets.tick();
+    assert.equal(rules.peekRuleState(TALK).active, true);
+    later(2 * HOUR);
+    bets.tick();
+    assert.equal(rules.peekRuleState(TALK).active, false);
+});
+
+test("what the owner locked is never at stake", async () => {
+    command(OWNER, "setOwnerLock", TALK, true);
+    await sitDown();
+    await put(rule(ME));
+    assert.equal(bets.Table!.stakes.length, 0);
+    assert.match(bets.Note, /owner has locked/);
+    command(OWNER, "setOwnerLock", TALK, false);
+    authority.setSetting("bets.join.role", "BC Owner");
+    bets.leave();
+    assert.match(bets.ask(STRANGER)!, /does not allow/);
+});
+
+test("any change asks both again, and an old yes does not count", async () => {
+    await sitDown();
+    await put(rule(ME));
+    await bets.agree();
+    assert.equal(bets.IAgreed, true);
+    const old = last("agree").table;
+    await receive({ action: "edit", edit: { add: { kind: "rules", name: "y", who: ME, minutes: 0, rules: { [SUMMON]: {} } } } });
+    assert.equal(bets.IAgreed, false);
+    await receive({ action: "agree", table: old, commit: hex(await sha256("s")) });
+    assert.equal(bets.TheyAgreed, false);
+    assert.equal(bets.Table!.stakes.at(-1)!.by, STRANGER);
+});
+
+test("whoever changes their secret number ends the bet, and nothing is lost", async () => {
+    await sitDown();
+    await put(rule(ME));
+    await bets.agree();
+    await receive({ action: "agree", table: last("agree").table, commit: hex(await sha256("one")) });
+    await receive({ action: "secret", secret: "two" });
+    assert.equal(bets.Table, null);
+    assert.equal(bets.Debts.length, 0);
+});
+
+test("as a guest the player takes the list from the other one, but nothing impossible", async () => {
+    core.askPlayer = () => Promise.resolve(true);
+    await (bets as unknown as { asked(s: Character, n: number, c: unknown): Promise<void> })
+        .asked(them, STRANGER, { message: "Bet", action: "ask", table: { id: "t1", game: "dice" } });
+    assert.equal(bets.Phase, "open");
+    const stake = (id: string, more: object): unknown => cleanStake({ id, who: ME, by: STRANGER, ...more }, [ME, STRANGER]);
+    const good = stake("a", { kind: "rules", name: "x", minutes: 60, rules: { [TALK]: {} } });
+    await receive({ action: "table", table: { stakes: [good, stake("b", { kind: "freedom" })], game: "dice", aloud: true, rev: 1 } });
+    assert.deepEqual(said("edit").map((d) => d.edit), [{ remove: "b" }], "they have an owner");
+    await receive({ action: "table", table: { stakes: [good], game: "dice", aloud: true, rev: 2 } });
+    await play(false);
+    assert.equal(bets.Debts.length, 1);
+    assert.ok(bets.Result!.rolls);
+});
+
+test("a no keeps the player away from the table", async () => {
+    core.askPlayer = () => Promise.resolve(false);
+    await (bets as unknown as { asked(s: Character, n: number, c: unknown): Promise<void> })
+        .asked(them, STRANGER, { message: "Bet", action: "ask", table: { id: "t1" } });
+    assert.equal(bets.Table, null);
+    assert.equal(last("leave").reason, "they said no");
+});
+
+test("a lost set goes on, comes back, leaves owner items alone and comes off", async () => {
+    worn.set("ItemMouth", { Asset: { Name: "OwnersCollar", Group: { Name: "ItemMouth" } } });
+    await sitDown();
+    await put(set(ME));
+    await play(false);
+    bets.tick();
+    assert.equal(worn.has("ItemArms"), false, "not before the coin has fallen");
+    later(SHOW_MS);
+    bets.tick();
+    assert.equal(worn.get("ItemArms")!.Asset.Name, "Rope");
+    assert.equal(worn.get("ItemMouth")!.Asset.Name, "OwnersCollar");
+    worn.delete("ItemArms");
+    const late = Date.now() + 10_000;
+    const real = Date.now;
+    Date.now = () => late;
+    bets.tick();
+    Date.now = real;
+    assert.equal(worn.has("ItemArms"), true);
+    later(HOUR);
+    bets.tick();
+    assert.equal(worn.has("ItemArms"), false);
+    assert.equal(worn.has("ItemMouth"), true);
+});
+
+test("a cursed piece goes on alone and then brings the others; blocked items stay away", async () => {
+    blocked = ["Gag"];
+    await sitDown();
+    await put(set(ME, { cursed: "ItemArms", hidden: true, items: [
+        { group: "ItemArms", asset: "Rope", name: "Pretty bracelet" }, { group: "ItemMouth", asset: "Gag", name: "g" }, { group: "ItemLegs", asset: "Belt", name: "b" },
+    ] }));
+    await play(false);
+    show();
+    assert.ok(roomHeard("a mystery item"));
+    later(SHOW_MS);
+    bets.tick();
+    assert.deepEqual([...worn.keys()], ["ItemArms"]);
+    later(6000);
+    bets.tick();
+    assert.ok(roomHeard("Pretty bracelet"));
+    assert.deepEqual([...worn.keys()].sort(), ["ItemArms", "ItemLegs"]);
+});
+
+test("time: more when lost, less when won, and only what the winner may change gets shorter", async () => {
+    const end = Date.now() + 5 * HOUR;
+    const timer = (id: string): number => rules.peekRuleState(id).conditions!.timerEnd!;
+    for (const id of [TALK, SUMMON]) {
+        rules.setRuleActive(id, true);
+        rules.setRuleConditions(id, { timerEnd: end });
+    }
+    await sitDown();
+    await put({ add: { kind: "time", who: ME, minutes: 60 } });
+    await play(true);
+    assert.equal(timer(TALK), end, "a stranger may not shorten it");
+    openToAll();
+    command(OWNER, "setOwnerLock", SUMMON, true);
+    await put({ again: true });
+    await put({ add: { kind: "time", who: ME, minutes: 60 } });
+    await play(true);
+    assert.equal(timer(TALK), end - HOUR);
+    assert.equal(timer(SUMMON), end, "the owner locked it");
+    await put({ again: true });
+    await put({ add: { kind: "time", who: ME, minutes: 120 } });
+    await play(false);
+    assert.equal(timer(TALK), end + HOUR);
+});
+
+test("double or nothing", async () => {
+    await sitDown();
+    await put({ add: { kind: "double", who: ME } });
+    assert.equal(bets.Table!.stakes.length, 0, "nothing owed yet");
+    await put(rule(ME));
+    await play(false);
+    const { until, since } = bets.Debts[0]!;
+    await put({ again: true });
+    await put({ add: { kind: "double", who: ME } });
+    await play(false);
+    assert.equal(bets.Debts[0]!.until, until! + (until! - since) + SHOW_MS);
+    await put({ again: true });
+    await put({ add: { kind: "double", who: ME } });
+    await play(true);
+    assert.equal(bets.Debts.length, 0);
+    assert.equal(rules.peekRuleState(TALK).active, false);
+});
+
+test("something without an end can be ended by the loser after 7 days", async () => {
+    await sitDown();
+    await put(rule(ME, 0));
+    await play(false);
+    const { id } = bets.Debts[0]!;
+    bets.endMyself(id);
+    assert.equal(bets.Debts.length, 1);
+    later(OWN_WAY_OUT + SHOW_MS);
+    assert.ok(OWN_WAY_OUT === 7 * DAY);
+    bets.endMyself(id);
+    assert.equal(bets.Debts.length, 0);
+});
+
+test("freedom: only without an owner, only to the winner, only right after the bet", async () => {
+    await sitDown();
+    await put({ add: { kind: "freedom", who: ME } });
+    assert.equal(bets.Table!.stakes.length, 0, "has an owner");
+    player().Ownership = null;
+    await put({ add: { kind: "freedom", who: ME } });
+    assert.equal(bets.Table!.stakes.length, 1);
+    const accepted = (): number => sent.filter((m) => m.event === "AccountOwnership" && JSON.stringify(m.data).includes("Accept")).length;
+    await receive({ action: "collar" });
+    assert.equal(accepted(), 0, "nothing was lost yet");
+    await play(false);
+    await receive({ action: "collar" }, character(50));
+    assert.equal(accepted(), 0, "somebody else did not win it");
+});
+
+test("freedom: the loser accepts the winner's trial once, the winner offers it", async () => {
+    player().Ownership = null;
+    await sitDown();
+    await put({ add: { kind: "freedom", who: ME } });
+    await play(false);
+    await receive({ action: "collar" });
+    await receive({ action: "collar" });
+    assert.deepEqual(sent.filter((m) => m.event === "AccountOwnership").map((m) => m.data), [{ MemberNumber: STRANGER, Action: "Accept" }]);
+    await put({ again: true });
+    await put({ add: { kind: "freedom", who: STRANGER } });
+    await play(true);
+    show();
+    assert.deepEqual(sent.filter((m) => m.event === "AccountOwnership").at(-1)!.data, { MemberNumber: STRANGER, Action: "Propose" });
+});
+
+test("somebody with an owner cannot be asked for their freedom", async () => {
+    them = character(STRANGER, { Ownership: { MemberNumber: 77, Stage: 0 } });
+    g.ChatRoomCharacter = [g.Player, them];
+    assert.ok(getChatroomCharacter(STRANGER));
+    await sitDown();
+    assert.match(bets.stakeRefusal({ kind: "freedom", who: STRANGER })!, /has an owner already/);
+});
+
+test("broken and oversized stakes never reach the table", () => {
+    const players = [ME, STRANGER];
+    const base = { id: "a", who: ME, by: STRANGER, name: "n", minutes: 5 };
+    const bad: unknown[] = [
+        null, { ...base, kind: "nope" }, { ...base, kind: "rules", rules: { "no.such.rule": {} } }, { ...base, who: 55, kind: "freedom" },
+        { ...base, kind: "time", minutes: 0 }, { ...base, kind: "time", minutes: 1e9 }, { ...base, kind: "set", items: [] },
+        { ...base, kind: "set", items: [{ group: "Cloth", asset: "Dress" }] }, { ...base, kind: "set", items: [{ group: "ItemArms", asset: "Rope", craft: { Description: "x".repeat(50_000) } }] },
+    ];
+    for (const raw of bad) {
+        assert.equal(cleanStake(raw, players), null, JSON.stringify(raw)?.slice(0, 80));
+    }
+    const locked = cleanStake({ ...base, kind: "set", items: [{ group: "ItemArms", asset: "Rope", property: { LockedBy: "OwnerPadlock", Password: "X" } }] }, players) as Stake & { kind: "set" };
+    assert.equal(locked.items[0]!.property, undefined);
+});
+
+test("walking out in the middle ends the bet without a loss", async () => {
+    await sitDown();
+    await put(rule(ME));
+    g.ChatRoomCharacter = [g.Player];
+    bets.tick();
+    assert.equal(bets.Table, null);
+    assert.equal(bets.Debts.length, 0);
+    assert.equal(eternal.Collar, null);
+});

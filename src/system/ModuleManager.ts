@@ -2,15 +2,14 @@ import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { debug, err } from "@/system/Console";
 import type { BCS } from "@/index";
 import Authority from "@/modules/Authority";
+import Bets from "@/modules/Bets";
 import Commands from "@/modules/Commands";
-import Contracts from "@/modules/Contracts";
 import Core from "@/modules/Core";
 import Curses from "@/modules/Curses";
 import DataSync from "@/modules/DataSync";
 import Logging from "@/modules/Logging";
 import Overlap from "@/modules/Overlap";
 import Pet from "@/modules/Pet";
-import Punishments from "@/modules/Punishments";
 import Relationships from "@/modules/Relationships";
 import Roles from "@/modules/Roles";
 import RoomTemplates from "@/modules/RoomTemplates";
@@ -35,8 +34,7 @@ export default class ModuleManager {
             new Authority(parent),
             new Rules(parent),
             new Curses(parent),
-            new Punishments(parent),
-            new Contracts(parent),
+            new Bets(parent),
             new Commands(parent),
             new Relationships(parent),
             new RoomTemplates(parent),

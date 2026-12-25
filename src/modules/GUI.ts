@@ -10,6 +10,7 @@ import { modalChoice } from "@/gui/Modal";
 import type Rules from "@/modules/Rules";
 import { debug } from "@/system/Console";
 import type Authority from "@/modules/Authority";
+import type Bets from "@/modules/Bets";
 import type Core from "@/modules/Core";
 import type Eternal from "@/modules/Eternal";
 import { collarLine } from "@/modules/Eternal";
@@ -92,7 +93,10 @@ export class GUI extends ModuleInstance {
     /** Opens the own main menu, for /bcs menu. False when hardcore blocks it. */
     openModalMenu(): boolean {
         if (this.hardcoreSelfBlocked()) {
-            return false;
+            if (this.betting) {
+                this.openBets();
+            }
+            return this.betting;
         }
         this.openWindow();
         return true;
@@ -109,6 +113,18 @@ export class GUI extends ModuleInstance {
         }
         this.uiWindow.openScreen({ component: RoomsView, title: "Rooms" });
         return true;
+    }
+
+    /** Opens the own window on the bets; also with tied hands, but then nothing else is there. */
+    openBets(): void {
+        const blocked = this.hardcoreSelfBlocked();
+        this.openWindow();
+        this.uiWindow!.betsOnly.value = blocked;
+        this.uiWindow!.goTo?.("bets");
+    }
+
+    private get betting(): boolean {
+        return (this.ModuleManager.getModule<Bets>("bets")?.Table ?? null) !== null;
     }
 
     /** Re-applies the light/dark fallback after the theme setting changed. */
@@ -154,7 +170,13 @@ export class GUI extends ModuleInstance {
         const reason = viewing === null || target === null || target.isPlayer()
             ? (this.hardcoreSelfBlocked() ? "your hands are bound" : null)
             : this.remoteViewBlockReason(target);
-        if (reason !== null) {
+        const own = viewing === null || target?.isPlayer() === true;
+        if (own && (reason !== null) !== this.uiWindow.betsOnly.value && (reason === null || this.betting)) {
+            // A bet goes on with tied hands, without the rest of the window
+            this.uiWindow.betsOnly.value = reason !== null;
+            this.uiWindow.goTo?.("bets");
+        }
+        if (reason !== null && !(own && this.betting)) {
             this.uiWindow.close();
             BCSNotifyPlayer(`BCS closed - ${reason}.`);
         }

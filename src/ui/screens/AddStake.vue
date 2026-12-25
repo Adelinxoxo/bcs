@@ -1,0 +1,144 @@
+<script setup lang="ts">
+import { computed, ref } from "vue";
+import { useBcsVersion } from "@/ui/composables";
+import { LENGTHS, lengthText } from "@/system/bets/BetTypes";
+import type { StakeKind } from "@/system/bets/BetTypes";
+import { RULE_PRESETS } from "@/system/rules/RulePresets";
+import type Bets from "@/modules/Bets";
+import type Core from "@/modules/Core";
+import type Rules from "@/modules/Rules";
+
+/** One more thing for the table: what kind, which one, how long. */
+const props = defineProps<{ who: number }>();
+const emit = defineEmits<{ add: [stake: unknown]; cancel: [] }>();
+const { version, core } = useBcsVersion();
+const bets = core.ModuleManager.getModule<Bets>("bets")!;
+const rules = core.ModuleManager.getModule<Rules>("rules")!;
+const mine = props.who === Player.MemberNumber;
+
+type Choice = "rule" | "preset" | Exclude<StakeKind, "rules">;
+const KINDS: { id: Choice; label: string; kind: StakeKind }[] = [
+    { id: "rule", label: "Rules", kind: "rules" },
+    { id: "preset", label: "A preset", kind: "rules" },
+    { id: "set", label: "Restraints", kind: "set" },
+    { id: "time", label: "Time", kind: "time" },
+    { id: "double", label: "Double or nothing", kind: "double" },
+    { id: "freedom", label: "Freedom", kind: "freedom" },
+];
+/** Only what makes sense for this person right now, so nobody with an owner is asked for their freedom. */
+const kinds = computed(() => {
+    version.value;
+    return KINDS.filter((k) => bets.stakeRefusal({ kind: k.kind, who: props.who }) === null
+        && !bets.Table?.stakes.some((stake) => stake.kind === k.kind && stake.who === props.who && ["time", "double", "freedom"].includes(k.kind)));
+});
+const kind = ref<Choice | null>(null);
+const minutes = ref(60);
+
+const search = ref("");
+const chosen = ref<string[]>([]);
+const found = computed(() => {
+    const term = search.value.trim().toLocaleLowerCase();
+    return rules.Definitions.filter((d) => !chosen.value.includes(d.id)
+        && (term === "" || d.name.toLocaleLowerCase().includes(term) || d.category.toLocaleLowerCase().includes(term)))
+        .sort((a, b) => a.name.localeCompare(b.name));
+});
+const nameOf = (id: string): string => rules.getDefinition(id)?.name ?? id;
+
+const presets = [...RULE_PRESETS, ...core.ModuleManager.getModule<Core>("core")!.OwnRulePresets
+    .map((p) => ({ name: p.name ?? "My preset", description: "", rules: p.rules ?? {} }))];
+const preset = ref(0);
+
+const sets = computed(() => {
+    version.value;
+    return bets.Sets;
+});
+const set = ref(0);
+const hidden = ref(false);
+
+const ready = computed(() => kind.value !== null && (kind.value !== "rule" || chosen.value.length > 0) && (kind.value !== "set" || sets.value.length > 0));
+
+function done(): void {
+    const base = { who: props.who, minutes: Number(minutes.value) };
+    switch (kind.value) {
+        case "rule":
+            emit("add", {
+                ...base, kind: "rules", rules: Object.fromEntries(chosen.value.map((id) => [id, {}])),
+                name: chosen.value.length === 1 ? nameOf(chosen.value[0]!).slice(0, 60) : `${nameOf(chosen.value[0]!).slice(0, 40)} and more`,
+            });
+            break;
+        case "preset": {
+            const { name, rules: content } = presets[preset.value]!;
+            emit("add", { ...base, kind: "rules", name, rules: content });
+            break;
+        }
+        case "set": {
+            const { name, items, cursed } = sets.value[set.value]!;
+            emit("add", { ...base, kind: "set", name, items, cursed, hidden: hidden.value });
+            break;
+        }
+        case null:
+            break;
+        default:
+            emit("add", { ...base, kind: kind.value });
+    }
+}
+</script>
+
+<template>
+    <div class="flex flex-col gap-3 rounded-lg bg-surface p-3">
+        <div class="flex flex-wrap gap-2" role="group" aria-label="What to add">
+            <button
+                v-for="k in kinds"
+                :key="k.id"
+                class="rounded-md px-3 py-1"
+                :class="kind === k.id ? 'font-semibold' : 'hover:bg-surface-hover'"
+                :style="kind === k.id ? 'background: var(--bcs-fill); border: 1px solid transparent; background-origin: border-box; color: var(--bcs-on-accent);' : 'border: 1px solid var(--bcs-border);'"
+                :aria-pressed="kind === k.id"
+                @click="kind = k.id"
+            >{{ k.label }}</button>
+        </div>
+
+        <template v-if="kind === 'rule'">
+            <div v-if="chosen.length > 0" class="flex flex-wrap gap-2">
+                <button v-for="id in chosen" :key="id" class="rounded-md bg-surface-hover px-2.5 py-1 text-sm" title="Take it out" @click="chosen = chosen.filter((c) => c !== id)">{{ nameOf(id) }} &#10005;</button>
+            </div>
+            <input v-model="search" type="text" placeholder="Find a rule" aria-label="Find a rule">
+            <div class="flex max-h-52 flex-col overflow-y-auto">
+                <button v-for="d in found" :key="d.id" class="rounded px-2 py-1 text-left hover:bg-surface-hover" :title="d.description" @click="chosen = [...chosen, d.id]">{{ d.name }}</button>
+            </div>
+        </template>
+        <label v-else-if="kind === 'preset'" class="flex flex-col gap-2">
+            <select v-model="preset" aria-label="Preset">
+                <option v-for="(p, i) in presets" :key="i" :value="i">{{ p.name }} ({{ Object.keys(p.rules).length }} rules)</option>
+            </select>
+            <span class="text-sm text-fg-dim">{{ presets[preset]!.description }}</span>
+        </label>
+        <template v-else-if="kind === 'set'">
+            <p v-if="sets.length === 0" class="text-fg-dim">You have no sets yet. Save one further down on this page.</p>
+            <template v-else>
+                <select v-model="set" aria-label="Set of restraints">
+                    <option v-for="(s, i) in sets" :key="s.id" :value="i">{{ s.name }} ({{ s.items.length }} items{{ s.cursed ? ", cursed" : "" }})</option>
+                </select>
+                <label class="flex cursor-pointer items-center gap-3">
+                    <input v-model="hidden" type="checkbox" role="switch">
+                    <span>Keep it a mystery until it is lost</span>
+                </label>
+            </template>
+        </template>
+        <p v-else-if="kind === 'time'" class="text-fg-dim">Everything with a timer on {{ mine ? "you" : "them" }} lasts that much longer when {{ mine ? "you lose" : "they lose" }}, and that much shorter when {{ mine ? "you win" : "they win" }}.</p>
+        <p v-else-if="kind === 'double'" class="text-fg-dim">What {{ mine ? "you still owe" : "they still owe you" }} from earlier bets lasts twice as long when {{ mine ? "you lose" : "they lose" }}, and is over when {{ mine ? "you win" : "they win" }}.</p>
+        <p v-else-if="kind === 'freedom'" style="color: var(--bcs-owner);">{{ mine ? "If you lose, you become their submissive." : "If they lose, they become your submissive." }} It starts as a trial, as always in the club.</p>
+
+        <label v-if="kind && !['double', 'freedom'].includes(kind)" class="flex items-center gap-3">
+            <span>{{ kind === "time" ? "How much" : "How long" }}</span>
+            <select v-model="minutes">
+                <option v-for="length in LENGTHS.filter((l) => kind !== 'time' || l.minutes > 0)" :key="length.minutes" :value="length.minutes">{{ kind === "time" ? lengthText(length.minutes) : length.label }}</option>
+            </select>
+        </label>
+
+        <div class="flex gap-3">
+            <button class="rounded-md px-4 py-1.5 font-semibold disabled:opacity-50" style="background: var(--bcs-fill); color: var(--bcs-on-accent);" :disabled="!ready" @click="done()">Put it on the table</button>
+            <button class="rounded-md px-3 py-1.5 hover:bg-surface-hover" style="border: 1px solid var(--bcs-border);" @click="emit('cancel')">Cancel</button>
+        </div>
+    </div>
+</template>

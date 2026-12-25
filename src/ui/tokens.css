@@ -163,3 +163,8 @@ textarea::placeholder {
 }
 
 }
+
+/* The tossed coin */
+.bcs-coin { animation: bcs-coin 0.4s linear infinite; }
+@keyframes bcs-coin { 50% { transform: translateY(-18px) scaleX(0.08); } }
+@media (prefers-reduced-motion: reduce) { .bcs-coin { animation: none; } }

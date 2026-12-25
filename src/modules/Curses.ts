@@ -455,7 +455,7 @@ export default class Curses extends ModuleInstance {
     }
 
     /**
-     * Another enforcement system (e.g. an item punishment) temporarily owns a
+     * Another enforcement system (a set lost in a bet) temporarily owns a
      * group - the curse on it stops restoring until the given time has passed.
      */
     yieldSlot(group: string, ms: number): void {

@@ -19,10 +19,8 @@ export interface BCSEvents {
     curseTriggered: { group: string; action: "add" | "remove" | "swap" | "update" | "relock" };
     /** Fired when a curse is created, removed, or (de)activated. */
     curseChanged: { group: string; active: boolean };
-    /** Fired when a punishment newly starts (not on extensions of a running one). */
-    punishmentStarted: { punishment: string };
-    /** Fired when a punishment ends. */
-    punishmentEnded: { punishment: string; how: "expired" | "lifted" };
+    /** Fired when a bet of the player is decided. */
+    betEnded: { won: boolean };
     /** Fired when a requested remote log (or denial) arrives. */
     logReceived: { memberNumber: number };
     /** Fired when requested remote statistics (or a denial) arrive. */

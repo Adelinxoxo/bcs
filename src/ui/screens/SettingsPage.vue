@@ -6,10 +6,8 @@ import { modalConfirm, modalInfo } from "@/gui/Modal";
 import { useBcsVersion } from "@/ui/composables";
 import Authority from "@/ui/screens/Authority.vue";
 import CommandsView from "@/ui/screens/CommandsView.vue";
-import ContractsHub from "@/ui/screens/ContractsHub.vue";
 import ExportImport from "@/ui/screens/ExportImport.vue";
 import ModuleSettings from "@/ui/screens/ModuleSettings.vue";
-import PunishmentsList from "@/ui/screens/PunishmentsList.vue";
 import Relationships from "@/ui/screens/Relationships.vue";
 import RolesView from "@/ui/screens/RolesView.vue";
 import RoomsView from "@/ui/screens/RoomsView.vue";
@@ -82,8 +80,6 @@ const GROUPS: { title: string; rows: Row[] }[] = [
         title: "Taking control",
         rows: [
             { label: "Commands", note: "Kneel, speak, come here", module: "commands", component: CommandsView },
-            { label: "Punishments", note: "What happens when a rule is broken", module: "punishments", component: PunishmentsList },
-            { label: "Contracts", note: "Agree on a set of rules and sign it", module: "contracts", component: ContractsHub },
         ],
     },
     {

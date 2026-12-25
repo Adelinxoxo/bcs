@@ -119,11 +119,8 @@ function noteFor(id: string): string {
     if (access.collarLocked(id)) {
         return "Eternal";
     }
-    if (local && rules.isRulePunishmentForced(id)) {
-        return "Punishment";
-    }
-    if (local && rules.isRuleContractBound(id)) {
-        return "Contract";
+    if (local && rules.isRuleBetHeld(id)) {
+        return "Lost bet";
     }
     if (access.bcxStatus(id) === "inEffect") {
         return "By BCX";
@@ -136,7 +133,7 @@ function noteFor(id: string): string {
 
 function fixed(id: string): boolean {
     return !canEdit.value || access.collarLocked(id) || (access.ownerLocked(id) && !access.isOwner())
-        || (local && (rules.isRuleContractBound(id) || rules.isRulePunishmentForced(id)));
+        || (local && rules.isRuleBetHeld(id));
 }
 
 function flip(definition: RuleDefinition): void {

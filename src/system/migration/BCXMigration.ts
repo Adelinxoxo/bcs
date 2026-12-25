@@ -30,7 +30,7 @@ export interface RuleMigrationItem {
     /** BCX has configuration we could not translate - review after migrating */
     review: boolean;
     alreadyActive: boolean;
-    /** Held by the eternal collar, a contract or a punishment - cannot be applied */
+    /** Held by the eternal collar, or lost in a bet - cannot be applied */
     locked: boolean;
 }
 
@@ -293,8 +293,7 @@ export function scanBCXMigration(rules: Rules, curses: Curses | undefined, api: 
             // defaults (untranslated), and the rule actually has settings
             review: settings === null && customData !== undefined && (definition.settings?.length ?? 0) > 0,
             alreadyActive: rules.peekRuleState(bcsId).active,
-            locked: rules.isRuleCollarLocked(bcsId) || rules.isRuleContractBound(bcsId)
-                || rules.isRulePunishmentForced(bcsId),
+            locked: rules.isRuleCollarLocked(bcsId) || rules.isRuleBetHeld(bcsId),
         });
     }
     plan.rules.sort((a, b) => a.name.localeCompare(b.name));

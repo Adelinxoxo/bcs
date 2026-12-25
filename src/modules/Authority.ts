@@ -231,7 +231,7 @@ export default class Authority extends ModuleInstance {
 
     /** What handing over the keys means, for the question before it. */
     keysQuestion(): string {
-        return "With your keys they can change your rules, curses and punishments, and lock everyone else out, also you. "
+        return "With your keys they can change your rules and curses, and lock everyone else out, also you. "
             + (Player.Ownership
                 ? "They keep them until they or your owner end it."
                 : "They keep them until they give them back.");

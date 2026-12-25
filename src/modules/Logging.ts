@@ -85,7 +85,7 @@ export default class Logging extends ModuleInstance {
         return [
             { type: "checkbox", category: "What to record", name: "record.rule", label: "Record rule violations and blocked attempts", default: true },
             { type: "checkbox", category: "What to record", name: "record.curse", label: "Record curse events", default: true },
-            { type: "checkbox", category: "What to record", name: "record.punishment", label: "Record punishments", default: true },
+            { type: "checkbox", category: "What to record", name: "record.bet", label: "Record bets", default: true },
             { type: "checkbox", category: "What to record", name: "record.authority", label: "Record permission changes", default: true },
             { type: "checkbox", category: "What to record", name: "record.role", label: "Record role changes", default: true },
             { type: "checkbox", category: "What to record", name: "record.relationship", label: "Record relationship changes", default: true },

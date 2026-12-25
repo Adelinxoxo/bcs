@@ -4,7 +4,7 @@ import { ConditionData, sanitizeConditions } from "@/system/conditions/Condition
  * Named, reusable condition sets ("Quiet hours", "Public play", ...). They are
  * the editing player's personal library: stored in the Core module's private
  * data slice (never synced), and applicable to anything the conditions editor
- * opens on - own or remote rules, global conditions, curses, punishments.
+ * opens on - own or remote rules, global conditions, curses.
  */
 export interface ConditionPreset {
     name: string;

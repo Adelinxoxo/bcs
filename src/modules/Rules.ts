@@ -8,7 +8,6 @@ import { BCSMessageContent, BCSNotifyPlayer, EscapeHtml, SafeReasonSuffix, SendA
 import { decodeExport, encodeExport } from "@/utils/ExportImport";
 import { jsonClone } from "@/utils/BCUtils";
 import { ConditionData, conditionsExpired, conditionsMet, sanitizeConditions } from "@/system/conditions/Conditions";
-import { sanitizePunishConfig } from "@/system/punishments/PunishmentTypes";
 import { debug, warn } from "@/system/Console";
 import type { Originator } from "@/system/module/ModuleTypes";
 import type Roles from "@/modules/Roles";
@@ -18,8 +17,7 @@ import type Core from "@/modules/Core";
 import type Authority from "@/modules/Authority";
 import type DataSync from "@/modules/DataSync";
 import type Logging from "@/modules/Logging";
-import type Contracts from "@/modules/Contracts";
-import type Punishments from "@/modules/Punishments";
+import type Bets from "@/modules/Bets";
 import type Eternal from "@/modules/Eternal";
 
 /** Status of a BCS rule's BCX equivalent (see {@link Rules.bcxEquivalentStatus}). */
@@ -77,7 +75,8 @@ export default class Rules extends ModuleInstance {
     /** True while a change made by the owner (or one they set up earlier, like a timer) is being applied. */
     private ownerActing = false;
 
-    private asOwner<T>(run: () => T): T {
+    /** Runs changes past every lock; also for what a bet puts on and takes off again. */
+    asOwner<T>(run: () => T): T {
         const before = this.ownerActing;
         this.ownerActing = true;
         try {
@@ -112,9 +111,9 @@ export default class Rules extends ModuleInstance {
         return !this.ownerActing && this.isRuleOwnerLocked(id);
     }
 
-    /** Whether a contract refuses the change being made right now - never when it comes from the owner. */
-    private sealedByContract(id: string): boolean {
-        return !this.ownerActing && this.isRuleContractBound(id);
+    /** Whether the change being made right now is refused because the rule was lost in a bet. Never for the owner. */
+    private sealedByBet(id: string): boolean {
+        return !this.ownerActing && this.isRuleBetHeld(id);
     }
 
     /** The shared conditions gate every rule that follows them, so a locked one among them seals the set. */
@@ -138,7 +137,7 @@ export default class Rules extends ModuleInstance {
     }
 
     setRuleUseGlobal(id: string, value: boolean): void {
-        if (this.isRuleCollarLocked(id) || this.sealedByContract(id) || this.sealedByOwner(id)) {
+        if (this.isRuleCollarLocked(id) || this.sealedByBet(id) || this.sealedByOwner(id)) {
             return;
         }
         this.ruleState(id).useGlobal = value;
@@ -303,11 +302,6 @@ export default class Rules extends ModuleInstance {
             if (typeof state.useGlobal === "boolean") {
                 this.setRuleUseGlobal(id, state.useGlobal);
             }
-            if (state.punish !== undefined) {
-                // Referenced punishment ids may not exist here; unknown ids are
-                // simply never applied
-                this.setRulePunish(id, state.punish);
-            }
             if (typeof state.settings === "object" && state.settings !== null) {
                 for (const [name, value] of Object.entries(state.settings)) {
                     this.setRuleSetting(id, name, value);
@@ -328,13 +322,13 @@ export default class Rules extends ModuleInstance {
 
     /** Whether the change being made right now may not touch this rule at all. */
     private presetMaySkip(id: string): boolean {
-        return this.sealedByOwner(id) || this.sealedByContract(id) || this.isRuleCollarLocked(id) || this.isRulePunishmentForced(id);
+        return this.sealedByOwner(id) || this.sealedByBet(id) || this.isRuleCollarLocked(id);
     }
 
     /**
      * Switches a preset on (null = off): the rules the previous one brought
-     * along go off, the new ones on. Rules the owner, a contract, a
-     * punishment or the eternal collar holds stay as they are.
+     * along go off, the new ones on. Rules the owner, a lost bet or the
+     * eternal collar holds stay as they are.
      * @returns how many of the preset's rules could not be touched, or null when the data is no preset
      */
     applyRulePreset(raw: unknown, by?: Originator): number | null {
@@ -360,33 +354,28 @@ export default class Rules extends ModuleInstance {
             this.setRuleActive(id, true, by);
         }
         this.Data.preset = preset === null ? null : presetPayload(preset);
+        if (this.ownerActing) {
+            this.bets?.letGo(Object.keys(preset?.rules ?? {}));
+        }
         return skipped;
     }
 
-    /** Whether an active punishment currently forces this rule on. */
-    isRulePunishmentForced(id: string): boolean {
-        return this.ModuleManager.getModule<Punishments>("punishments")?.isRuleForced(id) === true;
+    private get bets(): Bets | undefined {
+        return this.ModuleManager.getModule<Bets>("bets");
     }
 
-    /** Whether a signed contract currently binds this rule. */
-    isRuleContractBound(id: string): boolean {
-        return this.ModuleManager.getModule<Contracts>("contracts")?.isRuleContractBound(id) === true;
+    /** Whether the player lost this rule in a bet that still runs. */
+    isRuleBetHeld(id: string): boolean {
+        return this.bets?.holdsRule(id) === true;
     }
 
-    /** Sets the punishments attached to a rule; an empty list clears the attachment. */
-    setRulePunish(id: string, raw: unknown): boolean {
-        if (!this.registry.has(id) || this.sealedByOwner(id)) {
+    /** Moves the end of a rule's own timer; returns whether it has one that may be moved. */
+    moveTimer(id: string, ms: number): boolean {
+        const state = this.peekRuleState(id);
+        if (!state.active || typeof state.conditions?.timerEnd !== "number" || this.sealedByOwner(id) || this.isRuleBetHeld(id)) {
             return false;
         }
-        const sanitized = sanitizePunishConfig(raw);
-        if (sanitized === null) {
-            return false;
-        }
-        if (sanitized.punishments.length === 0) {
-            delete this.ruleState(id).punish;
-        } else {
-            this.ruleState(id).punish = sanitized;
-        }
+        this.ruleState(id).conditions!.timerEnd = state.conditions.timerEnd + ms;
         return true;
     }
 
@@ -399,12 +388,8 @@ export default class Rules extends ModuleInstance {
             BCSNotifyPlayer("This rule is held by your eternal collar and cannot be switched off.");
             return;
         }
-        if (!active && this.isRulePunishmentForced(id)) {
-            BCSNotifyPlayer(`The rule "${this.registry.get(id)?.name ?? id}" is enforced as a punishment right now and cannot be deactivated.`);
-            return;
-        }
-        if (!active && this.sealedByContract(id)) {
-            BCSNotifyPlayer(`The rule "${this.registry.get(id)?.name ?? id}" is bound by a signed contract and cannot be deactivated until the contract ends.`);
+        if (!active && this.sealedByBet(id)) {
+            BCSNotifyPlayer(`You lost a bet: the rule "${this.registry.get(id)?.name ?? id}" stays on until that is over.`);
             return;
         }
         const state = this.ruleState(id);
@@ -449,7 +434,7 @@ export default class Rules extends ModuleInstance {
 
     setRuleEnforce(id: string, value: boolean): void {
         if (this.sealedByOwner(id)
-            || (!value && (this.isRuleCollarLocked(id) || this.isRulePunishmentForced(id) || this.sealedByContract(id)))) {
+            || (!value && (this.isRuleCollarLocked(id) || this.sealedByBet(id)))) {
             return;
         }
         this.ruleState(id).enforce = value;
@@ -471,7 +456,7 @@ export default class Rules extends ModuleInstance {
 
     /** Sets a rule's conditions (sanitized); pass null/{} to clear. */
     setRuleConditions(id: string, raw: unknown): boolean {
-        if (!this.registry.has(id) || this.isRuleCollarLocked(id) || this.sealedByContract(id) || this.sealedByOwner(id)) {
+        if (!this.registry.has(id) || this.isRuleCollarLocked(id) || this.sealedByBet(id) || this.sealedByOwner(id)) {
             return false;
         }
         const sanitized = sanitizeConditions(raw);
@@ -488,9 +473,8 @@ export default class Rules extends ModuleInstance {
 
     /** Whether the rule currently applies (active + conditions met). */
     ruleInEffect(id: string): boolean {
-        // A punishment-forced rule is unconditional: conditions and BCX
-        // deferral are ignored for the punishment's duration
-        if (this.isRulePunishmentForced(id)) {
+        // What was lost in a bet counts always: no conditions, no BCX deferral
+        if (this.isRuleBetHeld(id)) {
             return true;
         }
         const state = this.peekRuleState(id);
@@ -608,7 +592,7 @@ export default class Rules extends ModuleInstance {
     setRuleSetting(id: string, name: string, value: unknown): boolean {
         const definition = this.registry.get(id);
         const setting = definition?.settings?.find((s) => s.name === name);
-        if (!setting || this.sealedByContract(id) || this.sealedByOwner(id)) {
+        if (!setting || this.sealedByBet(id) || this.sealedByOwner(id)) {
             return false;
         }
         // Legacy string shapes stay accepted for members/stringList: older
@@ -673,7 +657,7 @@ export default class Rules extends ModuleInstance {
                 // A rule's timer is its own, also when it follows the global
                 // conditions (which never have one)
                 if (this.isRuleCollarLocked(id)
-                    || this.isRulePunishmentForced(id) || this.isRuleContractBound(id)) {
+                    || this.isRuleBetHeld(id)) {
                     continue;
                 }
                 if (state.active && conditionsExpired(state.conditions)) {
@@ -958,14 +942,8 @@ export default class Rules extends ModuleInstance {
         if (this.isRuleCollarLocked(rule) && action !== "setLog" && action !== "setAnnounce") {
             return { ok: false, reason: "this rule is held by an eternal collar" };
         }
-        if (this.isRulePunishmentForced(rule) && value === false
-            && (action === "setActive" || action === "setEnforce")) {
-            return { ok: false, reason: "this rule is currently enforced as a punishment" };
-        }
-        // Contract-bound rules are sealed for everyone but the owner until the
-        // contract ends - the author amends by releasing and re-offering
-        if (this.sealedByContract(rule) && action !== "setLog" && action !== "setAnnounce") {
-            return { ok: false, reason: "this rule is bound by a signed contract" };
+        if (this.sealedByBet(rule) && action !== "setLog" && action !== "setAnnounce") {
+            return { ok: false, reason: "they lost this rule in a bet" };
         }
 
         let applied = false;
@@ -996,18 +974,15 @@ export default class Rules extends ModuleInstance {
             this.setRuleUseGlobal(rule, value);
             verb = value ? "set to the global conditions" : "gave own conditions to";
             applied = true;
-        } else if (action === "setPunish") {
-            applied = this.setRulePunish(rule, value ?? { punishments: [] });
-            verb = "changed the punishments of";
         }
 
         if (!applied) {
             return { ok: false, reason: "invalid command" };
         }
-        // The owner's change must survive the contract, whose end restores
-        // the state from before it was signed
+        // The owner's change must survive the bet, whose end restores the
+        // state from before it was lost
         if (owner && action !== "setLog" && action !== "setAnnounce") {
-            this.ModuleManager.getModule<Contracts>("contracts")?.unbindRule(rule);
+            this.bets?.letGo([rule]);
         }
         const definition = this.registry.get(rule)!;
         return {

@@ -8,6 +8,7 @@ import type { BCSCharacter } from "@/utils/BCSCharacter";
 import type { CurseSlotData } from "@/system/curses/CurseTypes";
 import type { RuleStateData } from "@/system/rules/RuleTypes";
 import type Authority from "@/modules/Authority";
+import type Bets from "@/modules/Bets";
 import type Core from "@/modules/Core";
 import type Logging from "@/modules/Logging";
 import type Rules from "@/modules/Rules";
@@ -264,6 +265,7 @@ export default class Strict extends ModuleInstance {
         const rules = Object.values(this.ModuleManager.getModule<Rules>("rules")?.Data.rules ?? {}) as RuleStateData[];
         const slots = Object.values(this.ModuleManager.getModule("curses")?.Data.slots ?? {}) as CurseSlotData[];
         return this.State !== null || this.main.isHeld() || this.authority.KeyHolder !== null
+            || (this.ModuleManager.getModule<Bets>("bets")?.Debts.length ?? 0) > 0
             || (this.Preset !== "Dominant" && (rules.some((rule) => rule.active) || slots.some((slot) => slot.active)));
     }
 

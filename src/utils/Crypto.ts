@@ -16,3 +16,12 @@ export async function hmacSHA256(message: string, key: string, length: number): 
     }
     return result;
 }
+
+/** SHA-256 as 32 bytes. */
+export async function sha256(text: string): Promise<Uint8Array> {
+    return new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+}
+
+export function hex(bytes: Uint8Array): string {
+    return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+}

@@ -5,7 +5,6 @@ import { jsonClone } from "@/utils/BCUtils";
 import type { ConditionData } from "@/system/conditions/Conditions";
 import { presetPayload, resolvePreset } from "@/system/rules/RulePresets";
 import type { RulePreset } from "@/system/rules/RulePresets";
-import type { RulePunishConfig } from "@/system/punishments/PunishmentTypes";
 import type Rules from "@/modules/Rules";
 import type { BCXEquivalentStatus } from "@/modules/Rules";
 import type Authority from "@/modules/Authority";
@@ -44,8 +43,6 @@ export interface RuleAccess {
     preset(): RulePreset | null;
     /** Applies a rule preset right away (null switches the current one off). */
     applyPreset(preset: RulePreset | null): void;
-    /** Sets the rule's punishment attachment; an empty list clears it. */
-    setPunish(id: string, config: RulePunishConfig): void;
     /**
      * Status of the rule's BCX equivalent on the OWNER's client: live query
      * for the own view, the synced coverage map for remote characters.
@@ -158,10 +155,6 @@ export class LocalRuleAccess implements RuleAccess {
         this.rules.recordOwnChange(preset === null ? "You switched your preset off" : `You put yourself in the preset "${preset.name}"`);
     }
 
-    setPunish(id: string, config: RulePunishConfig): void {
-        this.rules.setRulePunish(id, config);
-    }
-
     bcxStatus(id: string): BCXEquivalentStatus {
         return this.rules.bcxEquivalentStatus(id);
     }
@@ -225,15 +218,6 @@ function applyEditToState(state: RuleStateData, edit: PendingRuleEdit): void {
             }
             break;
         case "setConditions": state.conditions = edit.value as ConditionData; break;
-        case "setPunish": {
-            const config = edit.value as RulePunishConfig | undefined;
-            if (!config || config.punishments.length === 0) {
-                delete state.punish;
-            } else {
-                state.punish = config;
-            }
-            break;
-        }
     }
 }
 
@@ -362,10 +346,6 @@ export class RemoteRuleAccess implements RuleAccess {
     private mirroredLocks(): unknown[] {
         const raw = this.character.BCSData?.["rules"]?.["ownerLocks"];
         return Array.isArray(raw) ? raw : [];
-    }
-
-    setPunish(id: string, config: RulePunishConfig): void {
-        this.queue("setPunish", id, undefined, config);
     }
 
     /** The target's synced BCX coverage map (published by their client; older versions lack it). */

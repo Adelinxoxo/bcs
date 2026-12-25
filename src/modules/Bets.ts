@@ -1,0 +1,1059 @@
+import { ModuleInstance } from "@/system/module/ModuleInstance";
+import { ModuleConfig, PermissionDefinition } from "@/system/module/ModuleTypes";
+import { Role } from "@/system/Roles";
+import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
+import { err, warn } from "@/system/Console";
+import { BCSMessageContent, BCSNotifyPlayer, FindCharacterInRoom, SafeReasonSuffix, SendAction, SendBCSMessage } from "@/utils/Messaging";
+import { getChatroomCharacter } from "@/utils/BCSCharacter";
+import type { BCSCharacter } from "@/utils/BCSCharacter";
+import { jsonClone } from "@/utils/BCUtils";
+import { hex, sha256 } from "@/utils/Crypto";
+import { DAY, MINUTE } from "@/utils/Duration";
+import { MAX_STAKES, cleanItems, cleanStake, stakeText, toss } from "@/system/bets/BetTypes";
+import type { Game, Outcome, RestraintSet, SetItem, Stake } from "@/system/bets/BetTypes";
+import { captureItemSpec } from "@/system/curses/CurseTypes";
+import { setupById } from "@/system/setup/Setups";
+import { clubTime } from "@/modules/Strict";
+import type Authority from "@/modules/Authority";
+import type Core from "@/modules/Core";
+import type Curses from "@/modules/Curses";
+import type { GUI } from "@/modules/GUI";
+import type Logging from "@/modules/Logging";
+import type Rules from "@/modules/Rules";
+import type { RuleStateData } from "@/system/rules/RuleTypes";
+
+const TICK_MS = 1500;
+/** The question on the other side closes after 2 minutes; a little slack on top. */
+const ASKING_LASTS = 150_000;
+/** Longer than this for the last two messages means the other side is gone. */
+const ROLLING_LASTS = 30_000;
+/** The coin turns this long before anybody hears how it fell. */
+export const SHOW_MS = 3200;
+/** From the cursed piece to the rest of the set. */
+const CURSE_WAITS = 6000;
+/** Something lost without an end can be ended by the loser after this long. */
+export const OWN_WAY_OUT = 7 * DAY;
+const RESTORE_COOLDOWN = 4000;
+const RESTORES_IN_A_ROW = 5;
+const REST = 60_000;
+export const MAX_SETS = 20;
+
+/** How a rule was before the bet. */
+interface Before {
+    active: boolean;
+    enforce: boolean;
+    settings: Record<string, unknown>;
+}
+
+/** Something the player lost and is still paying for. */
+export interface Debt {
+    id: string;
+    winner: number;
+    winnerName: string;
+    text: string;
+    since: number;
+    /** null = until the winner lets go */
+    until: number | null;
+    rules: Record<string, Before>;
+    items: SetItem[];
+    cursed?: AssetGroupItemName;
+    /** The cursed piece has brought the others along */
+    sprung?: boolean;
+}
+
+/** What everybody may know about a debt. */
+export interface DebtInfo {
+    id: string;
+    winner: number;
+    winnerName: string;
+    text: string;
+    since: number;
+    until: number | null;
+}
+
+export interface Player2 {
+    member: number;
+    name: string;
+}
+
+export interface Table {
+    id: string;
+    /** Who started the bet, and who was asked */
+    seats: [Player2, Player2];
+    game: Game;
+    /** Whether the room hears what is at stake and who lost */
+    aloud: boolean;
+    stakes: Stake[];
+    /** Goes up with every change, so nobody agrees to something they have not seen */
+    rev: number;
+}
+
+export type TableEdit = { add: unknown } | { remove: string } | { game: Game } | { aloud: boolean } | { again: true };
+
+interface Agreement {
+    /** What was agreed on */
+    table: string;
+    /** Hash of the secret number, so it cannot be changed after seeing the other one */
+    commit: string;
+}
+
+export type Phase = "asking" | "open" | "rolling" | "done";
+
+const randomText = (): string => hex(crypto.getRandomValues(new Uint8Array(16)));
+const newId = (): string => randomText().slice(0, 12);
+
+/**
+ * Bets between two players: both put stakes on the table for themselves and
+ * for each other, both agree to the whole list, and a coin or dice decide.
+ *
+ * Whoever started keeps the list. The toss is fair for both: each side first
+ * sends the hash of a secret number, then the number itself, and the result
+ * comes from both numbers together. What somebody loses is always put on by
+ * their own client, from the list they agreed to.
+ */
+export default class Bets extends ModuleInstance {
+
+    protected readonly SystemConfig: ModuleConfig = {
+        Name: "Bets",
+        Version: BCS_VERSION,
+        Author: BCS_AUTHOR,
+        Description: "Bet rules, restraints, time or your freedom",
+        Active: true,
+        HoverText: "",
+        // The saved sets are nobody's business; DataSync shares publicBets() instead
+        PublicData: false,
+        Reference: "bets",
+        MenuString: "Bets",
+    };
+
+    override get Permissions(): PermissionDefinition[] {
+        return [{ id: "bets.join", label: "Ask me for a bet", defaultRole: Role.Public, defaultSelf: true }];
+    }
+
+    override get Defaults(): Record<string, unknown> {
+        return { debts: [], sets: [], ask: true };
+    }
+
+    override get HasGUI(): boolean {
+        return true;
+    }
+
+    override get SupportsRemote(): boolean {
+        return true;
+    }
+
+    private get rules(): Rules {
+        return this.ModuleManager.getModule<Rules>("rules")!;
+    }
+
+    private get authority(): Authority {
+        return this.ModuleManager.getModule<Authority>("authority")!;
+    }
+
+    private get main(): Core {
+        return this.ModuleManager.getModule<Core>("core")!;
+    }
+
+    private get me(): number {
+        return Player.MemberNumber!;
+    }
+
+    private get myName(): string {
+        return Player.Nickname || Player.Name;
+    }
+
+    private record(text: string): void {
+        this.ModuleManager.getModule<Logging>("logging")?.log("bet", text);
+    }
+
+    private changed(): void {
+        this.Events.emit("characterSyncReceived", { memberNumber: this.me });
+    }
+
+    private tellRoom(text: string): void {
+        if (ServerPlayerIsInChatRoom()) {
+            SendAction(text.slice(0, 900));
+        }
+    }
+
+    // --- The table ---
+
+    Table: Table | null = null;
+    Phase: Phase = "asking";
+    Result: (Outcome & { won: boolean; loserName: string; lost: string[]; at: number }) | null = null;
+    /** Why something was not possible, for the page */
+    Note = "";
+    private phaseSince = 0;
+    private mine: (Agreement & { secret: string }) | null = null;
+    private theirs: Agreement | null = null;
+
+    /** Everything at the table happens one after the other, hashing included. */
+    private queue: Promise<void> = Promise.resolve();
+    private inTurn(task: () => void | Promise<void>): Promise<void> {
+        this.queue = this.queue.then(task).catch((e) => err("Bet step failed:", e)).then(() => this.changed());
+        return this.queue;
+    }
+
+    /** Every step taken so far is done. For the tests. */
+    settled(): Promise<void> {
+        return this.queue;
+    }
+
+    get Other(): Player2 | null {
+        return this.Table?.seats.find((seat) => seat.member !== this.me) ?? null;
+    }
+
+    private get hosting(): boolean {
+        return this.Table?.seats[0].member === this.me;
+    }
+
+    get IAgreed(): boolean {
+        return this.mine !== null;
+    }
+
+    get TheyAgreed(): boolean {
+        return this.theirs !== null;
+    }
+
+    private setPhase(phase: Phase): void {
+        this.Phase = phase;
+        this.phaseSince = Date.now();
+    }
+
+    private send(action: string, more: Record<string, unknown> = {}, to = this.Other?.member): void {
+        if (to !== undefined) {
+            SendBCSMessage({ message: "Bet", action, id: this.Table?.id, ...more }, to);
+        }
+    }
+
+    /** Why the player and this person cannot bet, or null. */
+    refusalWith(member: number): string | null {
+        if (this.main.isFirstRun()) {
+            return "BCS is not set up yet";
+        }
+        if (this.Table !== null && this.Other?.member !== member) {
+            return "there is another bet going on";
+        }
+        if (this.Data.ask === false && this.Table === null) {
+            return "they do not want to bet right now";
+        }
+        return this.authority.hasPermission(member, "bets.join") ? null : "whoever controls their BCS does not allow it";
+    }
+
+    /** People here the player can ask for a bet. */
+    candidates(): BCSCharacter[] {
+        return ChatRoomCharacter
+            .map((c) => (typeof c.MemberNumber === "number" && c.MemberNumber !== this.me ? getChatroomCharacter(c.MemberNumber) : null))
+            .filter((c): c is BCSCharacter => c !== null && c.BCSData?.["bets"] !== undefined);
+    }
+
+    /** Asks somebody to the table. */
+    ask(member: number, game: Game = "coin"): string | null {
+        const them = getChatroomCharacter(member);
+        const no = !them ? "they are not in this room"
+            : this.Table !== null ? "there is another bet going on"
+                : this.authority.hasPermission(member, "bets.join") ? null : "whoever controls your BCS does not allow it";
+        if (no !== null || !them) {
+            return no;
+        }
+        this.sit({ id: newId(), seats: [{ member: this.me, name: this.myName }, { member, name: them.Nickname }], game, aloud: true, stakes: [], rev: 0 }, "asking");
+        this.send("ask", { table: this.Table });
+        return null;
+    }
+
+    private sit(table: Table, phase: Phase): void {
+        this.Table = table;
+        this.mine = this.theirs = this.Result = null;
+        this.Note = "";
+        this.setPhase(phase);
+        this.changed();
+    }
+
+    /** Gets up; the other one is told unless they already know. */
+    leave(tell = true, note?: string): void {
+        if (this.Table === null) {
+            return;
+        }
+        if (tell) {
+            this.send("leave");
+        }
+        this.Table = null;
+        this.mine = this.theirs = this.Result = null;
+        if (note) {
+            BCSNotifyPlayer(note);
+        }
+        this.changed();
+    }
+
+    /** Someone asks the player to the table. */
+    private async asked(sender: Character, member: number, content: BCSMessageContent): Promise<void> {
+        const raw = content.table as Partial<Table> | undefined;
+        if (typeof raw?.id !== "string" || raw.id.length > 40) {
+            return;
+        }
+        const no = this.refusalWith(member) ?? (this.Table ? "there is another bet going on" : null)
+            ?? await this.main.askFirst(sender, member, `${sender.Nickname || sender.Name} (#${member}) wants to bet with you.\n\n`
+                + "You both decide what is at stake, and nothing counts before you both agreed to all of it.\n\nDo you sit down with them?")
+            // Things may have changed while the player was thinking
+            ?? this.refusalWith(member) ?? (FindCharacterInRoom(member, { Name: false, Nickname: false }) ? null : "they left");
+        if (no !== null) {
+            SendBCSMessage({ message: "Bet", action: "leave", id: raw.id, reason: no }, member);
+            return;
+        }
+        this.sit({
+            id: raw.id, game: raw.game === "dice" ? "dice" : "coin", aloud: true, stakes: [], rev: 0,
+            seats: [{ member, name: sender.Nickname || sender.Name }, { member: this.me, name: this.myName }],
+        }, "open");
+        this.send("join");
+        this.ModuleManager.getModule<GUI>("gui")?.openBets();
+    }
+
+    /** Changes the list; whoever started keeps it, the other one asks them to. */
+    edit(edit: TableEdit): void {
+        if (this.Table === null || this.Phase === "asking" || this.Phase === "rolling") {
+            return;
+        }
+        this.Note = "";
+        if (this.hosting) {
+            void this.inTurn(() => this.applyEdit(edit, this.me));
+        } else {
+            this.send("edit", { edit });
+        }
+    }
+
+    private applyEdit(edit: TableEdit, by: number): void {
+        const table = this.Table;
+        if (!table || typeof edit !== "object" || edit === null || (this.Phase === "done") !== ("again" in edit)
+            || (this.Phase !== "open" && this.Phase !== "done")) {
+            return;
+        }
+        const refuse = (text: string): void => (by === this.me ? void (this.Note = text) : this.send("note", { text }));
+        if ("add" in edit) {
+            const stake = cleanStake({ ...edit.add as object, id: newId(), by }, table.seats.map((seat) => seat.member));
+            if (!stake) {
+                return refuse("That cannot be bet.");
+            }
+            if (table.stakes.length >= MAX_STAKES) {
+                return refuse("There is enough at stake already.");
+            }
+            const single = ["time", "double", "freedom"].includes(stake.kind);
+            if (single && table.stakes.some((s) => s.kind === stake.kind && s.who === stake.who)) {
+                return refuse("That is on the table already.");
+            }
+            const no = this.stakeRefusal(stake);
+            if (no !== null) {
+                return refuse(`Not possible: ${no}.`);
+            }
+            table.stakes.push(stake);
+        } else if ("remove" in edit) {
+            table.stakes = table.stakes.filter((stake) => stake.id !== edit.remove);
+        } else if ("game" in edit) {
+            table.game = edit.game === "dice" ? "dice" : "coin";
+        } else if ("aloud" in edit) {
+            table.aloud = edit.aloud === true;
+        } else {
+            table.stakes = [];
+            this.Result = null;
+        }
+        table.rev++;
+        // Whatever was agreed was another list
+        this.mine = this.theirs = null;
+        this.setPhase("open");
+        this.send("table", { table });
+    }
+
+    /** The guest's copy of the list, checked piece by piece. */
+    private takeTable(raw: unknown): void {
+        const table = this.Table!;
+        const value = raw as Partial<Table> | null;
+        if (typeof value !== "object" || value === null || !Array.isArray(value.stakes) || !Number.isInteger(value.rev)) {
+            return;
+        }
+        const members = table.seats.map((seat) => seat.member);
+        const refused = new Map<string, string>();
+        table.stakes = value.stakes.slice(0, MAX_STAKES).flatMap((raw: unknown) => {
+            const stake = cleanStake(raw, members);
+            if (JSON.stringify(stake) !== JSON.stringify(raw)) {
+                // Items or rules only the other game knows: they could never agree to the same thing
+                refused.set(String((raw as Stake | null)?.id), `${this.myName}'s game does not know everything in it`);
+            }
+            return stake ? [stake] : [];
+        });
+        table.game = value.game === "dice" ? "dice" : "coin";
+        table.aloud = value.aloud === true;
+        table.rev = value.rev!;
+        this.mine = this.theirs = this.Result = null;
+        this.setPhase("open");
+        // What the player cannot pay goes off the table again
+        for (const stake of table.stakes) {
+            const no = this.stakeRefusal(stake);
+            if (no !== null) {
+                refused.set(stake.id, no);
+            }
+        }
+        for (const [id, no] of refused) {
+            this.send("edit", { edit: { remove: id } });
+            this.send("note", { text: `Not possible: ${no}.` });
+        }
+    }
+
+    /** Why this cannot be put on the table, or null. Exact for the player; for the other one as far as we can see. */
+    stakeRefusal(stake: Pick<Stake, "kind" | "who"> & Partial<Stake>): string | null {
+        const other = this.Other;
+        if (!other) {
+            return "there is no bet";
+        }
+        return stake.who === this.me ? this.myRefusal(stake, other) : this.theirRefusal(stake, other);
+    }
+
+    private myRefusal(stake: Pick<Stake, "kind" | "who"> & Partial<Stake>, other: Player2): string | null {
+        const name = this.myName;
+        switch (stake.kind) {
+            case "rules":
+                return this.Preset === "Dominant" ? `rules never apply to ${name}, who is Dominant`
+                    : "rules" in stake && Object.keys(stake.rules ?? {}).every((id) => this.fixedRule(id))
+                        ? `${name}'s owner has locked that` : null;
+            case "set":
+                return "items" in stake && stake.items!.every((item) => this.blocked(item)) ? `${name} blocked these items` : null;
+            case "time":
+                return this.timers(other.member).total === 0 ? `nothing on ${name} has a timer` : null;
+            case "double":
+                return this.owedTo(other.member).length === 0 ? `${name} owes them nothing with a timer` : null;
+            case "freedom":
+                return Player.Ownership || Player.Owner ? `${name} has an owner already`
+                    : FindCharacterInRoom(other.member, { Name: false, Nickname: false })?.Ownership?.MemberNumber === this.me ? `${name} owns them`
+                        : this.rules.ruleInEffect("protect.ownerChanges") ? `a rule forbids ${name} to submit to somebody` : null;
+        }
+    }
+
+    private theirRefusal(stake: Pick<Stake, "kind" | "who"> & Partial<Stake>, other: Player2): string | null {
+        const them = getChatroomCharacter(other.member);
+        if (!them) {
+            return "they are not in this room";
+        }
+        const debts = this.remoteDebts(them);
+        switch (stake.kind) {
+            case "rules":
+                return them.BCSData?.["bets"]?.["dominant"] === true ? `rules never apply to ${other.name}, who is Dominant` : null;
+            case "time": {
+                const rules = Object.values((them.BCSData?.["rules"]?.["rules"] ?? {}) as Record<string, RuleStateData>);
+                const slots = Object.values((them.BCSData?.["curses"]?.["slots"] ?? {}) as Record<string, RuleStateData>);
+                return debts.some((debt) => debt.until !== null)
+                    || [...rules, ...slots].some((thing) => thing.active && typeof thing.conditions?.timerEnd === "number")
+                    ? null : `nothing on ${other.name} has a timer`;
+            }
+            case "double":
+                return debts.some((debt) => debt.winner === this.me && debt.until !== null) ? null : `${other.name} owes you nothing with a timer`;
+            case "freedom":
+                return them.Character.Ownership || them.Character.Owner ? `${other.name} has an owner already`
+                    : Player.Ownership?.MemberNumber === other.member ? `${other.name} owns you`
+                        : this.rules.ruleInEffect("protect.newSubs") ? "a rule forbids you to take new submissives" : null;
+            default:
+                return null;
+        }
+    }
+
+    // --- The toss ---
+
+    /** What exactly was agreed on, the same text on both sides. */
+    private agreedText(): string {
+        const { id, seats, game, aloud, stakes, rev } = this.Table!;
+        return JSON.stringify([id, seats.map((seat) => seat.member), game, aloud, rev, stakes]);
+    }
+
+    /** Yes to everything on the table. */
+    agree(): Promise<void> {
+        return this.inTurn(async () => {
+            const table = this.Table;
+            if (!table || this.Phase !== "open" || this.mine || table.stakes.length === 0) {
+                return;
+            }
+            const no = this.refusalWith(this.Other!.member)
+                ?? table.stakes.map((stake) => this.stakeRefusal(stake)).find((reason) => reason !== null) ?? null;
+            if (no !== null) {
+                this.Note = `Not possible: ${no}.`;
+                return;
+            }
+            const secret = randomText();
+            this.mine = { secret, commit: hex(await sha256(secret)), table: hex(await sha256(this.agreedText())) };
+            this.send("agree", { table: this.mine.table, commit: this.mine.commit });
+            this.ready();
+        });
+    }
+
+    /** Takes the yes back, as long as the other one has not said it too. */
+    think(): void {
+        void this.inTurn(() => {
+            if (this.Phase === "open" && this.mine) {
+                this.mine = null;
+                this.send("think");
+            }
+        });
+    }
+
+    private ready(): void {
+        if (this.mine && this.theirs) {
+            this.setPhase("rolling");
+            this.send("secret", { secret: this.mine.secret });
+        }
+    }
+
+    private async reveal(secret: unknown): Promise<void> {
+        if (this.Phase !== "rolling" || !this.mine || !this.theirs || typeof secret !== "string" || secret.length > 64) {
+            return;
+        }
+        if (hex(await sha256(secret)) !== this.theirs.commit) {
+            this.leave(true, "The bet is off: the other side changed its number.");
+            return;
+        }
+        const table = this.Table!;
+        const secrets = this.hosting ? [this.mine.secret, secret] : [secret, this.mine.secret];
+        this.finish(table, toss(table.game, await sha256([table.id, table.rev, ...secrets].join(":"))));
+    }
+
+    private finish(table: Table, outcome: Outcome): void {
+        const winner = table.seats[outcome.winner];
+        const loser = table.seats[1 - outcome.winner]!;
+        const won = winner.member === this.me;
+        const lost = table.stakes.filter((stake) => stake.who === loser.member);
+        this.Result = { ...outcome, won, loserName: loser.name, lost: lost.map((stake) => stakeText(stake, true, !won)), at: Date.now() };
+        this.setPhase("done");
+
+        // Paid at once, so leaving during the show helps nobody; told when it is over
+        const told: string[] = won ? this.collect(table.stakes, loser) : this.pay(lost, winner);
+        this.Events.emit("betEnded", { won });
+        const toRoom = lost.length > 0 ? lost.map((stake) => stakeText(stake, false)).join("; ") : "nothing";
+        this.record(`You ${won ? "won against" : "lost to"} ${won ? loser.name : winner.name} (#${won ? loser.member : winner.member}). `
+            + `At stake for ${won ? "them" : "you"}: ${toRoom}`);
+        const host = this.hosting;
+        setTimeout(() => {
+            if (host && table.aloud) {
+                const how = outcome.rolls
+                    ? `roll the dice: ${table.seats.map((seat, i) => `${seat.name} has ${outcome.rolls![i as 0 | 1].reduce((a, b) => a + b)}`).join(", ")}`
+                    : `flip a coin: ${outcome.heads ? "heads" : "tails"}`;
+                this.tellRoom(`${table.seats[0].name} and ${table.seats[1].name} ${how}. ${winner.name} wins, and ${loser.name} loses: ${toRoom}.`);
+            }
+            for (const line of told) {
+                BCSNotifyPlayer(line);
+            }
+            if (won && lost.some((stake) => stake.kind === "freedom")) {
+                this.takeFreedom(loser);
+            }
+            this.changed();
+        }, SHOW_MS);
+    }
+
+    /** What winning brings the player themselves. */
+    private collect(stakes: Stake[], from: Player2): string[] {
+        const told: string[] = [];
+        for (const stake of stakes.filter((s) => s.who === this.me)) {
+            if (stake.kind === "time") {
+                this.moveTimers(-stake.minutes * MINUTE, from.member);
+                told.push("You won: what is on you ends earlier.");
+            } else if (stake.kind === "double") {
+                this.owedTo(from.member).forEach((debt) => this.endDebt(debt.id));
+                told.push(`You won: you owe ${from.name} nothing any more.`);
+            }
+        }
+        return told;
+    }
+
+    /** Everything the player lost, put on by their own client. */
+    private pay(stakes: Stake[], to: Player2): string[] {
+        const told: string[] = [];
+        // Time first: it is about what was there before this bet
+        const order = (stake: Stake): number => (stake.kind === "time" || stake.kind === "double" ? 0 : 1);
+        for (const stake of [...stakes].sort((a, b) => order(a) - order(b))) {
+            switch (stake.kind) {
+                case "time":
+                    this.moveTimers(stake.minutes * MINUTE, to.member);
+                    break;
+                case "double":
+                    for (const debt of this.owedTo(to.member)) {
+                        debt.until! += Math.max(0, debt.until! - clubTime());
+                    }
+                    break;
+                case "rules":
+                case "set":
+                    this.addDebt(stake, to);
+                    break;
+                case "freedom":
+                    this.freedomLost = { to: to.member, name: to.name, until: Date.now() + MINUTE };
+                    break;
+            }
+            told.push(`You lost: ${stakeText(stake, true, true)}.`);
+        }
+        return told;
+    }
+
+    // --- Freedom ---
+
+    private freedomLost: { to: number; name: string; until: number } | null = null;
+
+    /** The winner's half of the game's own trial: offer it. */
+    private takeFreedom(loser: Player2): void {
+        ServerSend("AccountOwnership", { MemberNumber: loser.member, Action: "Propose" });
+        SendBCSMessage({ message: "Bet", action: "collar" }, loser.member);
+    }
+
+    /** The loser's half: accept it. Only right after a bet that was lost to exactly this person. */
+    private collared(sender: Character, member: number): void {
+        const lost = this.freedomLost;
+        this.freedomLost = null;
+        if (lost?.to !== member || Date.now() > lost.until || Player.Ownership?.MemberNumber != null || Player.Owner) {
+            return;
+        }
+        ServerSend("AccountOwnership", { MemberNumber: member, Action: "Accept" });
+        setTimeout(() => {
+            if (Player.Ownership?.MemberNumber !== member) {
+                BCSNotifyPlayer(`You lost your freedom to ${lost.name}, but the game did not start the trial. They can still offer it on your profile.`);
+                return;
+            }
+            // Somebody who belongs to someone is not Dominant any more
+            if (this.Preset === "Dominant") {
+                this.main.applySetup("Switch", setupById("Switch")!.plan);
+            }
+            this.tellRoom(`${this.myName} gambled their freedom away and belongs to ${sender.Nickname || sender.Name} now.`);
+            this.record(`You lost your freedom to ${lost.name} (#${member})`);
+        }, 3000);
+    }
+
+    // --- What was lost ---
+
+    get Debts(): Debt[] {
+        return this.Data.debts as Debt[];
+    }
+
+    /** Debts of somebody else, as they show them. */
+    remoteDebts(character: BCSCharacter): DebtInfo[] {
+        const raw = character.BCSData?.["bets"]?.["debts"];
+        return Array.isArray(raw) ? raw as DebtInfo[] : [];
+    }
+
+    /** What everyone with BCS may see. */
+    publicBets(): Record<string, unknown> {
+        return {
+            dominant: this.Preset === "Dominant",
+            ask: this.Data.ask !== false,
+            debts: this.Debts.map(({ id, winner, winnerName, text, since, until }): DebtInfo => ({ id, winner, winnerName, text, since, until })),
+        };
+    }
+
+    holdsRule(id: string): boolean {
+        return this.Debts.some((debt) => id in debt.rules);
+    }
+
+    /** Rules only the owner may touch are never at stake. */
+    private fixedRule(id: string): boolean {
+        return this.rules.isRuleOwnerLocked(id) || this.rules.isRuleCollarLocked(id);
+    }
+
+    private owedTo(member: number): Debt[] {
+        return this.Debts.filter((debt) => debt.winner === member && debt.until !== null);
+    }
+
+    private addDebt(stake: Stake & { kind: "rules" | "set" }, to: Player2): void {
+        const now = clubTime();
+        const debt: Debt = {
+            id: newId(), winner: to.member, winnerName: to.name, text: stakeText(stake, true),
+            // The set waits until the coin has fallen
+            since: now + SHOW_MS, until: stake.minutes === 0 ? null : now + SHOW_MS + stake.minutes * MINUTE, rules: {}, items: [],
+        };
+        if (stake.kind === "set") {
+            debt.items = stake.items.filter((item) => !this.blocked(item));
+            if (stake.cursed && debt.items.some((item) => item.group === stake.cursed)) {
+                debt.cursed = stake.cursed;
+            }
+        } else {
+            for (const [id, settings] of Object.entries(stake.rules)) {
+                if (this.fixedRule(id)) {
+                    continue;
+                }
+                const { active, enforce, settings: own } = this.rules.peekRuleState(id);
+                // Lost before: what counts is how it was before all bets
+                debt.rules[id] = jsonClone(this.Debts.find((other) => id in other.rules)?.rules[id] ?? { active, enforce, settings: own });
+                this.rules.asOwner(() => {
+                    for (const [name, value] of Object.entries(settings)) {
+                        this.rules.setRuleSetting(id, name, value);
+                    }
+                    this.rules.setRuleEnforce(id, true);
+                    this.rules.setRuleActive(id, true, { member: to.member, name: to.name });
+                });
+            }
+        }
+        if (debt.items.length > 0 || Object.keys(debt.rules).length > 0) {
+            this.Data.debts = [...this.Debts, debt];
+        }
+    }
+
+    /** Ends a debt: rules go back to how they were, restraints come off. */
+    private endDebt(id: string, text?: string): void {
+        const debt = this.Debts.find((d) => d.id === id);
+        if (!debt) {
+            return;
+        }
+        this.Data.debts = this.Debts.filter((d) => d !== debt);
+        this.rules.asOwner(() => {
+            for (const [rule, before] of Object.entries(debt.rules)) {
+                if (this.holdsRule(rule) || !this.rules.getDefinition(rule)) {
+                    continue;
+                }
+                for (const [name, value] of Object.entries(before.settings)) {
+                    this.rules.setRuleSetting(rule, name, value);
+                }
+                this.rules.setRuleEnforce(rule, before.enforce);
+                this.rules.setRuleActive(rule, before.active);
+            }
+        });
+        for (const item of debt.items) {
+            const worn = InventoryGet(Player, item.group);
+            if (worn?.Asset.Name === item.asset && !this.pieceFor(item.group) && !this.untouchable(worn)) {
+                InventoryRemove(Player, item.group, false);
+                this.dirty = true;
+            }
+        }
+        this.refreshLooks();
+        if (text) {
+            BCSNotifyPlayer(text);
+            this.record(text);
+        }
+        this.changed();
+    }
+
+    /** The owner changed these rules themselves: that stands, also when the bet is over. */
+    letGo(rules: readonly string[]): void {
+        for (const debt of this.Debts) {
+            rules.forEach((id) => delete debt.rules[id]);
+        }
+        this.Data.debts = this.Debts.filter((debt) => debt.items.length > 0 || Object.keys(debt.rules).length > 0);
+    }
+
+    /** Why the player cannot end this debt themselves, or null. */
+    ownWayOut(debt: Debt): number | null {
+        const opens = debt.until === null ? debt.since + OWN_WAY_OUT : null;
+        return opens === null || clubTime() < opens ? opens ?? debt.until : null;
+    }
+
+    endMyself(id: string): void {
+        const debt = this.Debts.find((d) => d.id === id);
+        if (debt && this.ownWayOut(debt) === null) {
+            this.endDebt(id, `You ended what you lost to ${debt.winnerName}: ${debt.text}.`);
+        }
+    }
+
+    letOff(character: BCSCharacter, debt: string): void {
+        SendBCSMessage({ message: "Bet", action: "letOff", debt }, character.MemberNumber);
+    }
+
+    /** Things with a timer the player could win time on or lose time to. */
+    private timers(against: number): { total: number; move: (ms: number) => void } {
+        const owner = this.authority.isOwner(against);
+        const moves: ((ms: number) => void)[] = [];
+        const may = (ms: number, permission: string, scope: string): boolean => ms > 0 || this.authority.hasPermission(against, permission, scope);
+        for (const debt of this.Debts) {
+            if (debt.until !== null) {
+                moves.push((ms) => {
+                    if (ms > 0 || owner || debt.winner === against) {
+                        debt.until! += ms;
+                    }
+                });
+            }
+        }
+        for (const { id } of this.rules.Definitions) {
+            const state = this.rules.peekRuleState(id);
+            if (state.active && typeof state.conditions?.timerEnd === "number" && !this.holdsRule(id) && (owner || !this.fixedRule(id))) {
+                moves.push((ms) => {
+                    if (may(ms, "rules.edit", id)) {
+                        const move = (): boolean => this.rules.moveTimer(id, ms);
+                        void (owner ? this.rules.asOwner(move) : move());
+                    }
+                });
+            }
+        }
+        for (const slot of Object.values(this.ModuleManager.getModule<Curses>("curses")?.Slots ?? {})) {
+            if (slot.active && typeof slot.conditions?.timerEnd === "number") {
+                moves.push((ms) => {
+                    if (may(ms, "curses.edit", slot.group)) {
+                        slot.conditions!.timerEnd! += ms;
+                    }
+                });
+            }
+        }
+        return { total: moves.length, move: (ms) => moves.forEach((move) => move(ms)) };
+    }
+
+    private moveTimers(ms: number, against: number): void {
+        this.timers(against).move(ms);
+    }
+
+    // --- Restraints ---
+
+    private dirty = false;
+    private readonly restores = new Map<string, { at: number; row: number; restUntil: number }>();
+
+    private blocked(item: SetItem): boolean {
+        return InventoryIsPermissionBlocked(Player, item.asset as AssetName, item.group);
+    }
+
+    /** Owner and lover items stay where they are, whatever was bet. */
+    private untouchable(item: Item): boolean {
+        return InventoryOwnerOnlyItem(item) || InventoryLoverOnlyItem(item) || InventoryFamilyOnlyItem(item);
+    }
+
+    /** What a lost bet wants in this place right now: the latest one counts. */
+    private pieceFor(group: string): SetItem | null {
+        const now = clubTime();
+        for (const debt of [...this.Debts].reverse()) {
+            const piece = debt.items.find((item) => item.group === group);
+            if (piece && now >= debt.since && (!debt.cursed || debt.cursed === group || debt.sprung)) {
+                return piece;
+            }
+        }
+        return null;
+    }
+
+    private holdRestraints(): void {
+        const curses = this.ModuleManager.getModule<Curses>("curses");
+        const now = Date.now();
+        for (const group of new Set(this.Debts.flatMap((debt) => debt.items.map((item) => item.group)))) {
+            const piece = this.pieceFor(group);
+            const state = this.restores.get(group) ?? { at: 0, row: 0, restUntil: 0 };
+            this.restores.set(group, state);
+            if (!piece || now < state.restUntil) {
+                continue;
+            }
+            const slot = curses?.getSlot(group);
+            if (slot?.active && slot.addedBy && this.authority.isOwner(slot.addedBy.member)) {
+                continue;
+            }
+            const worn = InventoryGet(Player, group);
+            if (worn?.Asset.Name === piece.asset) {
+                state.row = 0;
+                continue;
+            }
+            if ((worn && this.untouchable(worn)) || now - state.at < RESTORE_COOLDOWN) {
+                continue;
+            }
+            if (slot?.active) {
+                curses!.yieldSlot(group, 10_000);
+            }
+            state.at = now;
+            if (++state.row > RESTORES_IN_A_ROW) {
+                // Something else keeps taking it off: no endless fight
+                Object.assign(state, { row: 0, restUntil: now + REST });
+                warn(`The lost item on ${group} does not hold, trying again in a minute`);
+                continue;
+            }
+            this.putOn(piece);
+        }
+        this.refreshLooks();
+    }
+
+    private putOn(piece: SetItem): void {
+        const item = InventoryWear(Player, piece.asset as AssetName, piece.group, piece.color ?? null, piece.difficulty ?? null,
+            this.me, piece.craft ?? null, false);
+        if (!item) {
+            warn(`The lost item ${piece.asset} cannot be worn on ${piece.group}`);
+            return;
+        }
+        if (piece.property !== undefined) {
+            item.Property = jsonClone(piece.property);
+            // It came from somebody else
+            ValidationSanitizeProperties(Player, item);
+        } else if (piece.craft) {
+            // Straight from the workshop: its type, lock and effects
+            InventoryCraft(Player, Player, piece.group, piece.craft, false);
+        }
+        this.dirty = true;
+    }
+
+    /** One update for everything that changed: many at once would flood the server. */
+    private refreshLooks(): void {
+        if (!this.dirty) {
+            return;
+        }
+        this.dirty = false;
+        CharacterRefresh(Player, false);
+        if (ServerPlayerIsInChatRoom()) {
+            ChatRoomCharacterUpdate(Player);
+        } else {
+            ServerPlayerAppearanceSync();
+        }
+    }
+
+    /** The cursed piece brings the others along. */
+    private springCurses(): void {
+        for (const debt of this.Debts) {
+            if (!debt.cursed || debt.sprung || clubTime() < debt.since + CURSE_WAITS) {
+                continue;
+            }
+            const cursed = debt.items.find((item) => item.group === debt.cursed)!;
+            // Not without the piece itself
+            if (InventoryGet(Player, cursed.group)?.Asset.Name === cursed.asset) {
+                debt.sprung = true;
+                this.tellRoom(`The curse on "${cursed.name}" awakens and puts ${this.myName} in a full set of restraints.`);
+            }
+        }
+    }
+
+    // --- Saved sets ---
+
+    get Sets(): RestraintSet[] {
+        return this.Data.sets as RestraintSet[];
+    }
+
+    /** Saves the restraints somebody here is wearing; null when they wear none. */
+    saveWorn(from: Character, name: string): RestraintSet | null {
+        const items = cleanItems(from.Appearance
+            .filter((item) => item.Asset.Group.Category === "Item")
+            .map((item) => ({ ...captureItemSpec(item, false), group: item.Asset.Group.Name })));
+        return items ? this.saveSet(name, items) : null;
+    }
+
+    saveSet(name: string, items: SetItem[]): RestraintSet | null {
+        if (this.Sets.length >= MAX_SETS) {
+            return null;
+        }
+        const set: RestraintSet = { id: newId(), name: name.trim().slice(0, 60) || "My set", items };
+        this.Data.sets = [...this.Sets, set];
+        return set;
+    }
+
+    changeSet(id: string, change: Partial<Pick<RestraintSet, "name" | "items" | "cursed">> | null): void {
+        this.Data.sets = this.Sets.flatMap((set) => {
+            if (set.id !== id) {
+                return [set];
+            }
+            const next = change === null ? null : { ...set, ...change };
+            if (next && !next.items.some((item) => item.group === next.cursed)) {
+                delete next.cursed;
+            }
+            return next && next.items.length > 0 ? [next] : [];
+        });
+    }
+
+    /** The player's own crafted items that can be worn as restraints. */
+    crafts(): SetItem[] {
+        return (Player.Crafting ?? []).flatMap((craft) => {
+            const asset = craft && Asset.find((a) => a.Name === craft.Item && a.Group.Category === "Item" && a.Group.Family === Player.AssetFamily);
+            return craft && asset ? cleanItems([{
+                group: asset.Group.Name, asset: asset.Name, name: craft.Name || asset.Description, color: craft.Color ? craft.Color.split(",") : undefined,
+                craft: { ...craft, MemberNumber: this.me, MemberName: this.myName },
+            }]) ?? [] : [];
+        });
+    }
+
+    // --- Messages ---
+
+    private onMessage(sender: Character, content: BCSMessageContent): void {
+        const member = sender.MemberNumber;
+        if (typeof member !== "number") {
+            return;
+        }
+        if (content.action === "ask") {
+            void this.asked(sender, member, content);
+        } else if (content.action === "collar") {
+            this.collared(sender, member);
+        } else if (content.action === "letOff") {
+            const debt = this.Debts.find((d) => d.id === content.debt);
+            const sole = this.authority.SoleControl;
+            if (debt && (this.authority.isOwner(member) || (debt.winner === member && (sole === null || sole === member)))) {
+                this.endDebt(debt.id, `${sender.Nickname || sender.Name} let you off: ${debt.text}.`);
+            }
+        } else if (this.Other?.member === member && content.id === this.Table?.id) {
+            void this.inTurn(() => (this.Other?.member === member && content.id === this.Table?.id ? this.atTable(content) : undefined));
+        }
+    }
+
+    private async atTable(content: BCSMessageContent): Promise<void> {
+        const other = this.Other!;
+        switch (content.action) {
+            case "join":
+                if (this.hosting && this.Phase === "asking") {
+                    this.setPhase("open");
+                    this.send("table", { table: this.Table });
+                    this.tellRoom(`${this.myName} and ${other.name} sit down to make a bet.`);
+                    this.ModuleManager.getModule<GUI>("gui")?.openBets();
+                }
+                break;
+            case "leave":
+                this.leave(false, typeof content.reason === "string" ? `No bet with ${other.name}${SafeReasonSuffix(content.reason)}` : `${other.name} left the bet.`);
+                break;
+            case "table":
+                if (!this.hosting) {
+                    this.takeTable(content.table);
+                }
+                break;
+            case "edit":
+                if (this.hosting) {
+                    this.applyEdit(content.edit as TableEdit, other.member);
+                }
+                break;
+            case "note":
+                this.Note = typeof content.text === "string" ? content.text.slice(0, 200) : "";
+                break;
+            case "agree":
+                // An answer to an older list does not count
+                if (this.Phase === "open" && typeof content.commit === "string" && content.table === hex(await sha256(this.agreedText()))) {
+                    this.theirs = { table: content.table, commit: content.commit };
+                    this.ready();
+                }
+                break;
+            case "think":
+                if (this.Phase === "open") {
+                    this.theirs = null;
+                }
+                break;
+            case "secret":
+                await this.reveal(content.secret);
+                break;
+        }
+    }
+
+    // --- Life ---
+
+    private timer: ReturnType<typeof setInterval> | null = null;
+
+    tick(): void {
+        if (this.Table !== null && this.Other) {
+            const waited = Date.now() - this.phaseSince;
+            if (!FindCharacterInRoom(this.Other.member, { Name: false, Nickname: false })) {
+                this.leave(false, this.Phase === "done" ? undefined : `${this.Other.name} is gone, so the bet is off.`);
+            } else if (this.Phase === "asking" && waited > ASKING_LASTS) {
+                this.leave(true, `${this.Other.name} did not answer.`);
+            } else if (this.Phase === "rolling" && waited > ROLLING_LASTS) {
+                this.leave(true, `${this.Other.name} backed out in the middle of the toss. The bet is off.`);
+            }
+        }
+        if (typeof Player === "undefined" || !Array.isArray(Player.Appearance) || !ServerIsConnected) {
+            return;
+        }
+        for (const debt of [...this.Debts]) {
+            if (debt.until !== null && clubTime() >= debt.until) {
+                this.endDebt(debt.id, `What you lost to ${debt.winnerName} is over: ${debt.text}.`);
+            }
+        }
+        this.springCurses();
+        this.holdRestraints();
+    }
+
+    override Load(): void {
+        this.addSyncListener("Bet", (sender, content) => this.onMessage(sender, content));
+        this.timer = setInterval(() => {
+            try {
+                this.tick();
+            } catch (e) {
+                err("Bet tick failed:", e);
+            }
+        }, TICK_MS);
+    }
+
+    override Unload(): void {
+        this.leave();
+        if (this.timer !== null) {
+            clearInterval(this.timer);
+            this.timer = null;
+        }
+        super.Unload();
+    }
+}

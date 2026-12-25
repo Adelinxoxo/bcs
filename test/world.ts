@@ -1,9 +1,8 @@
 import { afterEach, beforeEach } from "node:test";
 import Authority from "@/modules/Authority";
-import Contracts from "@/modules/Contracts";
+import Bets from "@/modules/Bets";
 import Core from "@/modules/Core";
 import Overlap from "@/modules/Overlap";
-import Punishments from "@/modules/Punishments";
 import Roles from "@/modules/Roles";
 import Rules from "@/modules/Rules";
 import Strict from "@/modules/Strict";
@@ -11,7 +10,7 @@ import Watch from "@/modules/Watch";
 import Eternal from "@/modules/Eternal";
 import type { ModuleInstance } from "@/system/module/ModuleInstance";
 
-// The real modules on a stand-in game: permissions, rules and contracts run
+// The real modules on a stand-in game: permissions, rules and bets run
 // exactly as in the club, only the game around them is missing.
 
 export const ME = 100, OWNER = 1, CO_OWNER = 2, STRANGER = 9;
@@ -22,7 +21,7 @@ export const g = globalThis as Record<string, unknown>;
 let hooks: Record<string, Hook[]>;
 export let sent: { event: string; data: { Dictionary?: unknown } }[];
 export let modules: Record<string, ModuleInstance>;
-export let rules: Rules, authority: Authority, contracts: Contracts, core: Core, strict: Strict, watch: Watch, overlap: Overlap, eternal: Eternal;
+export let rules: Rules, authority: Authority, bets: Bets, core: Core, strict: Strict, watch: Watch, overlap: Overlap, eternal: Eternal;
 
 /** What BCX says about every rule; null = BCX is not there. */
 export const bcx: {
@@ -104,13 +103,13 @@ beforeEach(async () => {
         },
     };
     modules = {};
-    for (const Module of [Roles, Authority, Rules, Punishments, Contracts, Eternal, Strict, Watch, Overlap, Core]) {
+    for (const Module of [Roles, Authority, Rules, Bets, Eternal, Strict, Watch, Overlap, Core]) {
         const module = new (Module as unknown as new (p: unknown) => ModuleInstance)(parent);
         modules[module.Slug] = module;
     }
     rules = modules.rules as Rules;
     authority = modules.authority as Authority;
-    contracts = modules.contracts as Contracts;
+    bets = modules.bets as Bets;
     core = modules.core as Core;
     strict = modules.strict as Strict;
     watch = modules.watch as Watch;
