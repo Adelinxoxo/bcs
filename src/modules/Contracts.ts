@@ -13,6 +13,7 @@ import { rememberMember } from "@/utils/MemberCache";
 import { debug, err } from "@/system/Console";
 import type Logging from "@/modules/Logging";
 import type Rules from "@/modules/Rules";
+import type Authority from "@/modules/Authority";
 
 const EXPIRY_TICK_MS = 10_000;
 /** How long an in-room offer stays reviewable. */
@@ -85,6 +86,17 @@ export default class Contracts extends ModuleInstance {
     /** Whether a signed contract currently binds this rule. */
     isRuleContractBound(ruleId: string): boolean {
         return Object.values(this.Signed).some((c) => c.rules[ruleId]?.active === true);
+    }
+
+    /** Takes one rule out of every contract binding it - the owner changed it, and their word wins. */
+    unbindRule(ruleId: string): void {
+        for (const contract of Object.values(this.Signed)) {
+            if (contract.rules[ruleId]) {
+                delete contract.rules[ruleId];
+                delete contract.prior[ruleId];
+                this.log(`Your owner took a rule out of the contract "${contract.title}"`);
+            }
+        }
     }
 
     /** Whether ANY signed contract currently binds a rule (keeps the Rules module locked on). */
@@ -196,6 +208,9 @@ export default class Contracts extends ModuleInstance {
         for (const [id] of active) {
             if (!rules.getDefinition(id)) {
                 return `it contains a rule this BC+ version does not know (${id})`;
+            }
+            if (rules.isRuleOwnerLocked(id)) {
+                return `your owner has locked the rule "${rules.getDefinition(id)!.name}"`;
             }
             if (this.isRuleContractBound(id)) {
                 return `the rule "${rules.getDefinition(id)!.name}" is already bound by another contract`;
@@ -357,7 +372,7 @@ export default class Contracts extends ModuleInstance {
         this.addSyncListener("ContractCommand", (sender, content) => this.onContractCommand(sender, content));
     }
 
-    /** Release requests - only the recorded author may release remotely. */
+    /** Release requests - only the recorded author, or the player's owner, may release remotely. */
     private onContractCommand(sender: Character, content: BCPMessageContent): void {
         const senderNumber = sender.MemberNumber;
         if (typeof senderNumber !== "number" || content.action !== "release" || typeof content.id !== "string") {
@@ -368,7 +383,8 @@ export default class Contracts extends ModuleInstance {
             SendAction("BC+: That contract no longer exists.", FindCharacterInRoom(senderNumber, { MemberNumber: true, Nickname: false, Name: false }) ?? undefined);
             return;
         }
-        if (contract.author !== senderNumber) {
+        if (contract.author !== senderNumber
+            && !this.ModuleManager.getModule<Authority>("authority")?.isOwner(senderNumber)) {
             debug(`Contract release from #${senderNumber} denied - not the author`);
             return;
         }

@@ -13,7 +13,7 @@ import { membersValue } from "@/system/gui/Settings";
 export const ReadyToBeSummoned: RuleDefinition = {
     id: "other.summon",
     name: "Ready to be summoned",
-    description: "Configured members can summon the player from anywhere in the club with a beep "
+    description: "The player's owner and configured members can summon the player from anywhere in the club with a beep "
         + "whose message starts with the summon text (or just \"summon\"). After the delay, the "
         + "player is pulled to the summoner's room - ignoring leashes and locked doors. If the "
         + "target room is full, they end up in the lobby. The summoner must be in a room and leave "
@@ -58,7 +58,7 @@ export const ReadyToBeSummoned: RuleDefinition = {
                 if (!ctx.isEnforced()) {
                     return disqualified("rule is not enforced (or paused by its conditions)");
                 }
-                if (!membersValue(ctx.setting<unknown>("allowedMembers")).includes(data.MemberNumber)) {
+                if (!ctx.isOwner(data.MemberNumber) && !membersValue(ctx.setting<unknown>("allowedMembers")).includes(data.MemberNumber)) {
                     return disqualified("sender is not on the allowed members list");
                 }
                 if (data.Message.trim().toLocaleLowerCase() !== "summon"

@@ -54,6 +54,9 @@ export interface RuleContext {
     /** Shows a local-only explanation to the player. */
     notify(message: string): void;
 
+    /** Whether the member is the player's BC Owner - rules never cut the player off from them. */
+    isOwner(memberNumber: number): boolean;
+
     /** The highest BC+ role the member holds toward the player. */
     highestRoleOf(memberNumber: number): Role;
 

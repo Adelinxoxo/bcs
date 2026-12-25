@@ -25,7 +25,7 @@ export const ForbidBeeps: RuleDefinition = {
     }],
     load(ctx) {
         const allowed = (target: number | null): boolean =>
-            target !== null && membersValue(ctx.setting("allowedMembers")).includes(target);
+            target !== null && (ctx.isOwner(target) || membersValue(ctx.setting("allowedMembers")).includes(target));
         // Set while the message-level hook forwards an allowed beep to
         // ServerSend, so the backstop below does not inspect it twice
         let forwarding = false;

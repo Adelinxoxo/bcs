@@ -18,6 +18,7 @@
         "serve": "node build.mjs --serve",
         "typecheck": "tsc --noEmit",
         "smoke": "node build.mjs --dev && node scripts/smoke.mjs",
+        "test": "node scripts/test.mjs",
         "lint": "eslint .",
         "lint:fix": "eslint . --fix"
     },

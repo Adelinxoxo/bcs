@@ -257,6 +257,10 @@ export default class Core extends ModuleInstance {
         return this.ModuleManager.getModule<Welding>("welding")?.isWelded() ?? false;
     }
 
+    private hasOwnerLocks(): boolean {
+        return (this.ModuleManager.getModule<Rules>("rules")?.OwnerLocks.length ?? 0) > 0;
+    }
+
     /** Why the Rules module cannot be switched off right now, or null when it can. */
     private rulesModuleLocked(): string | null {
         if (this.isWelded()) {
@@ -264,6 +268,9 @@ export default class Core extends ModuleInstance {
         }
         if (this.ModuleManager.getModule<Contracts>("contracts")?.hasBoundRules() === true) {
             return "a signed contract binds your rules";
+        }
+        if (this.hasOwnerLocks()) {
+            return "your owner has locked rules";
         }
         return null;
     }
@@ -329,7 +336,8 @@ export default class Core extends ModuleInstance {
      * an unknown sender is let through (nothing to judge them by).
      */
     hardcoreSenderBlock(senderNumber: number): string | null {
-        if (this.getSetting<boolean>("hardcoreOthers") !== true) {
+        if (this.getSetting<boolean>("hardcoreOthers") !== true
+            || this.ModuleManager.getModule<Authority>("authority")?.isOwner(senderNumber)) {
             return null;
         }
         const character = (ChatRoomCharacter ?? []).find((c) => c.MemberNumber === senderNumber);
@@ -354,7 +362,7 @@ export default class Core extends ModuleInstance {
      * A welded collar disables it entirely: it would be a one-click escape.
      */
     async factoryReset(): Promise<boolean> {
-        if (this.isWelded()) {
+        if (!this.canFactoryReset()) {
             return false;
         }
         const wiped = await this.Storage.wipeAllData(false);
@@ -365,9 +373,9 @@ export default class Core extends ModuleInstance {
         return wiped;
     }
 
-    /** Whether the factory reset is available (a welded collar blocks it). */
+    /** Whether the factory reset is available (a welded collar or rules locked by the owner block it). */
     canFactoryReset(): boolean {
-        return !this.isWelded();
+        return !this.isWelded() && !this.hasOwnerLocks();
     }
 
     /** Whether the first-run welcome has not been completed yet. */

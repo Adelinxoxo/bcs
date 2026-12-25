@@ -5,6 +5,7 @@ import { BCPLUS_AUTHOR, BCPLUS_VERSION } from "@/system/Constants";
 import { Role, RoleNames, roleFromName } from "@/system/Roles";
 import { AnySetting } from "@/system/gui/Settings";
 import { warn } from "@/system/Console";
+import { BCPNotifyPlayer } from "@/utils/Messaging";
 import type Roles from "@/modules/Roles";
 import type { BCPlusCharacter } from "@/utils/BCPlusCharacter";
 
@@ -47,7 +48,8 @@ export default class Authority extends ModuleInstance {
         Icon: menuIcon,
         HoverText: "Each entry controls one BC+ permission: the lowest role allowed to use it on you, "
             + "and whether you may use it on yourself. Roles are ordered BC Owner > Co-Owner > Lover > "
-            + "Mistress > Whitelist > Friend > Public. Ghosted and blacklisted members are always denied.",
+            + "Mistress > Whitelist > Friend > Public. Your BC Owner may always do everything; ghosted and "
+            + "blacklisted members are always denied.",
         PublicData: true,
         Reference: "authority",
         MenuString: "Authority",
@@ -82,6 +84,28 @@ export default class Authority extends ModuleInstance {
                 this.Data[key] = "Co-Owner";
             }
         }
+
+        // The owner is never shut out: they cannot be blacklisted or ghosted
+        // while the ownership lasts (ending it in the club lifts this)
+        this.addHook("ChatRoomListUpdate", 10, (args, next) => {
+            const [list, adding, memberNumber] = args;
+            if (adding && (list === Player.BlackList || list === Player.GhostList)
+                && typeof memberNumber === "number" && this.isOwner(memberNumber)) {
+                BCPNotifyPlayer("You cannot blacklist or ghost your owner.");
+                return;
+            }
+            return next(args);
+        });
+    }
+
+    /** Whether the member is the player's BC Owner (trial or full collar) - read from the game, never from settings. */
+    isOwner(memberNumber: number): boolean {
+        return memberNumber !== Player.MemberNumber && Player.Ownership?.MemberNumber === memberNumber;
+    }
+
+    /** Whether the PLAYER is the BC Owner of another character. */
+    isOwnerOf(character: BCPlusCharacter): boolean {
+        return character.Character.Ownership?.MemberNumber === Player.MemberNumber;
     }
 
     /** @internal Called by the ModuleManager with every module's permission definitions. */
@@ -119,7 +143,8 @@ export default class Authority extends ModuleInstance {
 
     /**
      * Whether the given member may use the given permission on the player.
-     * Unknown permissions and ghosted/blacklisted members are always denied.
+     * Unknown permissions are always denied. The BC Owner always passes, before
+     * any setting or list is looked at; other ghosted/blacklisted members never do.
      * @param scope - The specific object being touched (rule id, curse slot);
      *   scoped custom-role grants (`perm:scope`) only pass for their scope.
      *   Without a scope, any grant for the permission counts as access.
@@ -132,6 +157,9 @@ export default class Authority extends ModuleInstance {
         }
         if (memberNumber === Player.MemberNumber) {
             return this.getSetting<boolean>(`${permissionId}.self`);
+        }
+        if (this.isOwner(memberNumber)) {
+            return true;
         }
         if (Player.BlackList.includes(memberNumber) || Player.GhostList.includes(memberNumber)) {
             return false;

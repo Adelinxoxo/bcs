@@ -54,9 +54,14 @@ const state = computed(() => {
     version.value;
     return access.state(props.ruleId);
 });
+const isOwner = access.isOwner();
+const ownerLocked = computed(() => {
+    version.value;
+    return access.ownerLocked(props.ruleId);
+});
 const canEdit = computed(() => {
     version.value;
-    return access.canEdit();
+    return access.canEdit() && (isOwner || !ownerLocked.value);
 });
 const weldLocked = computed(() => {
     version.value;
@@ -92,6 +97,11 @@ const toggles = computed<Toggle[]>(() => [
     { label: "Log violations", value: state.value.log, lockable: false, set: (v) => access.setLog(props.ruleId, v) },
     { label: "Announce breaches in chat", value: state.value.announce, lockable: false, set: (v) => access.setAnnounce(props.ruleId, v) },
 ]);
+
+function flipOwnerLock(): void {
+    access.setOwnerLock(props.ruleId, !ownerLocked.value);
+    touch();
+}
 
 function flip(toggle: Toggle): void {
     if (canEdit.value && !(toggle.lockable && locked.value)) {
@@ -147,7 +157,7 @@ function openConditions(): void {
                 removeLabel: "Deactivate & clear",
                 get: () => access.state(props.ruleId).conditions ?? {},
                 set: (c: unknown) => access.setConditions(props.ruleId, c as never),
-                canEdit: () => access.canEdit(),
+                canEdit: () => canEdit.value,
             },
         });
     }
@@ -170,7 +180,7 @@ function openPunish(): void {
         props: {
             get: () => access.state(props.ruleId).punish ?? defaultPunishConfig(),
             set: (c: unknown) => access.setPunish(props.ruleId, c as never),
-            canEdit: () => access.canEdit(),
+            canEdit: () => canEdit.value,
             // Remote: the target's punishment definitions from their mirror
             definitions: () => (character
                 ? ((character.BCPData?.["punishments"]?.["punishments"] ?? {}) as Record<string, PunishmentDefinition>)
@@ -241,8 +251,22 @@ function pickMembers(setting: AnySetting): void {
             Enforced as a punishment right now - unconditional until the punishment ends.
         </p>
 
+        <p v-if="ownerLocked && !isOwner" class="rounded-lg px-3 py-2 text-sm" style="background: rgba(218,165,32,0.12); color: #daa520;">
+            Locked by {{ local ? "your" : "their" }} owner - only they can change this rule.
+        </p>
+
         <!-- Toggles -->
         <section class="flex flex-col gap-1">
+            <label v-if="isOwner" class="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 hover:bg-surface">
+                <input
+                    type="checkbox"
+                    class="h-5 w-5"
+                    style="accent-color: var(--bcp-accent);"
+                    :checked="ownerLocked"
+                    @change="flipOwnerLock()"
+                >
+                <span>Only I can change this rule</span>
+            </label>
             <label
                 v-for="toggle in toggles"
                 :key="toggle.label"

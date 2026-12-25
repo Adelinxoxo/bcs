@@ -33,6 +33,11 @@ export interface RuleAccess {
     setUseGlobal(id: string, value: boolean): void;
     /** Whether a welded collar locks this rule (forced on, nobody may change it). */
     weldLocked(id: string): boolean;
+    /** Whether the rule is locked by the character's BC Owner. */
+    ownerLocked(id: string): boolean;
+    /** Whether the viewer is that owner, who alone may lock, unlock and change locked rules. */
+    isOwner(): boolean;
+    setOwnerLock(id: string, value: boolean): void;
     /** Sets the rule's punishment attachment; an empty list clears it. */
     setPunish(id: string, config: RulePunishConfig): void;
     /**
@@ -111,6 +116,18 @@ export class LocalRuleAccess implements RuleAccess {
 
     weldLocked(id: string): boolean {
         return this.rules.isRuleWeldLocked(id);
+    }
+
+    ownerLocked(id: string): boolean {
+        return this.rules.isRuleOwnerLocked(id);
+    }
+
+    isOwner(): boolean {
+        return false;
+    }
+
+    setOwnerLock(): void {
+        // Nobody locks their own rules
     }
 
     setPunish(id: string, config: RulePunishConfig): void {
@@ -283,6 +300,27 @@ export class RemoteRuleAccess implements RuleAccess {
         return this.character.BCPData?.["welding"]?.["welded"] === true && WELD_LOCKED_RULES.includes(id);
     }
 
+    ownerLocked(id: string): boolean {
+        const pending = this.pending.find((e) => e.action === "setOwnerLock" && e.rule === id);
+        if (pending) {
+            return pending.value === true;
+        }
+        return this.character.Character.Ownership ? this.mirroredLocks().includes(id) : false;
+    }
+
+    isOwner(): boolean {
+        return this.authority?.isOwnerOf(this.character) ?? false;
+    }
+
+    setOwnerLock(id: string, value: boolean): void {
+        this.queue("setOwnerLock", id, undefined, value);
+    }
+
+    private mirroredLocks(): unknown[] {
+        const raw = this.character.BCPData?.["rules"]?.["ownerLocks"];
+        return Array.isArray(raw) ? raw : [];
+    }
+
     setPunish(id: string, config: RulePunishConfig): void {
         this.queue("setPunish", id, undefined, config);
     }
@@ -356,6 +394,13 @@ export class RemoteRuleAccess implements RuleAccess {
             this.character.BCPData ??= {};
             const moduleData = (this.character.BCPData["rules"] ??= { rules: {} });
             moduleData["globalConditions"] = edit.value;
+            return;
+        }
+        if (edit.action === "setOwnerLock") {
+            const others = this.mirroredLocks().filter((id) => id !== edit.rule);
+            this.character.BCPData ??= {};
+            const moduleData = (this.character.BCPData["rules"] ??= { rules: {} });
+            moduleData["ownerLocks"] = edit.value === true ? [...others, edit.rule] : others;
             return;
         }
         applyEditToState(this.ensureMirror(edit.rule), edit);

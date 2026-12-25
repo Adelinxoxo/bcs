@@ -21,6 +21,9 @@ export const ForbidBeepMessages: RuleDefinition = {
     load(ctx) {
         ctx.hook("ServerSendBeepMessage", 5, (args, next) => {
             const [target, msg] = args;
+            if (typeof target === "number" && ctx.isOwner(target)) {
+                return next(args);
+            }
             const isPlain = msg === undefined || msg === "";
             if (isPlain && ctx.setting<boolean>("allowPlainBeeps")) {
                 return next(args);

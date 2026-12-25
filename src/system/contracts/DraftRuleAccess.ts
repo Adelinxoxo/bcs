@@ -126,6 +126,18 @@ export class DraftRuleAccess implements RuleAccess {
         return false;
     }
 
+    ownerLocked(): boolean {
+        return false;
+    }
+
+    isOwner(): boolean {
+        return false;
+    }
+
+    setOwnerLock(): void {
+        // Not part of a contract
+    }
+
     /** Drafts describe future state - the signer's live BCX coverage is irrelevant here. */
     bcxStatus(): "none" {
         return "none";

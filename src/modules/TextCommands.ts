@@ -336,6 +336,10 @@ export default class TextCommands extends ModuleInstance {
                     this.reply("Factory reset is disabled while your collar is welded.");
                     return;
                 }
+                if (this.ModuleManager.getModule<Core>("core")?.canFactoryReset() === false) {
+                    this.reply("Factory reset is disabled while your owner has locked rules.");
+                    return;
+                }
                 this.reply("Factory reset requested - confirm in the popup. This wipes every BC+ "
                     + "setting, rule, curse, role and log entry, then reloads the club.");
                 setTimeout(() => {

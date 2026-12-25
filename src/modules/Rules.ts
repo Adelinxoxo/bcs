@@ -24,6 +24,8 @@ import type Welding from "@/modules/Welding";
 /** Status of a BC+ rule's BCX equivalent (see {@link Rules.bcxEquivalentStatus}). */
 export type BCXEquivalentStatus = "none" | "active" | "inEffect";
 
+type RemoteCommandResult = { ok: true; notify: string; log: string; label: string } | { ok: false; reason: string };
+
 export default class Rules extends ModuleInstance {
 
     private readonly registry = new Map<string, RuleDefinition>();
@@ -60,7 +62,7 @@ export default class Rules extends ModuleInstance {
     }
 
     override get Defaults(): Record<string, unknown> {
-        return { rules: {}, ruleOrder: [], ruleSort: "category", globalConditions: {}, bcxRules: {} };
+        return { rules: {}, ruleOrder: [], ruleSort: "category", globalConditions: {}, bcxRules: {}, ownerLocks: [] };
     }
 
     /** The shared conditions set that rules with `useGlobal` follow. Never has a timer. */
@@ -69,8 +71,59 @@ export default class Rules extends ModuleInstance {
         return (typeof raw === "object" && raw !== null ? raw : {}) as ConditionData;
     }
 
+    /** True while a change made by the owner (or one they set up earlier, like a timer) is being applied. */
+    private ownerActing = false;
+
+    private asOwner<T>(run: () => T): T {
+        const before = this.ownerActing;
+        this.ownerActing = true;
+        try {
+            return run();
+        } finally {
+            this.ownerActing = before;
+        }
+    }
+
+    /**
+     * Rules the player's BC Owner locked: only the owner may change them, no
+     * matter what the permissions say. The locks sleep while there is no owner.
+     */
+    get OwnerLocks(): string[] {
+        const raw = this.Data.ownerLocks;
+        return Player.Ownership && Array.isArray(raw)
+            ? raw.filter((id): id is string => typeof id === "string" && this.registry.has(id))
+            : [];
+    }
+
+    isRuleOwnerLocked(id: string): boolean {
+        return this.OwnerLocks.includes(id);
+    }
+
+    private setOwnerLock(id: string, locked: boolean): void {
+        const others = this.OwnerLocks.filter((other) => other !== id);
+        this.Data.ownerLocks = locked ? [...others, id] : others;
+    }
+
+    /** Whether the owner's lock refuses the change being made right now. */
+    private sealedByOwner(id: string): boolean {
+        return !this.ownerActing && this.isRuleOwnerLocked(id);
+    }
+
+    /** Whether a contract refuses the change being made right now - never when it comes from the owner. */
+    private sealedByContract(id: string): boolean {
+        return !this.ownerActing && this.isRuleContractBound(id);
+    }
+
+    /** The shared conditions gate every rule that follows them, so a locked one among them seals the set. */
+    private globalConditionsSealed(): boolean {
+        return !this.ownerActing && this.OwnerLocks.some((id) => this.peekRuleState(id).useGlobal === true);
+    }
+
     /** Sets the global conditions (sanitized; timers are stripped - a shared timer expiring everything at once would surprise). */
     setGlobalConditions(raw: unknown): boolean {
+        if (this.globalConditionsSealed()) {
+            return false;
+        }
         const sanitized = sanitizeConditions(raw);
         if (sanitized === null) {
             return false;
@@ -82,7 +135,7 @@ export default class Rules extends ModuleInstance {
     }
 
     setRuleUseGlobal(id: string, value: boolean): void {
-        if (this.isRuleWeldLocked(id) || this.isRuleContractBound(id)) {
+        if (this.isRuleWeldLocked(id) || this.sealedByContract(id) || this.sealedByOwner(id)) {
             return;
         }
         this.ruleState(id).useGlobal = value;
@@ -274,7 +327,7 @@ export default class Rules extends ModuleInstance {
 
     /** Sets the punishments attached to a rule; an empty list clears the attachment. */
     setRulePunish(id: string, raw: unknown): boolean {
-        if (!this.registry.has(id)) {
+        if (!this.registry.has(id) || this.sealedByOwner(id)) {
             return false;
         }
         const sanitized = sanitizePunishConfig(raw);
@@ -302,12 +355,16 @@ export default class Rules extends ModuleInstance {
             BCPNotifyPlayer(`The rule "${this.registry.get(id)?.name ?? id}" is enforced as a punishment right now and cannot be deactivated.`);
             return;
         }
-        if (!active && this.isRuleContractBound(id)) {
+        if (!active && this.sealedByContract(id)) {
             BCPNotifyPlayer(`The rule "${this.registry.get(id)?.name ?? id}" is bound by a signed contract and cannot be deactivated until the contract ends.`);
             return;
         }
         const state = this.ruleState(id);
         if (state.active === active) {
+            return;
+        }
+        if (this.sealedByOwner(id)) {
+            BCPNotifyPlayer(`Your owner has locked the rule "${this.registry.get(id)?.name ?? id}" - only they can change it.`);
             return;
         }
         state.active = active;
@@ -340,23 +397,30 @@ export default class Rules extends ModuleInstance {
     }
 
     setRuleEnforce(id: string, value: boolean): void {
-        if (!value && (this.isRuleWeldLocked(id) || this.isRulePunishmentForced(id) || this.isRuleContractBound(id))) {
+        if (this.sealedByOwner(id)
+            || (!value && (this.isRuleWeldLocked(id) || this.isRulePunishmentForced(id) || this.sealedByContract(id)))) {
             return;
         }
         this.ruleState(id).enforce = value;
     }
 
     setRuleLog(id: string, value: boolean): void {
+        if (this.sealedByOwner(id)) {
+            return;
+        }
         this.ruleState(id).log = value;
     }
 
     setRuleAnnounce(id: string, value: boolean): void {
+        if (this.sealedByOwner(id)) {
+            return;
+        }
         this.ruleState(id).announce = value;
     }
 
     /** Sets a rule's conditions (sanitized); pass null/{} to clear. */
     setRuleConditions(id: string, raw: unknown): boolean {
-        if (!this.registry.has(id) || this.isRuleWeldLocked(id) || this.isRuleContractBound(id)) {
+        if (!this.registry.has(id) || this.isRuleWeldLocked(id) || this.sealedByContract(id) || this.sealedByOwner(id)) {
             return false;
         }
         const sanitized = sanitizeConditions(raw);
@@ -385,7 +449,9 @@ export default class Rules extends ModuleInstance {
             return state.active;
         }
         return state.active
-            && !this.ruleDeferredToBCX(id)
+            // A rule the owner locked never steps aside for a BCX rule someone
+            // else may have set up differently
+            && (this.isRuleOwnerLocked(id) || !this.ruleDeferredToBCX(id))
             && conditionsMet(this.effectiveConditions(id), this.ModuleManager.getModule<Roles>("roles"));
     }
 
@@ -462,7 +528,7 @@ export default class Rules extends ModuleInstance {
     setRuleSetting(id: string, name: string, value: unknown): boolean {
         const definition = this.registry.get(id);
         const setting = definition?.settings?.find((s) => s.name === name);
-        if (!setting || this.isRuleContractBound(id)) {
+        if (!setting || this.sealedByContract(id) || this.sealedByOwner(id)) {
             return false;
         }
         // Legacy string shapes stay accepted for members/stringList: older
@@ -539,7 +605,8 @@ export default class Rules extends ModuleInstance {
                         delete state.conditions.timerEnd;
                         delete state.conditions.timerAction;
                     }
-                    this.setRuleActive(id, false);
+                    // On a locked rule only the owner can have set this timer
+                    this.asOwner(() => this.setRuleActive(id, false));
                     BCPNotifyPlayer(`The rule "${name}" has expired.`);
                 }
             }
@@ -665,6 +732,8 @@ export default class Rules extends ModuleInstance {
                 this.announceBreach(definition, "triggerAttempt");
             },
             notify: (message: string) => BCPNotifyPlayer(message),
+            isOwner: (memberNumber: number) =>
+                this.ModuleManager.getModule<Authority>("authority")?.isOwner(memberNumber) === true,
             highestRoleOf: (memberNumber: number) => {
                 const roles = this.ModuleManager.getModule<Roles>("roles");
                 return roles?.highestRole(memberNumber) ?? Role.Public;
@@ -710,8 +779,14 @@ export default class Rules extends ModuleInstance {
      * checks included - WITHOUT any notification, reply or sync (the single
      * and batched entry points add their own).
      */
-    private applyRemoteCommand(sender: Character, senderNumber: number, content: BCPMessageContent):
-        { ok: true; notify: string; log: string; label: string } | { ok: false; reason: string } {
+    private applyRemoteCommand(sender: Character, senderNumber: number, content: BCPMessageContent): RemoteCommandResult {
+        const owner = this.ModuleManager.getModule<Authority>("authority")?.isOwner(senderNumber) === true;
+        return owner
+            ? this.asOwner(() => this.runRemoteCommand(sender, senderNumber, content, true))
+            : this.runRemoteCommand(sender, senderNumber, content, false);
+    }
+
+    private runRemoteCommand(sender: Character, senderNumber: number, content: BCPMessageContent, owner: boolean): RemoteCommandResult {
         const { action, rule, name, value } = content;
         const authority = this.ModuleManager.getModule<Authority>("authority");
 
@@ -728,6 +803,9 @@ export default class Rules extends ModuleInstance {
             }
             if (this.Preset === "Dominant") {
                 return { ok: false, reason: "their Dominant preset does not accept rules" };
+            }
+            if (this.globalConditionsSealed()) {
+                return { ok: false, reason: "their owner has locked rules that follow the global conditions" };
             }
             if (!this.setGlobalConditions(value ?? {})) {
                 return { ok: false, reason: "invalid command" };
@@ -746,6 +824,22 @@ export default class Rules extends ModuleInstance {
         if (!authority?.hasPermission(senderNumber, "rules.edit", rule)) {
             return { ok: false, reason: "no permission for this rule" };
         }
+        if (action === "setOwnerLock") {
+            if (!owner) {
+                return { ok: false, reason: "only their owner can lock rules" };
+            }
+            if (typeof value !== "boolean") {
+                return { ok: false, reason: "invalid command" };
+            }
+            const name = this.registry.get(rule)!.name;
+            this.setOwnerLock(rule, value);
+            return value
+                ? { ok: true, notify: `locked your rule "${name}" - only they can change it now`, log: `locked rule "${name}"`, label: name }
+                : { ok: true, notify: `unlocked your rule "${name}"`, log: `unlocked rule "${name}"`, label: name };
+        }
+        if (this.sealedByOwner(rule)) {
+            return { ok: false, reason: "their owner has locked this rule" };
+        }
         if (this.Preset === "Dominant") {
             return { ok: false, reason: "their Dominant preset does not accept rules" };
         }
@@ -758,9 +852,9 @@ export default class Rules extends ModuleInstance {
             && (action === "setActive" || action === "setEnforce")) {
             return { ok: false, reason: "this rule is currently enforced as a punishment" };
         }
-        // Contract-bound rules are sealed for everyone until the contract
-        // ends - the author amends by releasing and re-offering
-        if (this.isRuleContractBound(rule) && action !== "setLog" && action !== "setAnnounce") {
+        // Contract-bound rules are sealed for everyone but the owner until the
+        // contract ends - the author amends by releasing and re-offering
+        if (this.sealedByContract(rule) && action !== "setLog" && action !== "setAnnounce") {
             return { ok: false, reason: "this rule is bound by a signed contract" };
         }
 
@@ -799,6 +893,11 @@ export default class Rules extends ModuleInstance {
 
         if (!applied) {
             return { ok: false, reason: "invalid command" };
+        }
+        // The owner's change must survive the contract, whose end restores
+        // the state from before it was signed
+        if (owner && action !== "setLog" && action !== "setAnnounce") {
+            this.ModuleManager.getModule<Contracts>("contracts")?.unbindRule(rule);
         }
         const definition = this.registry.get(rule)!;
         return {

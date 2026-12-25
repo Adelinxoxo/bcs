@@ -122,7 +122,9 @@ function openCatalog(): void {
 }
 
 function setAll(enforce: boolean): void {
-    displayedIds.value.forEach((id) => access.setEnforce(id, enforce));
+    displayedIds.value
+        .filter((id) => access.isOwner() || !access.ownerLocked(id))
+        .forEach((id) => access.setEnforce(id, enforce));
     touch();
 }
 
@@ -215,6 +217,7 @@ function openGlobalConditions(): void {
                     @click="openRule(row.definition!)"
                 >
                     <span class="min-w-0 flex-1 truncate">{{ row.definition!.name }}</span>
+                    <span v-if="access.ownerLocked(row.definition!.id)" title="Locked by the owner">&#128274;</span>
                     <span v-if="hasConditions(row.definition!)" class="text-fg-dim" title="Conditions are configured">&#9672;</span>
                     <span
                         class="w-20 shrink-0 text-right text-sm font-semibold"
