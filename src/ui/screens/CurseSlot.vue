@@ -1,28 +1,28 @@
 <script setup lang="ts">
 import { computed, inject } from "vue";
 import { NAV_KEY } from "@/ui/nav";
-import { useBcpVersion } from "@/ui/composables";
+import { useBcsVersion } from "@/ui/composables";
 import AssetPicker from "@/ui/screens/AssetPicker.vue";
 import Conditions from "@/ui/screens/Conditions.vue";
 import { LocalCurseAccess, RemoteCurseAccess } from "@/system/curses/CurseAccess";
 import { CURSE_LOCKS, lockApplicableFor } from "@/system/curses/CurseTypes";
 import { describeConditions } from "@/system/conditions/Conditions";
-import { bcpCharacter } from "@/ui/composables";
+import { bcsCharacter } from "@/ui/composables";
 import { isBodyGroup } from "@/modules/Curses";
 import type Authority from "@/modules/Authority";
 import type Curses from "@/modules/Curses";
 
 const props = defineProps<{ group: string; member?: number }>();
 const nav = inject(NAV_KEY)!;
-const { version, touch, core } = useBcpVersion();
+const { version, touch, core } = useBcsVersion();
 
 const curses = core.ModuleManager.getModule<Curses>("curses")!;
-const character = bcpCharacter(props.member);
+const character = bcsCharacter(props.member);
 // A departed remote target must NEVER fall back to local access - group
 // names are universal, so the editor would open the viewer's own curse.
 const dead = computed(() => {
     version.value;
-    return props.member !== undefined && (character === null || bcpCharacter(props.member) === null);
+    return props.member !== undefined && (character === null || bcsCharacter(props.member) === null);
 });
 const access = character
     ? new RemoteCurseAccess(curses, core.ModuleManager.getModule<Authority>("authority"), character)
@@ -106,7 +106,7 @@ function removeCurse(): void {
         <section class="flex flex-col gap-1">
             <label class="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 hover:bg-surface" :class="{ 'opacity-50': !canEdit }">
                 <input
-                    type="checkbox" class="h-5 w-5" style="accent-color: var(--bcp-accent);"
+                    type="checkbox" class="h-5 w-5" style="accent-color: var(--bcs-accent);"
                     :checked="slot.active" :disabled="!canEdit"
                     @change="set(() => access.setActive(props.group, !slot!.active))"
                 >
@@ -114,7 +114,7 @@ function removeCurse(): void {
             </label>
             <label v-if="mayBeEmpty" class="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 hover:bg-surface" :class="{ 'opacity-50': !canEdit }">
                 <input
-                    type="checkbox" class="h-5 w-5" style="accent-color: var(--bcp-accent);"
+                    type="checkbox" class="h-5 w-5" style="accent-color: var(--bcs-accent);"
                     :checked="slot.allowEmpty" :disabled="!canEdit"
                     @change="set(() => access.setAllowEmpty(props.group, !slot!.allowEmpty))"
                 >
@@ -135,10 +135,10 @@ function removeCurse(): void {
             </p>
         </section>
 
-        <section class="flex items-center gap-3 rounded-lg bg-surface p-3" style="border: 1px solid var(--bcp-border);">
+        <section class="flex items-center gap-3 rounded-lg bg-surface p-3" style="border: 1px solid var(--bcs-border);">
             <button
                 class="rounded-lg bg-bg px-3 py-1.5 hover:bg-surface-hover"
-                style="border: 1px solid var(--bcp-border);"
+                style="border: 1px solid var(--bcs-border);"
                 title="When this curse is in effect"
                 @click="openConditions()"
             >Conditions...</button>
@@ -158,7 +158,7 @@ function removeCurse(): void {
                 <span class="min-w-0 flex-1 truncate">{{ spec.name }}</span>
                 <label class="flex cursor-pointer items-center gap-2 text-sm" :class="{ 'opacity-50': !canEdit }">
                     <input
-                        type="checkbox" class="h-4 w-4" style="accent-color: var(--bcp-accent);"
+                        type="checkbox" class="h-4 w-4" style="accent-color: var(--bcs-accent);"
                         :checked="spec.strict" :disabled="!canEdit"
                         @change="set(() => access.setStrict(props.group, index, !spec.strict))"
                     >
@@ -176,14 +176,14 @@ function removeCurse(): void {
         <section v-if="canEdit" class="flex flex-wrap gap-2">
             <button
                 class="rounded-lg bg-surface px-4 py-2 hover:bg-surface-hover"
-                style="border: 1px solid var(--bcp-border);"
+                style="border: 1px solid var(--bcs-border);"
                 title="Adds what is worn in this slot to the allowed list"
                 @click="set(() => access.addCurrentItem(props.group))"
             >Allow currently worn item</button>
             <button
                 v-if="!isBody"
                 class="rounded-lg bg-surface px-4 py-2 hover:bg-surface-hover"
-                style="border: 1px solid var(--bcp-border);"
+                style="border: 1px solid var(--bcs-border);"
                 title="Browse every item for this slot - nothing has to be worn"
                 @click="addFromCatalog()"
             >Add from catalog...</button>

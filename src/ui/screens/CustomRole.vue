@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, ref } from "vue";
 import { NAV_KEY } from "@/ui/nav";
-import { useBcpVersion, useNow } from "@/ui/composables";
+import { useBcsVersion, useNow } from "@/ui/composables";
 import GrantScope from "@/ui/screens/GrantScope.vue";
 import type Authority from "@/modules/Authority";
 import type Commands from "@/modules/Commands";
@@ -11,7 +11,7 @@ import type Rules from "@/modules/Rules";
 
 const props = defineProps<{ roleId: string }>();
 const nav = inject(NAV_KEY)!;
-const { version, touch, core } = useBcpVersion();
+const { version, touch, core } = useBcsVersion();
 
 const roles = core.ModuleManager.getModule<Roles>("roles")!;
 const authority = core.ModuleManager.getModule<Authority>("authority");
@@ -109,7 +109,7 @@ function deleteRole(): void {
                     <span class="min-w-0 flex-1 truncate">{{ def.label }}</span>
                     <button
                         class="w-36 rounded-lg bg-surface px-3 py-1.5 hover:bg-surface-hover disabled:cursor-default"
-                        style="border: 1px solid var(--bcp-border);"
+                        style="border: 1px solid var(--bcs-border);"
                         :disabled="!canEditGrants"
                         title="Choose what this grant covers"
                         @click="openScope(def.id, def.label)"
@@ -121,7 +121,7 @@ function deleteRole(): void {
                     :class="{ 'opacity-60': !canEditGrants }"
                 >
                     <input
-                        type="checkbox" class="h-5 w-5" style="accent-color: var(--bcp-accent);"
+                        type="checkbox" class="h-5 w-5" style="accent-color: var(--bcs-accent);"
                         :checked="role.grants.includes(def.id)" :disabled="!canEditGrants"
                         @change="toggleGrant(def.id)"
                     >
@@ -129,7 +129,7 @@ function deleteRole(): void {
                 </label>
             </template>
         </div>
-        <div v-if="canDelete" class="border-t pt-3" style="border-color: var(--bcp-border);">
+        <div v-if="canDelete" class="border-t pt-3" style="border-color: var(--bcs-border);">
             <button
                 class="rounded-lg px-4 py-2"
                 :style="now < deleteArmedUntil

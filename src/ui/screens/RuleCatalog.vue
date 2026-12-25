@@ -1,24 +1,24 @@
 <script setup lang="ts">
 import { computed, inject, ref } from "vue";
 import { NAV_KEY } from "@/ui/nav";
-import { useBcpVersion } from "@/ui/composables";
+import { useBcsVersion } from "@/ui/composables";
 import RuleConfig from "@/ui/screens/RuleConfig.vue";
 import { LocalRuleAccess, RemoteRuleAccess } from "@/system/rules/RuleAccess";
-import { bcpCharacter } from "@/ui/composables";
+import { bcsCharacter } from "@/ui/composables";
 import type { RuleCategory, RuleDefinition } from "@/system/rules/RuleTypes";
 import type Authority from "@/modules/Authority";
 import type Rules from "@/modules/Rules";
 
 const props = defineProps<{ member?: number }>();
 const nav = inject(NAV_KEY)!;
-const { version, core } = useBcpVersion();
+const { version, core } = useBcsVersion();
 
 const rules = core.ModuleManager.getModule<Rules>("rules")!;
-const character = bcpCharacter(props.member);
+const character = bcsCharacter(props.member);
 // Never fall back to local access for a departed remote target
 const dead = computed(() => {
     version.value;
-    return props.member !== undefined && (character === null || bcpCharacter(props.member) === null);
+    return props.member !== undefined && (character === null || bcsCharacter(props.member) === null);
 });
 const access = character
     ? new RemoteRuleAccess(rules, core.ModuleManager.getModule<Authority>("authority"), character)
@@ -70,8 +70,8 @@ function pick(definition: RuleDefinition): void {
             <button
                 class="rounded-full px-3 py-1 text-sm"
                 :style="category === null
-                    ? 'background: var(--bcp-accent); color: var(--bcp-on-accent);'
-                    : 'background: var(--bcp-surface); border: 1px solid var(--bcp-border);'"
+                    ? 'background: var(--bcs-accent); color: var(--bcs-on-accent);'
+                    : 'background: var(--bcs-surface); border: 1px solid var(--bcs-border);'"
                 @click="category = null"
             >All</button>
             <button
@@ -79,8 +79,8 @@ function pick(definition: RuleDefinition): void {
                 :key="entry"
                 class="rounded-full px-3 py-1 text-sm"
                 :style="category === entry
-                    ? 'background: var(--bcp-accent); color: var(--bcp-on-accent);'
-                    : 'background: var(--bcp-surface); border: 1px solid var(--bcp-border);'"
+                    ? 'background: var(--bcs-accent); color: var(--bcs-on-accent);'
+                    : 'background: var(--bcs-surface); border: 1px solid var(--bcs-border);'"
                 @click="category = category === entry ? null : entry"
             >{{ entry }}</button>
         </div>

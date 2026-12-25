@@ -1,6 +1,6 @@
 import { GetLineTask, SetLineTask } from "@/system/commands/LineTask";
 import { MovePlayerToRoom } from "@/utils/BCUtils";
-import { BCPNotifyPlayer } from "@/utils/Messaging";
+import { BCSNotifyPlayer } from "@/utils/Messaging";
 
 /** A one-shot order that executes on the target's own client. */
 export interface CommandDefinition {
@@ -123,7 +123,7 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
             if (ServerPlayerIsInChatRoom() && ChatRoomData?.Name?.toLocaleLowerCase() === roomName.toLocaleLowerCase()) {
                 return "Already in that room";
             }
-            BCPNotifyPlayer(`${senderName} sends you to the room "${roomName}".`);
+            BCSNotifyPlayer(`${senderName} sends you to the room "${roomName}".`);
             void MovePlayerToRoom(roomName);
             return true;
         },
@@ -142,7 +142,7 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
                     return "No lines are assigned";
                 }
                 SetLineTask(null);
-                BCPNotifyPlayer(`${senderName} cancelled your lines.`);
+                BCSNotifyPlayer(`${senderName} cancelled your lines.`);
                 return true;
             }
             const match = /^(\d+)\s+(\S[\s\S]*)$/.exec(trimmed);
@@ -155,7 +155,7 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
                 return "No sentence given";
             }
             SetLineTask({ sentence, remaining: count, total: count, assigner: senderName });
-            BCPNotifyPlayer(`${senderName} assigned you lines: write "${sentence}" in chat ${count} time${count === 1 ? "" : "s"}.`);
+            BCSNotifyPlayer(`${senderName} assigned you lines: write "${sentence}" in chat ${count} time${count === 1 ? "" : "s"}.`);
             return true;
         },
     },

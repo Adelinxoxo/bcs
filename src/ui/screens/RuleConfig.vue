@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed, inject } from "vue";
 import { NAV_KEY } from "@/ui/nav";
-import { useBcpVersion } from "@/ui/composables";
+import { useBcsVersion } from "@/ui/composables";
 import SettingRow from "@/ui/components/SettingRow.vue";
 import Conditions from "@/ui/screens/Conditions.vue";
 import { PICKER_KEY } from "@/ui/picker";
 import RulePunish from "@/ui/screens/RulePunish.vue";
 import { LocalRuleAccess, RemoteRuleAccess } from "@/system/rules/RuleAccess";
-import { bcpCharacter } from "@/ui/composables";
+import { bcsCharacter } from "@/ui/composables";
 import type { RuleAccess } from "@/system/rules/RuleAccess";
 import type Authority from "@/modules/Authority";
 import type { PunishmentDefinition } from "@/system/punishments/PunishmentTypes";
@@ -30,16 +30,16 @@ const props = defineProps<{
 }>();
 const nav = inject(NAV_KEY)!;
 const picker = inject(PICKER_KEY)!;
-const { version, touch, core } = useBcpVersion();
+const { version, touch, core } = useBcsVersion();
 
 const rules = core.ModuleManager.getModule<Rules>("rules")!;
-const character = props.access ? null : bcpCharacter(props.member);
+const character = props.access ? null : bcsCharacter(props.member);
 // A remote target that no longer resolves must NEVER fall back to local
 // access - rule ids are identical on every client, so the edits would
 // silently apply to the viewer's own rules.
 const dead = computed(() => {
     version.value;
-    return props.access === undefined && props.member !== undefined && (character === null || bcpCharacter(props.member) === null);
+    return props.access === undefined && props.member !== undefined && (character === null || bcsCharacter(props.member) === null);
 });
 const access = props.access
     ?? (character
@@ -183,7 +183,7 @@ function openPunish(): void {
             canEdit: () => canEdit.value,
             // Remote: the target's punishment definitions from their mirror
             definitions: () => (character
-                ? ((character.BCPData?.["punishments"]?.["punishments"] ?? {}) as Record<string, PunishmentDefinition>)
+                ? ((character.BCSData?.["punishments"]?.["punishments"] ?? {}) as Record<string, PunishmentDefinition>)
                 : core.ModuleManager.getModule<Punishments>("punishments")?.Definitions ?? {}),
         },
     });
@@ -221,11 +221,11 @@ function pickMembers(setting: AnySetting): void {
     <div v-else-if="definition" class="mx-auto flex max-w-3xl flex-col gap-4">
         <p class="text-sm text-fg-dim">{{ definition.description }}</p>
 
-        <div v-if="pendingCount > 0" class="flex items-center gap-3 rounded-lg bg-surface px-3 py-2" style="border: 1px solid var(--bcp-border);">
+        <div v-if="pendingCount > 0" class="flex items-center gap-3 rounded-lg bg-surface px-3 py-2" style="border: 1px solid var(--bcs-border);">
             <span class="min-w-0 flex-1 text-sm font-semibold" style="color: #d09030;">{{ pendingCount }} unsaved change{{ pendingCount === 1 ? "" : "s" }}</span>
             <button
                 class="rounded-lg px-4 py-1.5 font-semibold"
-                style="background: var(--bcp-accent); color: var(--bcp-on-accent);"
+                style="background: var(--bcs-accent); color: var(--bcs-on-accent);"
                 title="Send every pending change in one batch - discard from the rules list"
                 @click="saveEdits()"
             >Save</button>
@@ -240,12 +240,12 @@ function pickMembers(setting: AnySetting): void {
         </p>
         <p v-else-if="bcxStatus === 'inEffect'" class="rounded-lg px-3 py-2 text-sm" style="background: rgba(218,165,32,0.12); color: #daa520;">
             {{ state.active
-                ? "Paused - BCX's matching rule is in effect, so BC+ defers to it."
-                : "BCX's matching rule is in effect - activating this in BC+ is redundant while it is." }}
+                ? "Paused - BCX's matching rule is in effect, so BCS defers to it."
+                : "BCX's matching rule is in effect - activating this in BCS is redundant while it is." }}
         </p>
         <p v-else-if="bcxStatus === 'active'" class="rounded-lg px-3 py-2 text-sm" style="background: rgba(176,160,104,0.12); color: #b0a068;">
-            BCX has this rule active, but its conditions do not hold right now - BC+ is not
-            deferring{{ state.active ? "" : "; activating it here lets BC+ cover the gap" }}.
+            BCX has this rule active, but its conditions do not hold right now - BCS is not
+            deferring{{ state.active ? "" : "; activating it here lets BCS cover the gap" }}.
         </p>
         <p v-if="punishmentForced" class="rounded-lg px-3 py-2 text-sm" style="background: rgba(224,82,82,0.12); color: #e05252;">
             Enforced as a punishment right now - unconditional until the punishment ends.
@@ -261,7 +261,7 @@ function pickMembers(setting: AnySetting): void {
                 <input
                     type="checkbox"
                     class="h-5 w-5"
-                    style="accent-color: var(--bcp-accent);"
+                    style="accent-color: var(--bcs-accent);"
                     :checked="ownerLocked"
                     @change="flipOwnerLock()"
                 >
@@ -276,7 +276,7 @@ function pickMembers(setting: AnySetting): void {
                 <input
                     type="checkbox"
                     class="h-5 w-5"
-                    style="accent-color: var(--bcp-accent);"
+                    style="accent-color: var(--bcs-accent);"
                     :checked="toggle.value"
                     :disabled="!canEdit || (toggle.lockable && locked)"
                     @change="flip(toggle)"
@@ -289,12 +289,12 @@ function pickMembers(setting: AnySetting): void {
         </section>
 
         <!-- Conditions -->
-        <section class="flex flex-col gap-2 rounded-lg bg-surface p-3" style="border: 1px solid var(--bcp-border);">
+        <section class="flex flex-col gap-2 rounded-lg bg-surface p-3" style="border: 1px solid var(--bcs-border);">
             <label class="flex cursor-pointer items-center gap-3" :class="{ 'opacity-50': !canEdit || locked }">
                 <input
                     type="checkbox"
                     class="h-5 w-5"
-                    style="accent-color: var(--bcp-accent);"
+                    style="accent-color: var(--bcs-accent);"
                     :checked="usesGlobal"
                     :disabled="!canEdit || locked"
                     @change="toggleUseGlobal()"
@@ -304,7 +304,7 @@ function pickMembers(setting: AnySetting): void {
             <div class="flex items-center gap-3">
                 <button
                     class="rounded-lg bg-bg px-3 py-1.5 hover:bg-surface-hover disabled:opacity-50"
-                    style="border: 1px solid var(--bcp-border);"
+                    style="border: 1px solid var(--bcs-border);"
                     :disabled="locked || (isDraft && usesGlobal)"
                     :title="usesGlobal
                         ? 'When rules following the global set are in effect - editing affects all of them'
@@ -316,10 +316,10 @@ function pickMembers(setting: AnySetting): void {
         </section>
 
         <!-- Punishments -->
-        <section v-if="!isDraft" class="flex items-center gap-3 rounded-lg bg-surface p-3" style="border: 1px solid var(--bcp-border);">
+        <section v-if="!isDraft" class="flex items-center gap-3 rounded-lg bg-surface p-3" style="border: 1px solid var(--bcs-border);">
             <button
                 class="rounded-lg bg-bg px-3 py-1.5 hover:bg-surface-hover"
-                style="border: 1px solid var(--bcp-border);"
+                style="border: 1px solid var(--bcs-border);"
                 title="What happens when this rule is broken"
                 @click="openPunish()"
             >Punishments...</button>

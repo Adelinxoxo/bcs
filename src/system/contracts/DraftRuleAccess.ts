@@ -138,6 +138,14 @@ export class DraftRuleAccess implements RuleAccess {
         // Not part of a contract
     }
 
+    preset(): null {
+        return null;
+    }
+
+    applyPreset(): void {
+        // Not part of a contract
+    }
+
     /** Drafts describe future state - the signer's live BCX coverage is irrelevant here. */
     bcxStatus(): "none" {
         return "none";

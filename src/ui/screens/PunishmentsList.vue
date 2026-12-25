@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject } from "vue";
 import { NAV_KEY } from "@/ui/nav";
-import { useBcpVersion } from "@/ui/composables";
+import { useBcsVersion } from "@/ui/composables";
 import AssetPicker from "@/ui/screens/AssetPicker.vue";
 import ChooseRule from "@/ui/screens/ChooseRule.vue";
 import PunishmentConfig from "@/ui/screens/PunishmentConfig.vue";
@@ -10,7 +10,7 @@ import { LocalPunishmentAccess, RemotePunishmentAccess } from "@/system/punishme
 import {
     PUNISHMENT_LOCKS, PunishmentDefinition, describeDuration, describeRemaining,
 } from "@/system/punishments/PunishmentTypes";
-import { bcpCharacter } from "@/ui/composables";
+import { bcsCharacter } from "@/ui/composables";
 import type Authority from "@/modules/Authority";
 import type Curses from "@/modules/Curses";
 import type Punishments from "@/modules/Punishments";
@@ -18,14 +18,14 @@ import type Rules from "@/modules/Rules";
 
 const props = defineProps<{ member?: number }>();
 const nav = inject(NAV_KEY)!;
-const { version, touch, core } = useBcpVersion();
+const { version, touch, core } = useBcsVersion();
 
 const punishments = core.ModuleManager.getModule<Punishments>("punishments")!;
 const local = props.member === undefined;
-const character = bcpCharacter(props.member);
+const character = bcsCharacter(props.member);
 const dead = computed(() => {
     version.value;
-    return !local && (character === null || bcpCharacter(props.member) === null);
+    return !local && (character === null || bcsCharacter(props.member) === null);
 });
 const access = character
     ? new RemotePunishmentAccess(core.ModuleManager.getModule<Authority>("authority"), character)
@@ -166,7 +166,7 @@ function newRulePunishment(): void {
                 <button
                     v-if="canLift"
                     class="rounded-lg bg-surface px-3 py-1 text-sm hover:bg-surface-hover"
-                    style="border: 1px solid var(--bcp-border);"
+                    style="border: 1px solid var(--bcs-border);"
                     title="End this punishment now"
                     @click="lift(entry.punishment)"
                 >Lift</button>
@@ -191,20 +191,20 @@ function newRulePunishment(): void {
             </div>
         </section>
 
-        <div v-if="canEdit" class="flex flex-wrap gap-2 border-t pt-3" style="border-color: var(--bcp-border);">
+        <div v-if="canEdit" class="flex flex-wrap gap-2 border-t pt-3" style="border-color: var(--bcs-border);">
             <button
                 class="rounded-lg bg-surface px-4 py-2 hover:bg-surface-hover"
-                style="border: 1px solid var(--bcp-border);"
+                style="border: 1px solid var(--bcs-border);"
                 @click="newFromWorn()"
             >New from worn item...</button>
             <button
                 class="rounded-lg bg-surface px-4 py-2 hover:bg-surface-hover"
-                style="border: 1px solid var(--bcp-border);"
+                style="border: 1px solid var(--bcs-border);"
                 @click="newFromCatalog()"
             >New from catalog...</button>
             <button
                 class="rounded-lg bg-surface px-4 py-2 hover:bg-surface-hover"
-                style="border: 1px solid var(--bcp-border);"
+                style="border: 1px solid var(--bcs-border);"
                 @click="newRulePunishment()"
             >New rule punishment...</button>
         </div>

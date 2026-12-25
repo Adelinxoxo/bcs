@@ -1,5 +1,5 @@
 import { AUTH_STRING_SIZE, SAVE_FILE_VERSION, SaveFile, StorageType, defaultSaveFile } from "@/system/storage/SaveFile";
-import { BCPLUS_STORAGE } from "@/system/Constants";
+import { BCPLUS_STORAGE, BCS_STORAGE, BCS_VERSION } from "@/system/Constants";
 import { debug, err, info, log } from "@/system/Console";
 import { modalConfirm, modalInfo, modalPrompt } from "@/gui/Modal";
 import { hmacSHA256 } from "@/utils/Crypto";
@@ -9,14 +9,14 @@ export type VerifyResponse = "Success" | "Failed" | "Unofficial";
 const SYNC_DEBOUNCE_MS = 250;
 
 /**
- * Owns the BC+ save file. Loaded once after login (before any module),
+ * Owns the BCS save file. Loaded once after login (before any module),
  * then kept in sync automatically: all reads/writes go through a deep Proxy
  * and any mutation schedules a debounced save.
  *
  * Save format (compatible with the original design):
  * `<format-version>:<lzstring-base64 json>:<hmac16 | "-">`
  * The HMAC marks saves written by official builds; builds without a
- * `BCP_SAVE_KEY` write `-` and skip verification.
+ * `BCS_SAVE_KEY` write `-` and skip verification.
  */
 export default class StorageManager {
 
@@ -83,7 +83,7 @@ export default class StorageManager {
                 await modalInfo("Failed to load data, please see the console for more details.");
                 return false;
             }
-            const fromServer: unknown = Player.ExtensionSettings[BCPLUS_STORAGE];
+            const fromServer: unknown = Player.ExtensionSettings[BCS_STORAGE];
             saved = typeof fromServer === "string" ? fromServer : null;
             this.storageLocation = StorageType.ExtensionSettings;
         }
@@ -107,7 +107,7 @@ export default class StorageManager {
         try {
             const verdict = await this.verifySaveFile(saved);
             if (verdict === "Unofficial" && !await modalConfirm(
-                "You are using an unofficial version of BC+.\n"
+                "You are using an unofficial version of BCS.\n"
                 + "If you continue, you will not be able to return to the official version without resetting your data.\n"
                 + "Are you sure you want to continue?",
             )) {
@@ -124,7 +124,7 @@ export default class StorageManager {
                 try {
                     const verdict = await this.verifySaveFile(backup);
                     if (verdict !== "Failed" && await modalConfirm(
-                        "Your BC+ save could not be loaded, but an intact backup from this device exists.\n"
+                        "Your BCS save could not be loaded, but an intact backup from this device exists.\n"
                         + "Restore the backup?",
                     )) {
                         this.load(backup, verdict);
@@ -144,6 +144,37 @@ export default class StorageManager {
         }
     }
 
+    /** The save of BC+ on this account, or null. Read only - BC+'s own data is never changed. */
+    findBCPlusSave(): string | null {
+        const local = localStorage.getItem(`${BCPLUS_STORAGE}_${Player.MemberNumber}`);
+        const saved: unknown = local ?? (Player.ExtensionSettings as Record<string, unknown> | null)?.[BCPLUS_STORAGE];
+        return typeof saved === "string" && saved.split(":").length === 3 ? saved : null;
+    }
+
+    /** Replaces the save with a copy of the player's BC+ setup; the caller reloads the page afterwards. */
+    async importBCPlusSave(): Promise<boolean> {
+        const saved = this.findBCPlusSave();
+        const before = this.saveFile;
+        if (saved === null || before === null) {
+            return false;
+        }
+        try {
+            this.load(saved, "Success");
+            const core = (this.Data.modules["core"] ??= {});
+            const setup = core["preset"];
+            core["setup"] = typeof setup === "string" ? setup : "Switch";
+            core["firstRun"] = false;
+            this.Data.version = BCS_VERSION;
+            await this.sync();
+            this.wiped = true; // nothing of the old session may overwrite it before the reload
+            return true;
+        } catch (e) {
+            err("Could not read the BC+ save:", e);
+            this.setSaveFile(before);
+            return false;
+        }
+    }
+
     async verifySaveFile(save: string): Promise<VerifyResponse> {
         const parts = save.split(":");
         if (parts.length !== 3 || parts[0] !== SAVE_FILE_VERSION.toString()) {
@@ -152,7 +183,7 @@ export default class StorageManager {
         const [, data, hmac] = parts;
 
         // Builds without a save key cannot verify - accept anything readable
-        if (BCP_SAVE_KEY === "") {
+        if (BCS_SAVE_KEY === "") {
             return "Success";
         }
         if (hmac === "-") {
@@ -161,7 +192,7 @@ export default class StorageManager {
         if (hmac === undefined || data === undefined || hmac.length !== AUTH_STRING_SIZE) {
             return "Failed";
         }
-        const calculated = await hmacSHA256(data, BCP_SAVE_KEY, AUTH_STRING_SIZE);
+        const calculated = await hmacSHA256(data, BCS_SAVE_KEY, AUTH_STRING_SIZE);
         return calculated === hmac ? "Success" : "Failed";
     }
 
@@ -190,15 +221,15 @@ export default class StorageManager {
             throw new Error("Serialized data contains forbidden characters");
         }
 
-        const auth = BCP_SAVE_KEY === "" ? "-" : await hmacSHA256(data, BCP_SAVE_KEY, AUTH_STRING_SIZE);
+        const auth = BCS_SAVE_KEY === "" ? "-" : await hmacSHA256(data, BCS_SAVE_KEY, AUTH_STRING_SIZE);
         const finalSave = `${SAVE_FILE_VERSION}:${data}:${auth}`;
 
         if (this.storageLocation === StorageType.LocalStorage) {
             localStorage.setItem(this.getLocalStorageName(false), finalSave);
             debug("Saved to local storage");
         } else {
-            Player.ExtensionSettings[BCPLUS_STORAGE] = finalSave;
-            ServerPlayerExtensionSettingsSync(BCPLUS_STORAGE, true);
+            Player.ExtensionSettings[BCS_STORAGE] = finalSave;
+            ServerPlayerExtensionSettingsSync(BCS_STORAGE, true);
             debug("Saved to extension settings");
         }
         localStorage.setItem(this.getLocalStorageName(true), finalSave);
@@ -215,11 +246,11 @@ export default class StorageManager {
         void this.safeSync();
     }
 
-    /** Wipes all BC+ data everywhere; returns whether the wipe happened. */
+    /** Wipes all BCS data everywhere; returns whether the wipe happened. */
     async wipeAllData(ask: boolean = true): Promise<boolean> {
         if (ask) {
             const answer = await modalPrompt(
-                "Are you sure you want to wipe all BC+ data?\nThis cannot be undone!\nEnter your member number to confirm:",
+                "Are you sure you want to wipe all BCS data?\nThis cannot be undone!\nEnter your member number to confirm:",
             );
             if (answer !== Player.MemberNumber?.toString()) {
                 return false;
@@ -232,8 +263,8 @@ export default class StorageManager {
 
     getLocalStorageName(backup: boolean): string {
         return backup
-            ? `${BCPLUS_STORAGE}_${Player.MemberNumber}_Backup`
-            : `${BCPLUS_STORAGE}_${Player.MemberNumber}`;
+            ? `${BCS_STORAGE}_${Player.MemberNumber}_Backup`
+            : `${BCS_STORAGE}_${Player.MemberNumber}`;
     }
 
     private load(save: string, verdict: VerifyResponse): void {
@@ -276,9 +307,9 @@ export default class StorageManager {
         localStorage.removeItem(this.getLocalStorageName(true));
         // BC's sync only accepts a string or null here - null is the deletion
         // sentinel; a deleted (undefined) key makes ServerPlayerExtensionSettingsSync throw
-        if (Player.ExtensionSettings[BCPLUS_STORAGE] != null) {
-            Player.ExtensionSettings[BCPLUS_STORAGE] = null;
-            ServerPlayerExtensionSettingsSync(BCPLUS_STORAGE, true);
+        if (Player.ExtensionSettings[BCS_STORAGE] != null) {
+            Player.ExtensionSettings[BCS_STORAGE] = null;
+            ServerPlayerExtensionSettingsSync(BCS_STORAGE, true);
         }
     }
 

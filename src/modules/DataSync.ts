@@ -1,35 +1,35 @@
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig } from "@/system/module/ModuleTypes";
-import { BCPLUS_AUTHOR, BCPLUS_VERSION } from "@/system/Constants";
+import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
 import { debug } from "@/system/Console";
 import {
-    BCPMessageContent,
-    BCPNotifyPlayer,
-    DispatchBCPMessage,
+    BCSMessageContent,
+    BCSNotifyPlayer,
+    DispatchBCSMessage,
     FindCharacterInRoom,
-    GetBCPMessageFromChat,
+    GetBCSMessageFromChat,
     SafeReasonSuffix,
-    SendBCPMessage,
+    SendBCSMessage,
 } from "@/utils/Messaging";
 import type Authority from "@/modules/Authority";
 import type Logging from "@/modules/Logging";
 import type Core from "@/modules/Core";
 import type Pet from "@/modules/Pet";
-import { getChatroomCharacter } from "@/utils/BCPlusCharacter";
+import { getChatroomCharacter } from "@/utils/BCSCharacter";
 import { membersValue, stringListValue } from "@/system/gui/Settings";
 import { jsonClone } from "@/utils/BCUtils";
 
 /**
- * Handles BC+-to-BC+ communication: presence/version handshake when
+ * Handles BCS-to-BCS communication: presence/version handshake when
  * entering a room and public module data exchange over hidden messages.
  */
 export default class DataSync extends ModuleInstance {
 
     protected readonly SystemConfig: ModuleConfig = {
         Name: "DataSync",
-        Version: BCPLUS_VERSION,
-        Author: BCPLUS_AUTHOR,
-        Description: "Data syncing between BC+ users",
+        Version: BCS_VERSION,
+        Author: BCS_AUTHOR,
+        Description: "Data syncing between BCS users",
         Active: true,
         Icon: "",
         HoverText: "",
@@ -40,7 +40,7 @@ export default class DataSync extends ModuleInstance {
     /** JSON snapshots of each public module's data as last broadcast, keyed by slug. */
     private readonly lastBroadcast = new Map<string, string>();
 
-    /** Shares the player's public module data (and BC+ version) with the room or one member. */
+    /** Shares the player's public module data (and BCS version) with the room or one member. */
     settingSync(reply: boolean, target?: number): void {
         const settings = this.collectPublicData();
         if (target === undefined) {
@@ -49,9 +49,9 @@ export default class DataSync extends ModuleInstance {
                 this.lastBroadcast.set(slug, JSON.stringify(data));
             }
         }
-        SendBCPMessage({
+        SendBCSMessage({
             message: "SettingSync",
-            version: BCPLUS_VERSION,
+            version: BCS_VERSION,
             settings,
             reply,
         }, target);
@@ -60,7 +60,7 @@ export default class DataSync extends ModuleInstance {
     /**
      * Synthetic public category "hardcore": the EFFECTIVE hardcore-others flag
      * (personal setting or the Hardcore Mode rule). Core's data is private, but
-     * viewers need this one bit to gray out the BC+ button for bound people -
+     * viewers need this one bit to gray out the BCS button for bound people -
      * a courtesy mirror of the real target-side wall, never trusted for
      * enforcement.
      */
@@ -106,9 +106,9 @@ export default class DataSync extends ModuleInstance {
             const snapshot = JSON.stringify(value);
             if (this.lastBroadcast.get(category) !== snapshot) {
                 this.lastBroadcast.set(category, snapshot);
-                SendBCPMessage({
+                SendBCSMessage({
                     message: "CategorySync",
-                    version: BCPLUS_VERSION,
+                    version: BCS_VERSION,
                     category,
                     value,
                 });
@@ -121,9 +121,9 @@ export default class DataSync extends ModuleInstance {
         if (!module.Config.PublicData) {
             return;
         }
-        SendBCPMessage({
+        SendBCSMessage({
             message: "CategorySync",
-            version: BCPLUS_VERSION,
+            version: BCS_VERSION,
             category: module.Slug,
             value: jsonClone(module.Data),
         }, target);
@@ -135,25 +135,25 @@ export default class DataSync extends ModuleInstance {
         this.addSyncListener("SettingCommand", (sender, content) => this.onSettingCommand(sender, content));
         this.addSyncListener("SettingCommandResult", (sender, content) => {
             if (content.ok === false) {
-                BCPNotifyPlayer(`${sender.Name} rejected the settings change${SafeReasonSuffix(content.reason)}`);
+                BCSNotifyPlayer(`${sender.Name} rejected the settings change${SafeReasonSuffix(content.reason)}`);
             }
         });
         this.addSyncListener("SettingsRequest", (sender, content) => this.onSettingsRequest(sender, content));
         this.addSyncListener("SettingsResponse", (sender, content) => this.onSettingsResponse(sender, content));
 
-        // Receive hidden BC+ messages and dispatch them to listeners
+        // Receive hidden BCS messages and dispatch them to listeners
         this.addHook("ChatRoomMessage", 0, (args, next) => {
             const data = args[0];
-            const content = GetBCPMessageFromChat(data);
+            const content = GetBCSMessageFromChat(data);
             if (!content) {
                 return next(args);
             }
             const sender = FindCharacterInRoom(data.Sender ?? "", { MemberNumber: true, Name: false, Nickname: false });
             if (sender && sender.MemberNumber !== Player.MemberNumber) {
-                debug(`Received BCP "${content.message}" from #${sender.MemberNumber}`);
-                DispatchBCPMessage(sender, content);
+                debug(`Received BCS "${content.message}" from #${sender.MemberNumber}`);
+                DispatchBCSMessage(sender, content);
             }
-            // BC+ messages are consumed, not passed further down the chain
+            // BCS messages are consumed, not passed further down the chain
         });
 
         // Announce ourselves when joining a room. ChatRoomSync is async and
@@ -167,7 +167,7 @@ export default class DataSync extends ModuleInstance {
             return result;
         });
 
-        // BC+ loaded while already in a room
+        // BCS loaded while already in a room
         if (ChatRoomCharacter.length !== 0) {
             this.settingSync(true);
         }
@@ -198,14 +198,14 @@ export default class DataSync extends ModuleInstance {
         super.Unload();
     }
 
-    private onSettingSync(sender: Character, content: BCPMessageContent): void {
+    private onSettingSync(sender: Character, content: BCSMessageContent): void {
         const character = typeof sender.MemberNumber === "number" ? getChatroomCharacter(sender.MemberNumber) : null;
         if (!character) {
             return;
         }
-        character.BCPVersion = typeof content.version === "string" ? content.version : null;
-        character.BCPData = this.asModuleData(content.settings);
-        debug(`SettingSync from ${character.toString()} (BC+ v${character.BCPVersion})`);
+        character.BCSVersion = typeof content.version === "string" ? content.version : null;
+        character.BCSData = this.asModuleData(content.settings);
+        debug(`SettingSync from ${character.toString()} (BCS v${character.BCSVersion})`);
         this.Events.emit("characterSyncReceived", { memberNumber: character.MemberNumber });
 
         if (content.reply === true) {
@@ -216,13 +216,13 @@ export default class DataSync extends ModuleInstance {
     /** Keys that would reparent the mirror object instead of storing data. */
     private static readonly UNSAFE_MIRROR_KEYS = ["__proto__", "constructor", "prototype"];
 
-    private onCategorySync(sender: Character, content: BCPMessageContent): void {
+    private onCategorySync(sender: Character, content: BCSMessageContent): void {
         const character = typeof sender.MemberNumber === "number" ? getChatroomCharacter(sender.MemberNumber) : null;
         if (!character || typeof content.category !== "string"
             || DataSync.UNSAFE_MIRROR_KEYS.includes(content.category)) {
             return;
         }
-        if (character.BCPData === null) {
+        if (character.BCSData === null) {
             // We missed their full sync - ask for one
             this.settingSync(true, character.MemberNumber);
             return;
@@ -233,24 +233,24 @@ export default class DataSync extends ModuleInstance {
             // coarse level broadcast must not wipe them. Stale levels after a
             // shareStats:false tombstone stay hidden - ring display is gated
             // on that flag.
-            character.BCPData[content.category] = {
-                ...character.BCPData[content.category],
+            character.BCSData[content.category] = {
+                ...character.BCSData[content.category],
                 ...(content.value ?? {}) as Record<string, unknown>,
             };
         } else {
-            character.BCPData[content.category] = (content.value ?? {}) as Record<string, unknown>;
+            character.BCSData[content.category] = (content.value ?? {}) as Record<string, unknown>;
         }
         this.Events.emit("characterSyncReceived", { memberNumber: character.MemberNumber });
     }
 
     /** Remote edit of a module's plain settings - validated here, target-authoritative. */
-    private onSettingCommand(sender: Character, content: BCPMessageContent): void {
+    private onSettingCommand(sender: Character, content: BCSMessageContent): void {
         const senderNumber = sender.MemberNumber;
         if (typeof senderNumber !== "number") {
             return;
         }
         const reject = (reason: string): void => {
-            SendBCPMessage({ message: "SettingCommandResult", ok: false, reason }, senderNumber);
+            SendBCSMessage({ message: "SettingCommandResult", ok: false, reason }, senderNumber);
         };
 
         const hardcore = this.ModuleManager.getModule<Core>("core")?.hardcoreSenderBlock(senderNumber);
@@ -292,10 +292,10 @@ export default class DataSync extends ModuleInstance {
             : setting.type === "members" ? membersValue(value)
                 : value;
         module.setSetting(setting.name, sanitized);
-        BCPNotifyPlayer(`${sender.Name} (#${senderNumber}) changed your ${module.Config.MenuString || module.Config.Name} setting "${setting.label}".`);
+        BCSNotifyPlayer(`${sender.Name} (#${senderNumber}) changed your ${module.Config.MenuString || module.Config.Name} setting "${setting.label}".`);
         this.ModuleManager.getModule<Logging>("logging")
             ?.log("authority", `${sender.Name} (#${senderNumber}) changed ${module.Config.Name} setting "${setting.label}"`);
-        SendBCPMessage({ message: "SettingCommandResult", ok: true }, senderNumber);
+        SendBCSMessage({ message: "SettingCommandResult", ok: true }, senderNumber);
         // Public modules refresh mirrors via the change broadcast; private
         // ones push their fresh settings view to the editor directly
         if (!module.Config.PublicData) {
@@ -308,7 +308,7 @@ export default class DataSync extends ModuleInstance {
      * data) module's declared settings. The reply lands in their mirror.
      */
     requestModuleSettings(slug: string, target: number): void {
-        SendBCPMessage({ message: "SettingsRequest", module: slug }, target);
+        SendBCSMessage({ message: "SettingsRequest", module: slug }, target);
     }
 
     /**
@@ -316,7 +316,7 @@ export default class DataSync extends ModuleInstance {
      * edit them (the module's EditPermission) - unlike public data, which
      * everyone in the room mirrors.
      */
-    private onSettingsRequest(sender: Character, content: BCPMessageContent): void {
+    private onSettingsRequest(sender: Character, content: BCSMessageContent): void {
         const senderNumber = sender.MemberNumber;
         if (typeof senderNumber !== "number") {
             return;
@@ -336,7 +336,7 @@ export default class DataSync extends ModuleInstance {
 
     /** Sends the declared-settings values of a module to one member. */
     private sendSettingsView(module: ModuleInstance, target: number): void {
-        SendBCPMessage({
+        SendBCSMessage({
             message: "SettingsResponse",
             module: module.Slug,
             values: Object.fromEntries(module.Settings.map((s) => [s.name, jsonClone(module.getSetting(s.name))])),
@@ -344,16 +344,16 @@ export default class DataSync extends ModuleInstance {
     }
 
     /** A requested private-module settings view arrived - store it in the mirror. */
-    private onSettingsResponse(sender: Character, content: BCPMessageContent): void {
+    private onSettingsResponse(sender: Character, content: BCSMessageContent): void {
         const character = typeof sender.MemberNumber === "number" ? getChatroomCharacter(sender.MemberNumber) : null;
         if (!character || typeof content.module !== "string"
             || DataSync.UNSAFE_MIRROR_KEYS.includes(content.module)
             || typeof content.values !== "object" || content.values === null) {
             return;
         }
-        character.BCPData ??= {};
-        character.BCPData[content.module] = {
-            ...character.BCPData[content.module],
+        character.BCSData ??= {};
+        character.BCSData[content.module] = {
+            ...character.BCSData[content.module],
             ...(content.values as Record<string, unknown>),
         };
         debug(`Settings view for ${content.module} received from ${character.toString()}`);

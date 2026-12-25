@@ -1,10 +1,10 @@
 import menuIcon from "@/assets/icons/logging.png";
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig, PermissionDefinition } from "@/system/module/ModuleTypes";
-import { BCPLUS_AUTHOR, BCPLUS_VERSION } from "@/system/Constants";
+import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
 import { Role } from "@/system/Roles";
 import { LOG_MAX_ENTRIES, LOG_REMOTE_LIMIT, LogCategory, LogEntry } from "@/system/logging/LogTypes";
-import { BCPNotifyPlayer, SafeReasonSuffix, SendBCPMessage } from "@/utils/Messaging";
+import { BCSNotifyPlayer, SafeReasonSuffix, SendBCSMessage } from "@/utils/Messaging";
 import { jsonClone } from "@/utils/BCUtils";
 import { AnySetting } from "@/system/gui/Settings";
 import { debug, warn } from "@/system/Console";
@@ -15,7 +15,7 @@ import type Core from "@/modules/Core";
 
 /**
  * The behavior log: records rule violations, curse triggers, and remote
- * changes. Entries are private - never broadcast; other BC+ users may
+ * changes. Entries are private - never broadcast; other BCS users may
  * request the log and receive it only if the log.view permission allows.
  */
 export default class Logging extends ModuleInstance {
@@ -31,8 +31,8 @@ export default class Logging extends ModuleInstance {
 
     protected readonly SystemConfig: ModuleConfig = {
         Name: "Logging",
-        Version: BCPLUS_VERSION,
-        Author: BCPLUS_AUTHOR,
+        Version: BCS_VERSION,
+        Author: BCS_AUTHOR,
         Description: "Records rule violations, curse triggers and remote changes",
         Active: true,
         Icon: menuIcon,
@@ -156,7 +156,7 @@ export default class Logging extends ModuleInstance {
     /** Requests another character's log; the result arrives via getRemoteLog. */
     requestLog(memberNumber: number): void {
         this.remoteLogs.set(memberNumber, "pending");
-        SendBCPMessage({ message: "LogRequest" }, memberNumber);
+        SendBCSMessage({ message: "LogRequest" }, memberNumber);
         setTimeout(() => {
             if (this.remoteLogs.get(memberNumber) === "pending") {
                 debug(`Log request to #${memberNumber} timed out`);
@@ -172,7 +172,7 @@ export default class Logging extends ModuleInstance {
 
     /** Asks another character to clear their log; their client validates log.delete. */
     requestClear(memberNumber: number): void {
-        SendBCPMessage({ message: "LogClear" }, memberNumber);
+        SendBCSMessage({ message: "LogClear" }, memberNumber);
     }
 
     override Unload(): void {
@@ -198,7 +198,7 @@ export default class Logging extends ModuleInstance {
             this.log("curse", `The curse ${verbs[action]} ${label}`);
         }));
 
-        // In tandem mode, BCX rule triggers land in the BC+ log too. Guarded:
+        // In tandem mode, BCX rule triggers land in the BCS log too. Guarded:
         // a BCX API failure must never take down the rest of this module
         // (its absence once silently disabled all remote log listeners).
         // The BCX subscription cannot be removed, so it is made once and its
@@ -249,10 +249,10 @@ export default class Logging extends ModuleInstance {
             const permitted = authority?.hasPermission(senderNumber, "log.view") ?? false;
             debug(`Log request from #${senderNumber}: ${permitted ? "sending entries" : "denied"}`);
             if (!permitted) {
-                SendBCPMessage({ message: "LogResponse", denied: true }, senderNumber);
+                SendBCSMessage({ message: "LogResponse", denied: true }, senderNumber);
                 return;
             }
-            SendBCPMessage({
+            SendBCSMessage({
                 message: "LogResponse",
                 entries: jsonClone(this.Entries.slice(-LOG_REMOTE_LIMIT)),
             }, senderNumber);
@@ -266,25 +266,25 @@ export default class Logging extends ModuleInstance {
             }
             const hardcoreClear = this.ModuleManager.getModule<Core>("core")?.hardcoreSenderBlock(senderNumber);
             if (hardcoreClear) {
-                SendBCPMessage({ message: "LogClearResult", ok: false, reason: hardcoreClear }, senderNumber);
+                SendBCSMessage({ message: "LogClearResult", ok: false, reason: hardcoreClear }, senderNumber);
                 return;
             }
             const authority = this.ModuleManager.getModule<Authority>("authority");
             if (!authority?.hasPermission(senderNumber, "log.delete")) {
-                SendBCPMessage({ message: "LogClearResult", ok: false, reason: "no permission" }, senderNumber);
+                SendBCSMessage({ message: "LogClearResult", ok: false, reason: "no permission" }, senderNumber);
                 return;
             }
             this.clear();
-            BCPNotifyPlayer(`${sender.Name} (#${senderNumber}) cleared your behavior log.`);
-            SendBCPMessage({ message: "LogClearResult", ok: true }, senderNumber);
+            BCSNotifyPlayer(`${sender.Name} (#${senderNumber}) cleared your behavior log.`);
+            SendBCSMessage({ message: "LogClearResult", ok: true }, senderNumber);
         });
 
         this.addSyncListener("LogClearResult", (sender, content) => {
             const senderNumber = sender.MemberNumber;
             if (content.ok === false) {
-                BCPNotifyPlayer(`${sender.Name} rejected the clear${SafeReasonSuffix(content.reason)}`);
+                BCSNotifyPlayer(`${sender.Name} rejected the clear${SafeReasonSuffix(content.reason)}`);
             } else if (typeof senderNumber === "number") {
-                BCPNotifyPlayer(`${sender.Name}'s log has been cleared.`);
+                BCSNotifyPlayer(`${sender.Name}'s log has been cleared.`);
                 this.requestLog(senderNumber);
             }
         });
@@ -296,7 +296,7 @@ export default class Logging extends ModuleInstance {
                 return;
             }
             const reject = (reason: string): void => {
-                SendBCPMessage({ message: "LogAddResult", ok: false, reason }, senderNumber);
+                SendBCSMessage({ message: "LogAddResult", ok: false, reason }, senderNumber);
             };
             if (this.Preset === "Dominant") {
                 reject("their Dominant preset keeps no log");
@@ -318,7 +318,7 @@ export default class Logging extends ModuleInstance {
                 }
                 const verb = kind === "praise" ? "praised" : "scolded";
                 this.log(kind, `${sender.Name} (#${senderNumber}) ${verb} you${text ? `: ${text}` : ""}`);
-                BCPNotifyPlayer(`${sender.Name} (#${senderNumber}) ${verb} you${text ? `: ${text}` : "."}`);
+                BCSNotifyPlayer(`${sender.Name} (#${senderNumber}) ${verb} you${text ? `: ${text}` : "."}`);
             } else if (kind === "note") {
                 if (!authority?.hasPermission(senderNumber, "log.note")) {
                     reject("no permission");
@@ -329,20 +329,20 @@ export default class Logging extends ModuleInstance {
                     return;
                 }
                 this.log("note", `Note from ${sender.Name} (#${senderNumber}): ${text}`);
-                BCPNotifyPlayer(`${sender.Name} (#${senderNumber}) left a note in your log.`);
+                BCSNotifyPlayer(`${sender.Name} (#${senderNumber}) left a note in your log.`);
             } else {
                 reject("invalid kind");
                 return;
             }
-            SendBCPMessage({ message: "LogAddResult", ok: true }, senderNumber);
+            SendBCSMessage({ message: "LogAddResult", ok: true }, senderNumber);
         });
 
         this.addSyncListener("LogAddResult", (sender, content) => {
             const senderNumber = sender.MemberNumber;
             if (content.ok === false) {
-                BCPNotifyPlayer(`${sender.Name} rejected the log entry${SafeReasonSuffix(content.reason)}`);
+                BCSNotifyPlayer(`${sender.Name} rejected the log entry${SafeReasonSuffix(content.reason)}`);
             } else if (typeof senderNumber === "number") {
-                BCPNotifyPlayer("Delivered.");
+                BCSNotifyPlayer("Delivered.");
                 // Refresh our view of their log
                 this.requestLog(senderNumber);
             }

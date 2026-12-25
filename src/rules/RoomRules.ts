@@ -4,7 +4,7 @@ import { stringListValue } from "@/system/gui/Settings";
 /**
  * Room control rules: creating rooms, entering rooms, and the room admin UI.
  * Enforcement happens at BC's screen/join entry points; moves initiated by
- * BC+ itself (summon, the go-to-room command) are deliberately not restricted
+ * BCS itself (summon, the go-to-room command) are deliberately not restricted
  * - those are already permission-gated on the operator.
  */
 
@@ -39,7 +39,7 @@ export const RestrictRoomEntry: RuleDefinition = {
     name: "Restrict entering rooms",
     description: "The player can only join rooms whose name is on the configured list "
         + "(case-insensitive). As a safety measure the rule does nothing while the list is "
-        + "empty. Being moved by a BC+ command or summon is not restricted. Combines well "
+        + "empty. Being moved by a BCS command or summon is not restricted. Combines well "
         + "with \"Forbid creating new rooms\".",
     category: "Rooms",
     bcxEquivalent: "block_entering_rooms",

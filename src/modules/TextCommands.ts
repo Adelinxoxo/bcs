@@ -1,11 +1,11 @@
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig } from "@/system/module/ModuleTypes";
-import { BCPLUS_APP_NAME, BCPLUS_AUTHOR, BCPLUS_VERSION } from "@/system/Constants";
+import { BCS_APP_NAME, BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
 import { LOG_MAX_ENTRIES, formatLogTime } from "@/system/logging/LogTypes";
 import { STATE_LABELS, formatStatDuration } from "@/system/statistics/StatTypes";
 import { EscapeHtml, ListSyncListeners, NotifyPlayer } from "@/utils/Messaging";
-import { getAllCharactersInRoom } from "@/utils/BCPlusCharacter";
-import { parseBCPVersion } from "@/utils/Version";
+import { getAllCharactersInRoom } from "@/utils/BCSCharacter";
+import { parseBCSVersion } from "@/utils/Version";
 import type RoomTemplates from "@/modules/RoomTemplates";
 import type Rules from "@/modules/Rules";
 import type Curses from "@/modules/Curses";
@@ -17,22 +17,22 @@ import type Core from "@/modules/Core";
 import type Welding from "@/modules/Welding";
 import type { GUI as GUIModule } from "@/modules/GUI";
 
-const COMMAND_TAG = "bcp";
+const COMMAND_TAG = "bcs";
 
-interface BCPCommand {
+interface BCSCommand {
     name: string;
     description: string;
     handler: (args: string[]) => void;
 }
 
-/** Chat command interface: /bcp <subcommand>. All output is local-only. */
+/** Chat command interface: /bcs <subcommand>. All output is local-only. */
 export default class TextCommands extends ModuleInstance {
 
     protected readonly SystemConfig: ModuleConfig = {
         Name: "TextCommands",
-        Version: BCPLUS_VERSION,
-        Author: BCPLUS_AUTHOR,
-        Description: "Chat commands under /bcp",
+        Version: BCS_VERSION,
+        Author: BCS_AUTHOR,
+        Description: "Chat commands under /bcs",
         Active: true,
         Icon: "",
         HoverText: "",
@@ -40,7 +40,7 @@ export default class TextCommands extends ModuleInstance {
         Reference: "text-commands",
     };
 
-    private readonly commands: BCPCommand[] = [
+    private readonly commands: BCSCommand[] = [
         {
             name: "help",
             description: "Show this command list",
@@ -48,25 +48,25 @@ export default class TextCommands extends ModuleInstance {
         },
         {
             name: "version",
-            description: "Show BC+ version and run mode",
+            description: "Show BCS version and run mode",
             handler: () => {
                 const mode = this.Core.Mode === "tandem"
                     ? `tandem with BCX v${EscapeHtml(window.bcx?.version ?? "?")}`
                     : "standalone (control mode)";
-                this.reply(`${BCPLUS_APP_NAME} v${BCPLUS_VERSION} - running ${mode}.`);
+                this.reply(`${BCS_APP_NAME} v${BCS_VERSION} - running ${mode}.`);
             },
         },
         {
             name: "who",
-            description: "List BC+ users in the room",
+            description: "List BCS users in the room",
             handler: () => {
-                const users = getAllCharactersInRoom().filter((c) => c.BCPVersion !== null);
+                const users = getAllCharactersInRoom().filter((c) => c.BCSVersion !== null);
                 if (users.length === 0) {
-                    this.reply("Nobody in the room runs BC+.");
+                    this.reply("Nobody in the room runs BCS.");
                     return;
                 }
-                this.reply(["BC+ users here:", ...users.map((c) =>
-                    `- ${EscapeHtml(c.toNicknamedString())} (v${EscapeHtml(c.BCPVersion ?? "?")})`,
+                this.reply(["BCS users here:", ...users.map((c) =>
+                    `- ${EscapeHtml(c.toNicknamedString())} (v${EscapeHtml(c.BCSVersion ?? "?")})`,
                 )].join("<br>"));
             },
         },
@@ -160,7 +160,7 @@ export default class TextCommands extends ModuleInstance {
                     `- Play time: ${formatStatDuration(stats.play)}`,
                     ...topStates.map((state) => `- ${state.label}: ${formatStatDuration(state.ms)}`),
                     `- Rules violated: ${stats.counters.violations ?? 0} (plus ${stats.counters.blocked ?? 0} blocked attempts)`,
-                    "See the BC+ Statistics page for everything else.",
+                    "See the BCS Statistics page for everything else.",
                 ];
                 this.reply(lines.join("<br>"));
             },
@@ -171,7 +171,7 @@ export default class TextCommands extends ModuleInstance {
             handler: (args) => {
                 const pet = this.ModuleManager.getModule<Pet>("pet");
                 if (!pet || !pet.Config.Active) {
-                    this.reply("The Pet module is off - switch it on via the BC+ General page.");
+                    this.reply("The Pet module is off - switch it on via the BCS General page.");
                     return;
                 }
                 if ((args[0] ?? "").toLowerCase() === "refill") {
@@ -197,7 +197,7 @@ export default class TextCommands extends ModuleInstance {
         },
         {
             name: "menu",
-            description: "Open the BC+ window - yours, or someone's (menu [member number])",
+            description: "Open the BCS window - yours, or someone's (menu [member number])",
             handler: (args) => {
                 const gui = this.ModuleManager.getModule<GUIModule>("gui");
                 if (!gui) {
@@ -206,18 +206,18 @@ export default class TextCommands extends ModuleInstance {
                 const raw = (args[0] ?? "").trim();
                 if (raw === "") {
                     if (!gui.openModalMenu()) {
-                        this.reply("Could not open the BC+ window.");
+                        this.reply("Could not open the BCS window.");
                     }
                     return;
                 }
                 const member = Number.parseInt(raw, 10);
                 if (!Number.isInteger(member) || member < 0) {
-                    this.reply("Usage: /bcp menu [member number]");
+                    this.reply("Usage: /bcs menu [member number]");
                     return;
                 }
                 const error = gui.openRemoteMenu(member);
                 if (error !== null) {
-                    this.reply(`Cannot open the BC+ menu of #${member} - ${EscapeHtml(error)}.`);
+                    this.reply(`Cannot open the BCS menu of #${member} - ${EscapeHtml(error)}.`);
                 }
             },
         },
@@ -234,8 +234,8 @@ export default class TextCommands extends ModuleInstance {
                 if (query === "") {
                     const names = rooms.Templates.map((t) => `- ${EscapeHtml(t.room.Name)}`);
                     this.reply(names.length === 0
-                        ? "No room templates saved - see the Rooms page in the BC+ window."
-                        : ["Saved rooms (/bcp room <name> to go):", ...names].join("<br>"));
+                        ? "No room templates saved - see the Rooms page in the BCS window."
+                        : ["Saved rooms (/bcs room <name> to go):", ...names].join("<br>"));
                     return;
                 }
                 const { index, matches } = rooms.findTemplate(query);
@@ -250,7 +250,7 @@ export default class TextCommands extends ModuleInstance {
         },
         {
             name: "sync",
-            description: "Re-announce BC+ and sync data with the room",
+            description: "Re-announce BCS and sync data with the room",
             handler: () => {
                 this.ModuleManager.getModule<DataSync>("data-sync")?.settingSync(true);
                 this.reply("Sync sent to the room.");
@@ -267,20 +267,20 @@ export default class TextCommands extends ModuleInstance {
                 const value = (args[0] ?? "").toLowerCase();
                 if (value !== "on" && value !== "off") {
                     if (core.getSetting<boolean>("updateChecks") === false) {
-                        this.reply("Online update checks are switched off entirely - BC+ makes no "
-                            + "update requests at all (checkbox on the General page). Usage: /bcp updates on|off");
+                        this.reply("Online update checks are switched off entirely - BCS makes no "
+                            + "update requests at all (checkbox on the General page). Usage: /bcs updates on|off");
                         return;
                     }
                     this.reply(`Update notifications are ${core.getSetting<boolean>("updateNotify") !== false ? "on" : "off"}, `
                         + `re-checking every ${core.getSetting<string>("updateCheckInterval")?.toLowerCase() ?? "1 hour"} `
-                        + "(configurable on the General page). Usage: /bcp updates on|off");
+                        + "(configurable on the General page). Usage: /bcs updates on|off");
                     return;
                 }
                 core.setSetting("updateNotify", value === "on");
                 this.reply(value === "on"
                     ? "Update notifications are on."
-                    : "Update notifications are off. Turn them back on with /bcp updates on "
-                        + "or the checkbox on the BC+ General page.");
+                    : "Update notifications are off. Turn them back on with /bcs updates on "
+                        + "or the checkbox on the BCS General page.");
             },
         },
         {
@@ -300,13 +300,13 @@ export default class TextCommands extends ModuleInstance {
                 const ceremony = welding.Ceremony;
                 if (ceremony) {
                     this.reply(`A welding is in progress (${ceremony.accepted.length}/3 accepted). `
-                        + "See the BC+ Welding page for details.");
+                        + "See the BCS Welding page for details.");
                     return;
                 }
                 const result = welding.startCeremony(Player.MemberNumber ?? -1);
                 this.reply(result === true
                     ? "Welding initiated - all three of you must accept within 10 minutes. "
-                        + "Choose your witness on the BC+ Welding page."
+                        + "Choose your witness on the BCS Welding page."
                     : `Cannot start a welding: ${EscapeHtml(result)}.`);
             },
         },
@@ -330,7 +330,7 @@ export default class TextCommands extends ModuleInstance {
         },
         {
             name: "reset",
-            description: "Factory reset: wipe ALL BC+ data (rules, curses, roles, permissions, log)",
+            description: "Factory reset: wipe ALL BCS data (rules, curses, roles, permissions, log)",
             handler: () => {
                 if (this.ModuleManager.getModule<Welding>("welding")?.isWelded()) {
                     this.reply("Factory reset is disabled while your collar is welded.");
@@ -340,14 +340,11 @@ export default class TextCommands extends ModuleInstance {
                     this.reply("Factory reset is disabled while your owner has locked rules.");
                     return;
                 }
-                this.reply("Factory reset requested - confirm in the popup. This wipes every BC+ "
+                this.reply("Factory reset requested - confirm in the popup. This wipes every BCS "
                     + "setting, rule, curse, role and log entry, then reloads the club.");
                 setTimeout(() => {
-                    void this.Storage.wipeAllData(true).then((wiped) => {
-                        if (wiped) {
-                            this.reply("BC+ has been reset. Reloading...");
-                            setTimeout(() => window.location.reload(), 1500);
-                        } else {
+                    void this.ModuleManager.getModule<Core>("core")?.factoryReset(true).then((wiped) => {
+                        if (!wiped) {
                             this.reply("Reset cancelled.");
                         }
                     });
@@ -355,7 +352,7 @@ export default class TextCommands extends ModuleInstance {
             },
         },
         // Dev-build-only helpers to exercise things that normally need a deploy
-        ...(BCP_DEV_ENV ? [{
+        ...(BCS_DEV_ENV ? [{
             name: "test",
             description: "DEV: test helpers (test version [x.y.z|clear])",
             handler: (args: string[]) => this.handleTest(args),
@@ -389,7 +386,7 @@ export default class TextCommands extends ModuleInstance {
         }] : []),
         {
             name: "debug",
-            description: "Show BC+ diagnostic state",
+            description: "Show BCS diagnostic state",
             handler: () => {
                 const modules = this.ModuleManager.Modules
                     .map((m) => `${m.Slug}${m.Config.Active ? "" : " (inactive)"}`)
@@ -398,11 +395,11 @@ export default class TextCommands extends ModuleInstance {
                 const room = getAllCharactersInRoom()
                     .filter((c) => !c.isPlayer())
                     .map((c) => {
-                        const data = c.BCPData ? Object.keys(c.BCPData).join("/") : "none";
-                        return `- ${EscapeHtml(c.toNicknamedString())}: ${c.BCPVersion ? `v${EscapeHtml(c.BCPVersion)}` : "no BC+"}, mirror: ${EscapeHtml(data)}`;
+                        const data = c.BCSData ? Object.keys(c.BCSData).join("/") : "none";
+                        return `- ${EscapeHtml(c.toNicknamedString())}: ${c.BCSVersion ? `v${EscapeHtml(c.BCSVersion)}` : "no BCS"}, mirror: ${EscapeHtml(data)}`;
                     });
                 this.reply([
-                    `BC+ v${BCPLUS_VERSION} (${this.Core.Mode} mode)`,
+                    `BCS v${BCS_VERSION} (${this.Core.Mode} mode)`,
                     `Modules: ${EscapeHtml(modules)}`,
                     `Listeners: ${EscapeHtml(listeners)}`,
                     "Room:",
@@ -415,7 +412,7 @@ export default class TextCommands extends ModuleInstance {
     override Load(): void {
         CommandCombine({
             Tag: COMMAND_TAG,
-            Description: ": BC+ commands (/bcp help)",
+            Description: ": BCS commands (/bcs help)",
             Action: (_argumentsString, _message, args) => {
                 this.dispatch(args);
             },
@@ -431,29 +428,29 @@ export default class TextCommands extends ModuleInstance {
     }
 
     /** Commands that stay usable under the hardcore self-block: reading what
-     * BC+ is, and answering welding consent - never configuration. */
+     * BCS is, and answering welding consent - never configuration. */
     private static readonly HARDCORE_ALLOWED = ["help", "version", "accept", "decline"];
 
     private dispatch(args: string[]): void {
         const sub = (args[0] ?? "help").toLocaleLowerCase();
         const command = this.commands.find((c) => c.name === sub);
         if (!command) {
-            this.reply(`Unknown command "${EscapeHtml(sub)}" - try /bcp help.`);
+            this.reply(`Unknown command "${EscapeHtml(sub)}" - try /bcs help.`);
             return;
         }
         if (!TextCommands.HARDCORE_ALLOWED.includes(sub)
             && this.ModuleManager.getModule<Core>("core")?.hardcoreSelfBlocked() === true) {
-            this.reply("Your hands are bound - BC+ commands are unavailable (hardcore).");
+            this.reply("Your hands are bound - BCS commands are unavailable (hardcore).");
             return;
         }
         command.handler(args.slice(1));
     }
 
-    /** DEV: /bcp test version [x.y.z|clear] - fake the latest release to test update UI. */
+    /** DEV: /bcs test version [x.y.z|clear] - fake the latest release to test update UI. */
     private handleTest(args: string[]): void {
         const what = (args[0] ?? "").toLocaleLowerCase();
         if (what !== "version") {
-            this.reply("Test helpers: /bcp test version [x.y.z|clear]");
+            this.reply("Test helpers: /bcs test version [x.y.z|clear]");
             return;
         }
         const core = this.ModuleManager.getModule<Core>("core");
@@ -469,24 +466,24 @@ export default class TextCommands extends ModuleInstance {
         let fake = value;
         if (fake === "") {
             // Default: one patch above the running build, so it always triggers
-            const current = parseBCPVersion(BCPLUS_VERSION);
+            const current = parseBCSVersion(BCS_VERSION);
             if (!current) {
                 return;
             }
             fake = `${current.major}.${current.minor}.${current.patch + 1}`;
-        } else if (parseBCPVersion(fake) === null) {
+        } else if (parseBCSVersion(fake) === null) {
             this.reply(`"${EscapeHtml(fake)}" is not a valid version - use x.y.z or clear.`);
             return;
         }
         core.devSetLatestVersion(fake);
         this.reply(`Pretending v${EscapeHtml(fake)} is the latest release - check the beep and the main menu. `
-            + "Undo with /bcp test version clear.");
+            + "Undo with /bcs test version clear.");
     }
 
     private showHelp(): void {
         this.reply([
-            `${BCPLUS_APP_NAME} v${BCPLUS_VERSION} commands:`,
-            ...this.commands.map((c) => `- /bcp ${c.name} - ${c.description}`),
+            `${BCS_APP_NAME} v${BCS_VERSION} commands:`,
+            ...this.commands.map((c) => `- /bcs ${c.name} - ${c.description}`),
         ].join("<br>"));
     }
 

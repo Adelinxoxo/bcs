@@ -1,9 +1,9 @@
 import { CurseSlotData } from "@/system/curses/CurseTypes";
-import { SendBCPMessage } from "@/utils/Messaging";
+import { SendBCSMessage } from "@/utils/Messaging";
 import type { ConditionData } from "@/system/conditions/Conditions";
 import type Curses from "@/modules/Curses";
 import type Authority from "@/modules/Authority";
-import type { BCPlusCharacter } from "@/utils/BCPlusCharacter";
+import type { BCSCharacter } from "@/utils/BCSCharacter";
 
 /**
  * Uniform interface for the curses screens: the player's own curses
@@ -101,11 +101,11 @@ export class RemoteCurseAccess implements CurseAccess {
     constructor(
         private readonly curses: Curses,
         private readonly authority: Authority | undefined,
-        private readonly character: BCPlusCharacter,
+        private readonly character: BCSCharacter,
     ) {}
 
     slots(): Record<string, CurseSlotData> {
-        const mirror = this.character.BCPData?.["curses"];
+        const mirror = this.character.BCSData?.["curses"];
         return (mirror?.["slots"] ?? {}) as Record<string, CurseSlotData>;
     }
 
@@ -162,7 +162,7 @@ export class RemoteCurseAccess implements CurseAccess {
     }
 
     private send(action: string, group: string, extra: Record<string, unknown> = {}): void {
-        SendBCPMessage({
+        SendBCSMessage({
             message: "CurseCommand",
             action,
             group,

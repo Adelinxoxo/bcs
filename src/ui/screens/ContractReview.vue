@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, ref } from "vue";
 import { NAV_KEY } from "@/ui/nav";
-import { useBcpVersion, useNow } from "@/ui/composables";
+import { useBcsVersion, useNow } from "@/ui/composables";
 import {
     describeContractDuration, describeContractPolicy,
 } from "@/system/contracts/ContractTypes";
@@ -16,7 +16,7 @@ type ReviewSubject =
 
 const props = defineProps<{ subject: ReviewSubject }>();
 const nav = inject(NAV_KEY)!;
-const { version, touch, core } = useBcpVersion();
+const { version, touch, core } = useBcsVersion();
 const now = useNow();
 
 const contracts = core.ModuleManager.getModule<Contracts>("contracts")!;
@@ -125,7 +125,7 @@ function release(): void {
 
 <template>
     <div class="mx-auto flex max-w-3xl flex-col gap-4">
-        <section class="flex flex-col gap-1 rounded-lg bg-surface p-4" style="border: 1px solid var(--bcp-border);">
+        <section class="flex flex-col gap-1 rounded-lg bg-surface p-4" style="border: 1px solid var(--bcs-border);">
             <p>Author: <strong>{{ authorText }}</strong></p>
             <p>Duration: {{ durationText }} <span class="text-fg-dim">- {{ describeContractPolicy(terms.policy) }}</span></p>
             <p v-if="props.subject.kind === 'signed'" class="text-sm text-fg-dim">
@@ -146,30 +146,30 @@ function release(): void {
             </div>
         </section>
 
-        <section v-if="props.subject.kind === 'offer'" class="flex flex-wrap items-center gap-2 border-t pt-3" style="border-color: var(--bcp-border);">
+        <section v-if="props.subject.kind === 'offer'" class="flex flex-wrap items-center gap-2 border-t pt-3" style="border-color: var(--bcs-border);">
             <button
                 class="rounded-lg px-5 py-2.5 font-semibold"
                 :style="now < signArmedUntil
                     ? 'background: #e05252; color: #fff;'
-                    : 'background: var(--bcp-accent); color: var(--bcp-on-accent);'"
+                    : 'background: var(--bcs-accent); color: var(--bcs-on-accent);'"
                 title="Apply and seal every listed rule"
                 @click="sign()"
             >{{ now < signArmedUntil ? "Click again to SIGN" : "Sign the contract" }}</button>
             <button
                 class="rounded-lg bg-surface px-4 py-2.5 hover:bg-surface-hover"
-                style="border: 1px solid var(--bcp-border);"
+                style="border: 1px solid var(--bcs-border);"
                 @click="decline()"
             >Decline</button>
             <span v-if="now < signArmedUntil" class="text-sm text-fg-dim">
                 Every listed rule applies immediately and stays sealed until the contract ends.
             </span>
         </section>
-        <section v-else-if="canRelease" class="flex border-t pt-3" style="border-color: var(--bcp-border);">
+        <section v-else-if="canRelease" class="flex border-t pt-3" style="border-color: var(--bcs-border);">
             <button
                 class="rounded-lg px-4 py-2"
                 :style="now < releaseArmedUntil
                     ? 'background: rgba(224,82,82,0.25); border: 1px solid #e05252; color: #e05252;'
-                    : 'background: var(--bcp-surface); border: 1px solid var(--bcp-border);'"
+                    : 'background: var(--bcs-surface); border: 1px solid var(--bcs-border);'"
                 title="Its policy allows either side to end it - the rules return to how they were"
                 @click="release()"
             >{{ now < releaseArmedUntil ? "Confirm ending it" : "End the contract" }}</button>

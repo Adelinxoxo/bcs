@@ -1,9 +1,9 @@
 import menuIcon from "@/assets/icons/roles.png";
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig, PermissionDefinition } from "@/system/module/ModuleTypes";
-import { BCPLUS_AUTHOR, BCPLUS_VERSION } from "@/system/Constants";
+import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
 import { Role, roleName } from "@/system/Roles";
-import { BCPNotifyPlayer, MemberNumberToName, SafeReasonSuffix, SendBCPMessage } from "@/utils/Messaging";
+import { BCSNotifyPlayer, MemberNumberToName, SafeReasonSuffix, SendBCSMessage } from "@/utils/Messaging";
 import type Authority from "@/modules/Authority";
 import type Logging from "@/modules/Logging";
 import type DataSync from "@/modules/DataSync";
@@ -35,19 +35,19 @@ const MAX_ROLE_NAME = 30;
 const MAX_ROLE_MEMBERS = 100;
 
 /**
- * Determines which BC+ roles a member holds, combining BC relationships
+ * Determines which BCS roles a member holds, combining BC relationships
  * (ownership, lovership, whitelist, friends) with manually assigned lists.
  */
 export default class Roles extends ModuleInstance {
 
     protected readonly SystemConfig: ModuleConfig = {
         Name: "Roles",
-        Version: BCPLUS_VERSION,
-        Author: BCPLUS_AUTHOR,
-        Description: "Assign BC+ roles to other players",
+        Version: BCS_VERSION,
+        Author: BCS_AUTHOR,
+        Description: "Assign BCS roles to other players",
         Active: true,
         Icon: menuIcon,
-        HoverText: "Manage who holds BC+ roles: BC Owner and Lover always follow your actual in-game "
+        HoverText: "Manage who holds BCS roles: BC Owner and Lover always follow your actual in-game "
             + "relationships and cannot be assigned. Co-Owner and Mistress are assigned on this screen. "
             + "Whitelist and Friend follow your BC lists directly.",
         PublicData: true,
@@ -216,7 +216,7 @@ export default class Roles extends ModuleInstance {
                 return;
             }
             const reject = (reason: string): void => {
-                SendBCPMessage({ message: "RoleCommandResult", ok: false, reason }, senderNumber);
+                SendBCSMessage({ message: "RoleCommandResult", ok: false, reason }, senderNumber);
             };
 
             const hardcore = this.ModuleManager.getModule<Core>("core")?.hardcoreSenderBlock(senderNumber);
@@ -296,16 +296,16 @@ export default class Roles extends ModuleInstance {
             const memberName = MemberNumberToName(member);
             const verb = action === "assign" ? "assigned" : "removed";
             const preposition = action === "assign" ? "to" : "from";
-            BCPNotifyPlayer(`${sender.Name} (#${senderNumber}) ${verb} ${memberName} (#${member}) ${preposition} your ${label} role.`);
+            BCSNotifyPlayer(`${sender.Name} (#${senderNumber}) ${verb} ${memberName} (#${member}) ${preposition} your ${label} role.`);
             this.ModuleManager.getModule<Logging>("logging")
                 ?.log("role", `${sender.Name} (#${senderNumber}) ${verb} ${memberName} (#${member}) ${preposition} role "${label}"`);
-            SendBCPMessage({ message: "RoleCommandResult", ok: true }, senderNumber);
+            SendBCSMessage({ message: "RoleCommandResult", ok: true }, senderNumber);
             this.ModuleManager.getModule<DataSync>("data-sync")?.categorySync(this, senderNumber);
         });
 
         this.addSyncListener("RoleCommandResult", (sender, content) => {
             if (content.ok === false) {
-                BCPNotifyPlayer(`${sender.Name} rejected the role change${SafeReasonSuffix(content.reason)}`);
+                BCSNotifyPlayer(`${sender.Name} rejected the role change${SafeReasonSuffix(content.reason)}`);
             }
         });
     }

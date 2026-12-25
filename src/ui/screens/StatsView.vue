@@ -1,21 +1,21 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { bcpCharacter, useBcpVersion, useNow } from "@/ui/composables";
+import { bcsCharacter, useBcsVersion, useNow } from "@/ui/composables";
 import { COUNTER_LABELS, STATE_LABELS, formatStatDuration } from "@/system/statistics/StatTypes";
 import type Authority from "@/modules/Authority";
 import type Rules from "@/modules/Rules";
 import type Statistics from "@/modules/Statistics";
 
 const props = defineProps<{ member?: number }>();
-const { version, touch, core } = useBcpVersion();
+const { version, touch, core } = useBcsVersion();
 const now = useNow();
 
 const statistics = core.ModuleManager.getModule<Statistics>("statistics")!;
 const local = props.member === undefined;
-const character = bcpCharacter(props.member);
+const character = bcsCharacter(props.member);
 const dead = computed(() => {
     version.value;
-    return !local && (character === null || bcpCharacter(props.member) === null);
+    return !local && (character === null || bcsCharacter(props.member) === null);
 });
 
 onMounted(() => {
@@ -111,11 +111,11 @@ function refresh(): void {
             <p class="text-fg-dim">
                 {{ remoteState === 'denied'
                     ? `${character!.Nickname} does not permit you to view their statistics.`
-                    : "No response - they may be busy, disconnected, or running an older BC+." }}
+                    : "No response - they may be busy, disconnected, or running an older BCS." }}
             </p>
             <button
                 class="rounded-lg bg-surface px-3 py-1.5 hover:bg-surface-hover"
-                style="border: 1px solid var(--bcp-border);"
+                style="border: 1px solid var(--bcs-border);"
                 @click="refresh()"
             >Try again</button>
         </div>
@@ -130,8 +130,8 @@ function refresh(): void {
                     :key="entry[0]"
                     class="rounded-full px-3 py-1"
                     :style="tab === entry[0]
-                        ? 'background: var(--bcp-accent); color: var(--bcp-on-accent);'
-                        : 'background: var(--bcp-surface); border: 1px solid var(--bcp-border);'"
+                        ? 'background: var(--bcs-accent); color: var(--bcs-on-accent);'
+                        : 'background: var(--bcs-surface); border: 1px solid var(--bcs-border);'"
                     @click="tab = entry[0]"
                 >{{ entry[1] }}</button>
             </div>
@@ -185,20 +185,20 @@ function refresh(): void {
                 </div>
             </div>
 
-            <div v-if="canReset || !local" class="flex gap-2 border-t pt-3" style="border-color: var(--bcp-border);">
+            <div v-if="canReset || !local" class="flex gap-2 border-t pt-3" style="border-color: var(--bcs-border);">
                 <button
                     v-if="canReset"
                     class="rounded-lg px-4 py-2"
                     :style="now < resetArmedUntil
                         ? 'background: rgba(224,82,82,0.25); border: 1px solid #e05252; color: #e05252;'
-                        : 'background: var(--bcp-surface); border: 1px solid var(--bcp-border);'"
+                        : 'background: var(--bcs-surface); border: 1px solid var(--bcs-border);'"
                     :title="local ? 'Wipes all counters and starts over' : 'Wipes their counters (their client validates)'"
                     @click="resetStats()"
                 >{{ now < resetArmedUntil ? "Confirm reset" : "Reset stats" }}</button>
                 <button
                     v-if="!local"
                     class="rounded-lg bg-surface px-4 py-2 hover:bg-surface-hover"
-                    style="border: 1px solid var(--bcp-border);"
+                    style="border: 1px solid var(--bcs-border);"
                     title="Request their latest numbers"
                     @click="refresh()"
                 >Refresh</button>

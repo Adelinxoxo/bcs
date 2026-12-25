@@ -1,13 +1,13 @@
 import menuIcon from "@/assets/icons/curses.png";
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig, PermissionDefinition } from "@/system/module/ModuleTypes";
-import { BCPLUS_AUTHOR, BCPLUS_VERSION } from "@/system/Constants";
+import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
 import { Role } from "@/system/Roles";
 import {
     CURSE_LOCKS, CurseItemSpec, CurseSlotData, adoptRestoredState, captureItemSpec, itemMatchesSpec,
     lockApplicableFor, stripLockState,
 } from "@/system/curses/CurseTypes";
-import { BCPMessageContent, BCPNotifyPlayer, MemberNumberToName, SafeReasonSuffix, SendAction, SendBCPMessage } from "@/utils/Messaging";
+import { BCSMessageContent, BCSNotifyPlayer, MemberNumberToName, SafeReasonSuffix, SendAction, SendBCSMessage } from "@/utils/Messaging";
 import { decodeExport, encodeExport } from "@/utils/ExportImport";
 import { jsonClone } from "@/utils/BCUtils";
 import { conditionsExpired, conditionsMet, sanitizeConditions } from "@/system/conditions/Conditions";
@@ -30,7 +30,7 @@ const SUSPEND_MS = 60_000;
 /**
  * How long a slot yields after a BCX curse acted on the same group. Re-arms
  * afterwards: if BCX still curses the slot, its next trigger re-yields; if
- * BCX's curse was lifted, the BC+ curse quietly resumes enforcing.
+ * BCX's curse was lifted, the BCS curse quietly resumes enforcing.
  */
 const BCX_YIELD_MS = 5 * 60_000;
 
@@ -67,8 +67,8 @@ export default class Curses extends ModuleInstance {
 
     protected readonly SystemConfig: ModuleConfig = {
         Name: "Curses",
-        Version: BCPLUS_VERSION,
-        Author: BCPLUS_AUTHOR,
+        Version: BCS_VERSION,
+        Author: BCS_AUTHOR,
         Description: "Curse item slots so only permitted items can be worn",
         Active: true,
         Icon: menuIcon,
@@ -342,7 +342,7 @@ export default class Curses extends ModuleInstance {
         this.addSyncListener("CurseCommand", (sender, content) => this.onCurseCommand(sender, content));
         this.addSyncListener("CurseCommandResult", (sender, content) => {
             if (content.ok === false) {
-                BCPNotifyPlayer(`${sender.Name} rejected the curse change${SafeReasonSuffix(content.reason)}`);
+                BCSNotifyPlayer(`${sender.Name} rejected the curse change${SafeReasonSuffix(content.reason)}`);
             }
         });
     }
@@ -369,13 +369,13 @@ export default class Curses extends ModuleInstance {
         }
     }
 
-    private onCurseCommand(sender: Character, content: BCPMessageContent): void {
+    private onCurseCommand(sender: Character, content: BCSMessageContent): void {
         const senderNumber = sender.MemberNumber;
         if (typeof senderNumber !== "number") {
             return;
         }
         const reject = (reason: string): void => {
-            SendBCPMessage({ message: "CurseCommandResult", ok: false, group: content.group, reason }, senderNumber);
+            SendBCSMessage({ message: "CurseCommandResult", ok: false, group: content.group, reason }, senderNumber);
         };
 
         const { action, group, index, value } = content;
@@ -441,10 +441,10 @@ export default class Curses extends ModuleInstance {
         }
 
         const label = this.curseableGroups().find((g) => g.Name === group)?.Description ?? group;
-        BCPNotifyPlayer(`${sender.Name} (#${senderNumber}) ${verb} your ${label}.`);
+        BCSNotifyPlayer(`${sender.Name} (#${senderNumber}) ${verb} your ${label}.`);
         this.ModuleManager.getModule<Logging>("logging")
             ?.log("curse", `${sender.Name} (#${senderNumber}) ${verb} ${label}`);
-        SendBCPMessage({ message: "CurseCommandResult", ok: true, group }, senderNumber);
+        SendBCSMessage({ message: "CurseCommandResult", ok: true, group }, senderNumber);
     }
 
     override Unload(): void {
@@ -477,9 +477,9 @@ export default class Curses extends ModuleInstance {
         if (!this.bcxYieldNotified.has(group)) {
             this.bcxYieldNotified.add(group);
             const label = this.curseableGroups().find((g) => g.Name === group)?.Description ?? group;
-            BCPNotifyPlayer(`BCX also curses your ${label} - the BC+ curse yields to it.`);
+            BCSNotifyPlayer(`BCX also curses your ${label} - the BCS curse yields to it.`);
             this.ModuleManager.getModule<Logging>("logging")
-                ?.log("curse", `BC+ curse on ${label} yields to a BCX curse on the same slot`);
+                ?.log("curse", `BCS curse on ${label} yields to a BCX curse on the same slot`);
         }
     }
 
@@ -487,7 +487,7 @@ export default class Curses extends ModuleInstance {
     /**
      * Tandem mode: a BCX curse acting on a group we also curse means both
      * mods would fight over the slot every tick - yield ours and let BCX
-     * own it. Retried from the tick because BCX may load AFTER BC+ (a
+     * own it. Retried from the tick because BCX may load AFTER BCS (a
      * one-shot attempt at Load left doubly-cursed groups fighting all
      * session). Guarded: a BCX API failure must never break the module.
      */
@@ -596,14 +596,14 @@ export default class Curses extends ModuleInstance {
             const label = this.curseableGroups().find((g) => g.Name === slot.group)?.Description ?? slot.group;
             if (slot.conditions?.timerAction === "remove") {
                 this.removeCurse(slot.group);
-                BCPNotifyPlayer(`The curse on your ${label} has lifted.`);
+                BCSNotifyPlayer(`The curse on your ${label} has lifted.`);
             } else {
                 if (slot.conditions) {
                     delete slot.conditions.timerEnd;
                     delete slot.conditions.timerAction;
                 }
                 this.setActive(slot.group, false);
-                BCPNotifyPlayer(`The curse on your ${label} has expired.`);
+                BCSNotifyPlayer(`The curse on your ${label} has expired.`);
             }
             return;
         }
@@ -680,7 +680,7 @@ export default class Curses extends ModuleInstance {
             this.consecutiveRestores.delete(slot.group);
             const groupName = this.curseableGroups().find((g) => g.Name === slot.group)?.Description ?? slot.group;
             err(`Curse lock on ${slot.group} is not converging (something keeps rejecting the lock) - pausing enforcement for ${SUSPEND_MS / 1000}s`);
-            BCPNotifyPlayer(`The lock on your cursed ${groupName} could not hold and is resting for a minute.`);
+            BCSNotifyPlayer(`The lock on your cursed ${groupName} could not hold and is resting for a minute.`);
             return;
         }
 
@@ -691,7 +691,7 @@ export default class Curses extends ModuleInstance {
         if (now - (this.lastNotify.get(slot.group) ?? 0) >= NOTIFY_COOLDOWN_MS) {
             this.lastNotify.set(slot.group, now);
             const groupName = this.curseableGroups().find((g) => g.Name === slot.group)?.Description ?? slot.group;
-            BCPNotifyPlayer(`The lock on your cursed ${groupName} snapped shut again.`);
+            BCSNotifyPlayer(`The lock on your cursed ${groupName} snapped shut again.`);
             this.Events.emit("curseTriggered", { group: slot.group, action: "relock" });
         }
     }
@@ -746,7 +746,7 @@ export default class Curses extends ModuleInstance {
             this.consecutiveRestores.delete(slot.group);
             const groupName = this.curseableGroups().find((g) => g.Name === slot.group)?.Description ?? slot.group;
             err(`Curse on ${slot.group} is not converging (something keeps rejecting the restore) - pausing enforcement for ${SUSPEND_MS / 1000}s`);
-            BCPNotifyPlayer(`The curse on your ${groupName} could not hold and is resting for a minute.`);
+            BCSNotifyPlayer(`The curse on your ${groupName} could not hold and is resting for a minute.`);
             return;
         }
 
@@ -799,7 +799,7 @@ export default class Curses extends ModuleInstance {
         if (now - lastNotified >= NOTIFY_COOLDOWN_MS) {
             this.lastNotify.set(slot.group, now);
             const groupName = this.curseableGroups().find((g) => g.Name === slot.group)?.Description ?? slot.group;
-            BCPNotifyPlayer(`The curse on your ${groupName} reasserted itself.`);
+            BCSNotifyPlayer(`The curse on your ${groupName} reasserted itself.`);
             this.Events.emit("curseTriggered", { group: slot.group, action });
         }
     }

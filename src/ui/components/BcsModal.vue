@@ -22,9 +22,9 @@ onUnmounted(() => unregister?.());
     >
         <div
             class="flex max-h-full w-full max-w-xl flex-col overflow-hidden rounded-lg bg-bg"
-            style="border: 1px solid var(--bcp-border); box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);"
+            style="border: 1px solid var(--bcs-border); box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);"
         >
-            <header class="flex shrink-0 items-center gap-2 px-4 py-2.5" style="border-bottom: 1px solid var(--bcp-border);">
+            <header class="flex shrink-0 items-center gap-2 px-4 py-2.5" style="border-bottom: 1px solid var(--bcs-border);">
                 <span class="font-semibold text-accent">{{ title }}</span>
                 <span class="flex-1"></span>
                 <button class="rounded px-1.5 text-fg-dim hover:text-fg" title="Close (Esc)" @click="emit('close')">&#10005;</button>
@@ -32,7 +32,7 @@ onUnmounted(() => unregister?.());
             <div class="min-h-0 flex-1 overflow-y-auto p-4">
                 <slot />
             </div>
-            <footer v-if="$slots.footer" class="flex shrink-0 items-center gap-2 px-4 py-3" style="border-top: 1px solid var(--bcp-border);">
+            <footer v-if="$slots.footer" class="flex shrink-0 items-center gap-2 px-4 py-3" style="border-top: 1px solid var(--bcs-border);">
                 <slot name="footer" />
             </footer>
         </div>

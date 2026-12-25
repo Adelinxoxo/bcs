@@ -5,11 +5,13 @@ import { stringListValue } from "@/system/gui/Settings";
 
 /**
  * Commands no rule may ever block, whatever the configuration says: the
- * safeword is the consent escape hatch, and /bcp is how the wearer sees and
+ * safeword is the consent escape hatch, and /bcs is how the wearer sees and
  * (where permitted) manages their own rules. Checked at enforcement, so no
  * stored list, import code or remote edit can make these entries effective.
  */
-const NEVER_BLOCKED_COMMANDS = new Set(["safeword", "bcp", "help"]);
+const NEVER_BLOCKED_COMMANDS = new Set(["safeword", "bcs", "help"]);
+/** Left alone by "every command": emotes and whispers have rules of their own. */
+const SPEECH_COMMANDS = new Set(["me", "w", "whisper"]);
 
 /** First command token of a parsed chat command, without the leading key. */
 function chatCommandName(msg: string): string {
@@ -45,7 +47,7 @@ export const ForbidCommands: RuleDefinition = {
     id: "control.commands",
     name: "Forbid chat commands",
     description: "The configured slash commands are disabled for the player (for example "
-        + "wardrobe, friendlist, beep - without the slash). The safeword and /bcp can never "
+        + "wardrobe, friendlist, beep - without the slash). The safeword and /bcs can never "
         + "be blocked: entries for them are ignored.",
     category: "Other",
     announceAttempt: "{Name} tried to use a command a rule forbids.",
@@ -56,6 +58,11 @@ export const ForbidCommands: RuleDefinition = {
         default: [],
         entryLabel: "command",
         maxChars: 30,
+    }, {
+        type: "checkbox",
+        name: "blockAll",
+        label: "Block every command (except /bcs, /help and the safeword)",
+        default: false,
     }],
     load(ctx) {
         // CommandExecute only ever sees real slash commands (CommandParse
@@ -67,7 +74,8 @@ export const ForbidCommands: RuleDefinition = {
                 const name = chatCommandName(msg);
                 const blocked = stringListValue(ctx.setting<unknown>("commands"))
                     .map((entry) => entry.replace(/^\//, "").trim().toLowerCase());
-                if (name.length > 0 && !NEVER_BLOCKED_COMMANDS.has(name) && blocked.includes(name)) {
+                if (name.length > 0 && !NEVER_BLOCKED_COMMANDS.has(name) 
+                    && (blocked.includes(name) || (ctx.setting<boolean>("blockAll") === true && !SPEECH_COMMANDS.has(name)))) {
                     if (ctx.isEnforced()) {
                         ctx.triggerAttempt();
                         ctx.notify(`A rule forbids you from using /${name}.`);
@@ -90,10 +98,17 @@ export const ForbidActivities: RuleDefinition = {
         + "player; the arousal system itself stays untouched.",
     category: "Other",
     bcxEquivalent: "block_activities",
+    settings: [{
+        type: "checkbox",
+        name: "allowSelf",
+        label: "Still allow activities on their own body",
+        default: false,
+    }],
     load(ctx) {
         ctx.hook("DialogMenuButtonBuild", 2, (args, next) => {
             const result = next(args);
-            if (ctx.isEnforced()) {
+            const onSelf = (args[0] as Character | undefined)?.IsPlayer?.() === true;
+            if (ctx.isEnforced() && !(onSelf && ctx.setting<boolean>("allowSelf") === true)) {
                 const index = DialogMenuButton.indexOf("Activity");
                 if (index >= 0) {
                     DialogMenuButton.splice(index, 1);
@@ -119,7 +134,7 @@ export const ForbidEmoticonChange: RuleDefinition = {
             if (C.IsPlayer() && ctx.inEffect() && pair?.Group === "Emoticon") {
                 if (ctx.isEnforced()) {
                     ctx.triggerAttempt();
-                    return 'Blocked by BC+ rule: "Forbid changing emoticon"';
+                    return 'Blocked by BCS rule: "Forbid changing emoticon"';
                 }
                 ctx.trigger();
             }
@@ -134,7 +149,7 @@ const LEASH_ROLE_OPTIONS = ["BC Owner", "Co-Owner", "Lover", "Mistress", "Whitel
 export const RestrictLeashing: RuleDefinition = {
     id: "control.leash",
     name: "Restrict who may leash",
-    description: "Only people of at least the configured BC+ role can take the player onto a "
+    description: "Only people of at least the configured BCS role can take the player onto a "
         + "leash; everyone else's leash slips off with a room message.",
     category: "Protection",
     bcxEquivalent: "alt_restrict_leashability",

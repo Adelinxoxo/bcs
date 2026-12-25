@@ -1,27 +1,27 @@
 <script setup lang="ts">
 import { computed, inject, onMounted, onUnmounted, ref } from "vue";
-import { useBcpVersion } from "@/ui/composables";
-import { bcpCharacter } from "@/ui/composables";
+import { useBcsVersion } from "@/ui/composables";
+import { bcsCharacter } from "@/ui/composables";
 import { PICKER_KEY } from "@/ui/picker";
-import { SendBCPMessage } from "@/utils/Messaging";
+import { SendBCSMessage } from "@/utils/Messaging";
 import type { WeldCeremony } from "@/modules/Welding";
 import type Welding from "@/modules/Welding";
 
 const props = defineProps<{ member?: number }>();
 const picker = inject(PICKER_KEY)!;
-const { version, touch, core } = useBcpVersion();
+const { version, touch, core } = useBcsVersion();
 
 const welding = core.ModuleManager.getModule<Welding>("welding")!;
 const local = props.member === undefined;
-const character = bcpCharacter(props.member);
+const character = bcsCharacter(props.member);
 const dead = computed(() => {
     version.value;
-    return !local && (character === null || bcpCharacter(props.member) === null);
+    return !local && (character === null || bcsCharacter(props.member) === null);
 });
 
 const mirror = computed(() => {
     version.value;
-    return (character?.BCPData?.["welding"] ?? null) as Record<string, unknown> | null;
+    return (character?.BCSData?.["welding"] ?? null) as Record<string, unknown> | null;
 });
 
 // The ceremony countdown and checklist need a clock, not just data changes
@@ -69,7 +69,7 @@ function sendOrRun(action: "accept" | "decline"): void {
     if (local) {
         run(() => (action === "accept" ? welding.accept(me.value) : welding.decline(me.value)));
     } else if (character) {
-        SendBCPMessage({ message: "WeldCommand", action }, character.MemberNumber);
+        SendBCSMessage({ message: "WeldCommand", action }, character.MemberNumber);
     }
 }
 
@@ -80,7 +80,7 @@ const isTheirOwner = computed(() => {
 });
 function initiateRemote(): void {
     if (character && isTheirOwner.value) {
-        SendBCPMessage({ message: "WeldCommand", action: "init" }, character.MemberNumber);
+        SendBCSMessage({ message: "WeldCommand", action: "init" }, character.MemberNumber);
     }
 }
 
@@ -153,11 +153,11 @@ function togglePref(key: "announceAnniversary" | "showWeldInfo"): void {
 <template>
     <p v-if="dead" class="text-fg-dim">They are no longer in this room.</p>
     <div v-else class="mx-auto flex max-w-3xl flex-col gap-4">
-        <div class="rounded-lg bg-surface p-4 text-sm" style="border: 1px solid var(--bcp-border);">
-            <p class="pb-2">Welding the collar makes your BC ownership as permanent as BC+ can make it:</p>
+        <div class="rounded-lg bg-surface p-4 text-sm" style="border: 1px solid var(--bcs-border);">
+            <p class="pb-2">Welding the collar makes your BC ownership as permanent as BCS can make it:</p>
             <ul class="list-disc pl-5 text-fg-dim">
                 <li>The rule "Forbid club owner changes" is forced on, enforced, and locked - nobody can pause, deactivate or condition it, not even your owner or you.</li>
-                <li>The BC+ factory reset is disabled and the Rules module cannot be switched off.</li>
+                <li>The BCS factory reset is disabled and the Rules module cannot be switched off.</li>
                 <li>Re-importing rules cannot remove the lock.</li>
             </ul>
             <p class="pt-2">The ONLY thing that undoes a weld is your owner releasing you in BC itself.</p>
@@ -178,14 +178,14 @@ function togglePref(key: "announceAnniversary" | "showWeldInfo"): void {
             <div v-if="local" class="flex flex-col gap-1">
                 <label class="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 hover:bg-surface">
                     <input
-                        type="checkbox" class="h-5 w-5" style="accent-color: var(--bcp-accent);"
+                        type="checkbox" class="h-5 w-5" style="accent-color: var(--bcs-accent);"
                         :checked="announceAnniversary" @change="togglePref('announceAnniversary')"
                     >
                     <span>Announce weld anniversaries in the room</span>
                 </label>
                 <label class="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 hover:bg-surface">
                     <input
-                        type="checkbox" class="h-5 w-5" style="accent-color: var(--bcp-accent);"
+                        type="checkbox" class="h-5 w-5" style="accent-color: var(--bcs-accent);"
                         :checked="showWeldInfo" @change="togglePref('showWeldInfo')"
                     >
                     <span>Show the welded-by line on my profile</span>
@@ -211,21 +211,21 @@ function togglePref(key: "announceAnniversary" | "showWeldInfo"): void {
                     <span
                         v-if="row.member !== null"
                         class="text-sm font-semibold"
-                        :style="{ color: ceremony.accepted.includes(row.member) ? '#4caf6d' : 'var(--bcp-text-dim)' }"
+                        :style="{ color: ceremony.accepted.includes(row.member) ? '#4caf6d' : 'var(--bcs-text-dim)' }"
                     >{{ ceremony.accepted.includes(row.member) ? "Accepted" : "Waiting..." }}</span>
                 </div>
             </div>
             <div class="flex flex-wrap gap-2">
                 <button
                     class="rounded-lg px-4 py-2 font-semibold disabled:opacity-50"
-                    style="background: var(--bcp-accent); color: var(--bcp-on-accent);"
+                    style="background: var(--bcs-accent); color: var(--bcs-on-accent);"
                     :disabled="!participant || ceremony.accepted.includes(me)"
                     @click="sendOrRun('accept')"
                 >Accept</button>
                 <button
                     v-if="local"
                     class="rounded-lg bg-surface px-4 py-2 hover:bg-surface-hover"
-                    style="border: 1px solid var(--bcp-border);"
+                    style="border: 1px solid var(--bcs-border);"
                     title="A BC friend of yours, present in this room"
                     @click="chooseWitness()"
                 >{{ ceremony.witness === null ? "Choose witness..." : "Change witness..." }}</button>
@@ -250,7 +250,7 @@ function togglePref(key: "announceAnniversary" | "showWeldInfo"): void {
             <div>
                 <button
                     class="rounded-lg px-4 py-2 font-semibold disabled:opacity-50"
-                    style="background: var(--bcp-accent); color: var(--bcp-on-accent);"
+                    style="background: var(--bcs-accent); color: var(--bcs-on-accent);"
                     :disabled="!canInitiate"
                     title="Starts the 10-minute three-way vetting - your owner is asked to accept"
                     @click="run(() => welding.startCeremony(me))"
@@ -264,7 +264,7 @@ function togglePref(key: "announceAnniversary" | "showWeldInfo"): void {
             <div v-if="mirror">
                 <button
                     class="rounded-lg px-4 py-2 font-semibold disabled:opacity-50"
-                    style="background: var(--bcp-accent); color: var(--bcp-on-accent);"
+                    style="background: var(--bcs-accent); color: var(--bcs-on-accent);"
                     :disabled="!isTheirOwner"
                     :title="isTheirOwner
                         ? 'Starts the 10-minute three-way vetting on their client'

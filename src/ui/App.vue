@@ -2,15 +2,15 @@
 import { computed, inject, onMounted } from "vue";
 import { NAV_KEY, WINDOW_KEY } from "@/ui/nav";
 import MainMenu from "@/ui/screens/MainMenu.vue";
-import Welcome from "@/ui/screens/Welcome.vue";
+import Setup from "@/ui/screens/Setup.vue";
 import MemberPickerModal from "@/ui/components/MemberPickerModal.vue";
-import { BCPLUS_KEY } from "@/ui/nav";
+import { BCS_KEY } from "@/ui/nav";
 import { PICKER_KEY, PickerService } from "@/ui/picker";
 import { MemberNumberToName } from "@/utils/Messaging";
 import { provide } from "vue";
 import type Core from "@/modules/Core";
 
-const core = inject(BCPLUS_KEY)!;
+const core = inject(BCS_KEY)!;
 const nav = inject(NAV_KEY)!;
 const win = inject(WINDOW_KEY)!;
 
@@ -26,7 +26,7 @@ onMounted(() => {
         const firstRun = member === null
             && (core.ModuleManager.getModule("core") as Core | undefined)?.isFirstRun() === true;
         if (firstRun) {
-            nav.push({ component: Welcome, title: "Welcome" });
+            nav.push({ component: Setup, title: "Welcome" });
             return;
         }
         nav.push({
@@ -41,11 +41,11 @@ onMounted(() => {
 <template>
     <div
         class="relative flex h-full flex-col overflow-hidden bg-bg text-fg"
-        style="border: 1px solid var(--bcp-border); border-radius: 10px;"
+        style="border: 1px solid var(--bcs-border); border-radius: 10px;"
     >
         <header
             class="flex h-11 shrink-0 select-none items-center gap-2 bg-surface px-3"
-            style="border-bottom: 1px solid var(--bcp-border);"
+            style="border-bottom: 1px solid var(--bcs-border);"
             @pointerdown.self="win.startDrag($event)"
         >
             <button
@@ -54,7 +54,7 @@ onMounted(() => {
                 title="Back (Esc)"
                 @click="nav.pop()"
             >&#8592;</button>
-            <span class="font-semibold text-accent">BC+</span>
+            <span class="font-semibold text-accent">BCS</span>
             <span class="truncate text-fg-dim">{{ current?.title }}</span>
             <span class="flex-1 cursor-move self-stretch" @pointerdown="win.startDrag($event)"></span>
             <button

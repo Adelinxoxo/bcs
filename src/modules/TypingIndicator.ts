@@ -1,7 +1,7 @@
 import menuIcon from "@/assets/icons/typing.png";
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig } from "@/system/module/ModuleTypes";
-import { BCPLUS_AUTHOR, BCPLUS_VERSION } from "@/system/Constants";
+import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
 import { debug } from "@/system/Console";
 import type { AnySetting } from "@/system/gui/Settings";
 
@@ -14,7 +14,7 @@ const IDLE_TIMEOUT_MS = 3000;
  * Typing indicator, speaking BCX's wire protocol for full interop: a hidden
  * "BCXMsg" chat message with a ChatRoomStatusEvent payload. BCX renders
  * these from ANY sender (verified in their dispatch - no BCX-presence
- * gate), so BCX users see BC+ users typing and vice versa. BC's own coarse
+ * gate), so BCX users see BCS users typing and vice versa. BC's own coarse
  * "Talk" status keeps flowing for plain-BC viewers; the vanilla feet-dots
  * are suppressed only for characters we already draw a bubble for.
  *
@@ -37,15 +37,15 @@ export default class TypingIndicator extends ModuleInstance {
 
     protected readonly SystemConfig: ModuleConfig = {
         Name: "TypingIndicator",
-        Version: BCPLUS_VERSION,
-        Author: BCPLUS_AUTHOR,
+        Version: BCS_VERSION,
+        Author: BCS_AUTHOR,
         Description: "Speech-bubble typing indicators, compatible with BCX's",
         Active: true,
         Icon: menuIcon,
         HoverText: "Shows a speech bubble over people who are typing (faded while they "
             + "whisper, marked for emotes) and broadcasts your own typing the same way. "
             + "Fully compatible with BCX users - you see them, they see you. With BCX "
-            + "running alongside BC+, BCX handles this and these settings do nothing.",
+            + "running alongside BCS, BCX handles this and these settings do nothing.",
         PublicData: false,
         Reference: "typing",
         MenuString: "Typing indicator",
@@ -61,7 +61,7 @@ export default class TypingIndicator extends ModuleInstance {
                 type: "checkbox",
                 name: "broadcast",
                 label: "Broadcast my typing status",
-                hoverText: "Others with BC+ or BCX see a bubble while you type. Plain BC's "
+                hoverText: "Others with BCS or BCX see a bubble while you type. Plain BC's "
                     + "own coarse status is unaffected by this switch.",
                 default: true,
                 onSet: () => {

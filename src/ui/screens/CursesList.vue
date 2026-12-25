@@ -1,25 +1,25 @@
 <script setup lang="ts">
 import { computed, inject } from "vue";
 import { NAV_KEY } from "@/ui/nav";
-import { useBcpVersion } from "@/ui/composables";
+import { useBcsVersion } from "@/ui/composables";
 import CurseSlot from "@/ui/screens/CurseSlot.vue";
 import SlotGrid from "@/ui/screens/SlotGrid.vue";
 import { LocalCurseAccess, RemoteCurseAccess } from "@/system/curses/CurseAccess";
 import { CURSE_LOCKS } from "@/system/curses/CurseTypes";
-import { bcpCharacter } from "@/ui/composables";
+import { bcsCharacter } from "@/ui/composables";
 import type Authority from "@/modules/Authority";
 import type Curses from "@/modules/Curses";
 
 const props = defineProps<{ member?: number }>();
 const nav = inject(NAV_KEY)!;
-const { version, touch, core } = useBcpVersion();
+const { version, touch, core } = useBcsVersion();
 
 const curses = core.ModuleManager.getModule<Curses>("curses")!;
 const local = props.member === undefined;
-const character = bcpCharacter(props.member);
+const character = bcsCharacter(props.member);
 const dead = computed(() => {
     version.value;
-    return !local && (character === null || bcpCharacter(props.member) === null);
+    return !local && (character === null || bcsCharacter(props.member) === null);
 });
 const access = character
     ? new RemoteCurseAccess(curses, core.ModuleManager.getModule<Authority>("authority"), character)
@@ -111,25 +111,25 @@ function toggleAnnounce(): void {
                     <span class="min-w-0 flex-1 truncate font-semibold">{{ groupLabel(slot.group) }}</span>
                     <span
                         class="shrink-0 text-sm font-semibold"
-                        :style="{ color: slot.active ? '#4caf6d' : 'var(--bcp-text-dim)' }"
+                        :style="{ color: slot.active ? '#4caf6d' : 'var(--bcs-text-dim)' }"
                     >{{ slot.active ? "Active" : "Inactive" }}</span>
                     <span class="max-w-56 truncate text-sm text-fg-dim">{{ summary(slot) }}</span>
                 </div>
             </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-4 border-t pt-3" style="border-color: var(--bcp-border);">
+        <div class="flex flex-wrap items-center gap-4 border-t pt-3" style="border-color: var(--bcs-border);">
             <button
                 v-if="canEdit"
                 class="rounded-lg px-4 py-2 font-semibold"
-                style="background: var(--bcp-accent); color: var(--bcp-on-accent);"
+                style="background: var(--bcs-accent); color: var(--bcs-on-accent);"
                 @click="addCurse()"
             >Curse a slot...</button>
             <label v-if="local" class="flex cursor-pointer items-center gap-2" :class="{ 'opacity-50': !canEdit }">
                 <input
                     type="checkbox"
                     class="h-5 w-5"
-                    style="accent-color: var(--bcp-accent);"
+                    style="accent-color: var(--bcs-accent);"
                     :checked="announce"
                     :disabled="!canEdit"
                     @change="toggleAnnounce()"

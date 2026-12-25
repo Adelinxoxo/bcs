@@ -11,9 +11,9 @@ const ALL_POSE_NAMES: readonly string[] = [
 let poseOverrideDepth = 0;
 
 /**
- * Runs a BC+ pose correction with the pose-block clamps bypassed: the
+ * Runs a BCS pose correction with the pose-block clamps bypassed: the
  * forcing rules (ForceKneeling/ForcedPosition/ForcedAfk) must not be
- * silenced by BC+'s own ForbidPoseChanges/ForbiddenPoses clamps - those
+ * silenced by BCS's own ForbidPoseChanges/ForbiddenPoses clamps - those
  * police the PLAYER's changes, not corrections other rules make.
  */
 export function withPoseOverride<T>(fn: () => T): T {
@@ -61,9 +61,9 @@ function poseBlockRule(
         announceViolation: "{Name} changed into a pose a rule forbids.",
         settings,
         load(ctx) {
-            addPoseClickStatus(ctx, `BCPlus_${id}`, (C, pose) =>
+            addPoseClickStatus(ctx, `BCS_${id}`, (C, pose) =>
                 ctx.isEnforced() && C.IsPlayer() && applies(ctx, pose.Name)
-                    ? `Blocked by BC+ rule: "${name}"`
+                    ? `Blocked by BCS rule: "${name}"`
                     : null);
             // The unaided-status clamp catches every non-menu path too (e.g.
             // chat commands and other mods going through the pose framework)
@@ -142,9 +142,9 @@ export const ForceKneeling: RuleDefinition = {
     load(ctx) {
         const standing = (poseName: string): boolean =>
             ["BaseLower", "LegsClosed", "Spread"].includes(poseName);
-        addPoseClickStatus(ctx, "BCPlus_body.forceKneel", (C, pose) =>
+        addPoseClickStatus(ctx, "BCS_body.forceKneel", (C, pose) =>
             ctx.isEnforced() && C.IsPlayer() && standing(pose.Name)
-                ? 'Blocked by BC+ rule: "Forced to kneel"'
+                ? 'Blocked by BCS rule: "Forced to kneel"'
                 : null);
         ctx.hook("PoseCanChangeUnaidedStatus", 0, (args, next) => {
             const status = next(args) as PoseChangeStatus;
@@ -289,9 +289,9 @@ export const ForcedPosition: RuleDefinition = {
             return pinned.some((t) => POSE_CATEGORY[t] === "BodyFull" || POSE_CATEGORY[t] === category);
         };
 
-        addPoseClickStatus(ctx, "BCPlus_body.forcedPosition", (C, pose) =>
+        addPoseClickStatus(ctx, "BCS_body.forcedPosition", (C, pose) =>
             ctx.isEnforced() && C.IsPlayer() && blocked(pose.Name)
-                ? 'Blocked by BC+ rule: "Forced position"'
+                ? 'Blocked by BCS rule: "Forced position"'
                 : null);
         ctx.hook("PoseCanChangeUnaidedStatus", 0, (args, next) => {
             const status = next(args) as PoseChangeStatus;

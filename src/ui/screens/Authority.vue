@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { bcpCharacter, useBcpVersion } from "@/ui/composables";
+import { bcsCharacter, useBcsVersion } from "@/ui/composables";
 import { RoleNames } from "@/system/Roles";
-import { SendBCPMessage } from "@/utils/Messaging";
+import { SendBCSMessage } from "@/utils/Messaging";
 import type Authority from "@/modules/Authority";
 
 const props = defineProps<{ member?: number }>();
-const { version, touch, core } = useBcpVersion();
+const { version, touch, core } = useBcsVersion();
 
 const authority = core.ModuleManager.getModule<Authority>("authority")!;
-const character = bcpCharacter(props.member);
+const character = bcsCharacter(props.member);
 const remote = props.member !== undefined;
 
 const canEdit = computed(() => {
@@ -45,7 +45,7 @@ const groups = computed(() => {
 function get(name: string): unknown {
     version.value;
     if (remote) {
-        return character?.BCPData?.["authority"]?.[name]
+        return character?.BCSData?.["authority"]?.[name]
             ?? authority.Settings.find((s) => s.name === name)?.default;
     }
     return authority.getSetting(name);
@@ -57,7 +57,7 @@ function set(name: string, value: unknown): void {
     }
     if (remote) {
         // No optimistic write; the target's change-broadcast updates the mirror
-        SendBCPMessage({ message: "SettingCommand", module: "authority", name, value }, props.member!);
+        SendBCSMessage({ message: "SettingCommand", module: "authority", name, value }, props.member!);
         return;
     }
     authority.setSetting(name, value);
@@ -88,7 +88,7 @@ function toggleSelf(id: string): void {
                 v-for="group in groups"
                 :key="group.title"
                 class="mb-5 break-inside-avoid rounded-lg p-2"
-                style="border: 1px solid var(--bcp-border);"
+                style="border: 1px solid var(--bcs-border);"
             >
                 <div class="flex items-center gap-4 px-3 pb-1 pt-1">
                     <h3 class="min-w-0 flex-1 font-semibold text-accent">{{ group.title }}</h3>
@@ -107,7 +107,7 @@ function toggleSelf(id: string): void {
                     </select>
                     <span class="flex w-12 justify-center">
                         <input
-                            type="checkbox" class="h-5 w-5" style="accent-color: var(--bcp-accent);"
+                            type="checkbox" class="h-5 w-5" style="accent-color: var(--bcs-accent);"
                             :checked="selfOf(def.id)" :disabled="!canEdit"
                             @change="toggleSelf(def.id)"
                         >

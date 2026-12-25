@@ -1,18 +1,18 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { bcpCharacter, useBcpVersion } from "@/ui/composables";
+import { bcsCharacter, useBcsVersion } from "@/ui/composables";
 import type Authority from "@/modules/Authority";
 import type Commands from "@/modules/Commands";
 
 const props = defineProps<{ member?: number }>();
-const { version, touch, core } = useBcpVersion();
+const { version, touch, core } = useBcsVersion();
 
 const commands = core.ModuleManager.getModule<Commands>("commands")!;
 const local = props.member === undefined;
-const character = bcpCharacter(props.member);
+const character = bcsCharacter(props.member);
 const dead = computed(() => {
     version.value;
-    return !local && (character === null || bcpCharacter(props.member) === null);
+    return !local && (character === null || bcsCharacter(props.member) === null);
 });
 
 const canUse = computed(() => {
@@ -49,9 +49,9 @@ function toggleWhisper(): void {
 <template>
     <p v-if="dead" class="text-fg-dim">They are no longer in this room.</p>
     <div v-else class="flex h-full flex-col gap-3">
-        <label v-if="local" class="flex cursor-pointer items-center gap-2 self-end" title="Turns the whisper interface ('!bcp <command>') on or off">
+        <label v-if="local" class="flex cursor-pointer items-center gap-2 self-end" title="Turns the whisper interface ('!bcs <command>') on or off">
             <input
-                type="checkbox" class="h-5 w-5" style="accent-color: var(--bcp-accent);"
+                type="checkbox" class="h-5 w-5" style="accent-color: var(--bcs-accent);"
                 :checked="whisperOn"
                 @change="toggleWhisper()"
             >
@@ -67,7 +67,7 @@ function toggleWhisper(): void {
             >
                 <button
                     class="w-44 shrink-0 rounded-lg bg-surface px-3 py-2 font-semibold hover:bg-surface-hover disabled:opacity-50"
-                    style="border: 1px solid var(--bcp-border);"
+                    style="border: 1px solid var(--bcs-border);"
                     :disabled="!canUse"
                     @click="invoke(definition)"
                 >{{ definition.name }}</button>
@@ -77,7 +77,7 @@ function toggleWhisper(): void {
             </div>
         </div>
 
-        <div class="flex items-center gap-3 border-t pt-3" style="border-color: var(--bcp-border);">
+        <div class="flex items-center gap-3 border-t pt-3" style="border-color: var(--bcs-border);">
             <span>Argument:</span>
             <input v-model="argument" type="text" class="flex-1" maxlength="200" :disabled="!canUse">
         </div>

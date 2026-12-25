@@ -1,13 +1,13 @@
 import menuIcon from "@/assets/icons/authority.png";
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig, PermissionDefinition } from "@/system/module/ModuleTypes";
-import { BCPLUS_AUTHOR, BCPLUS_VERSION } from "@/system/Constants";
+import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
 import { Role, RoleNames, roleFromName } from "@/system/Roles";
 import { AnySetting } from "@/system/gui/Settings";
 import { warn } from "@/system/Console";
-import { BCPNotifyPlayer } from "@/utils/Messaging";
+import { BCSNotifyPlayer } from "@/utils/Messaging";
 import type Roles from "@/modules/Roles";
-import type { BCPlusCharacter } from "@/utils/BCPlusCharacter";
+import type { BCSCharacter } from "@/utils/BCSCharacter";
 
 /**
  * Whether a grant set covers a permission, honoring scoped entries
@@ -41,12 +41,12 @@ export default class Authority extends ModuleInstance {
 
     protected readonly SystemConfig: ModuleConfig = {
         Name: "Authority",
-        Version: BCPLUS_VERSION,
-        Author: BCPLUS_AUTHOR,
+        Version: BCS_VERSION,
+        Author: BCS_AUTHOR,
         Description: "Who is allowed to do what",
         Active: true,
         Icon: menuIcon,
-        HoverText: "Each entry controls one BC+ permission: the lowest role allowed to use it on you, "
+        HoverText: "Each entry controls one BCS permission: the lowest role allowed to use it on you, "
             + "and whether you may use it on yourself. Roles are ordered BC Owner > Co-Owner > Lover > "
             + "Mistress > Whitelist > Friend > Public. Your BC Owner may always do everything; ghosted and "
             + "blacklisted members are always denied.",
@@ -91,7 +91,7 @@ export default class Authority extends ModuleInstance {
             const [list, adding, memberNumber] = args;
             if (adding && (list === Player.BlackList || list === Player.GhostList)
                 && typeof memberNumber === "number" && this.isOwner(memberNumber)) {
-                BCPNotifyPlayer("You cannot blacklist or ghost your owner.");
+                BCSNotifyPlayer("You cannot blacklist or ghost your owner.");
                 return;
             }
             return next(args);
@@ -104,7 +104,7 @@ export default class Authority extends ModuleInstance {
     }
 
     /** Whether the PLAYER is the BC Owner of another character. */
-    isOwnerOf(character: BCPlusCharacter): boolean {
+    isOwnerOf(character: BCSCharacter): boolean {
         return character.Character.Ownership?.MemberNumber === Player.MemberNumber;
     }
 
@@ -184,7 +184,7 @@ export default class Authority extends ModuleInstance {
      * UI to offer. Whitelist/Friend standing is not visible remotely, so the
      * preview can under-estimate (never over-estimates roles it can see).
      */
-    remoteHasPermission(character: BCPlusCharacter, permissionId: string, scope?: string): boolean {
+    remoteHasPermission(character: BCSCharacter, permissionId: string, scope?: string): boolean {
         if (character.isPlayer()) {
             return this.hasPermission(Player.MemberNumber ?? -1, permissionId, scope);
         }
@@ -192,7 +192,7 @@ export default class Authority extends ModuleInstance {
         if (!def) {
             return false;
         }
-        const authorityData = character.BCPData?.["authority"];
+        const authorityData = character.BCSData?.["authority"];
         const storedName = authorityData?.[`${permissionId}.role`];
         const stored = typeof storedName === "string" ? roleFromName(storedName) : null;
         const minRole = stored ?? def.defaultRole;
@@ -201,7 +201,7 @@ export default class Authority extends ModuleInstance {
         }
         // Custom-role grants from the target's synced data
         const me = Player.MemberNumber ?? -1;
-        const customRoles = character.BCPData?.["roles"]?.["customRoles"];
+        const customRoles = character.BCSData?.["roles"]?.["customRoles"];
         if (typeof customRoles === "object" && customRoles !== null) {
             const grants = new Set<string>();
             for (const role of Object.values(customRoles as Record<string, { members?: number[]; grants?: string[] }>)) {
@@ -215,9 +215,9 @@ export default class Authority extends ModuleInstance {
     }
 
     /** The player's highest role toward another character, from their synced data and visible BC relationships. */
-    private viewerRoleToward(character: BCPlusCharacter): Role {
+    private viewerRoleToward(character: BCSCharacter): Role {
         const me = Player.MemberNumber ?? -1;
-        const rolesData = character.BCPData?.["roles"];
+        const rolesData = character.BCSData?.["roles"];
         const inList = (key: string): boolean => {
             const list = rolesData?.[key];
             return Array.isArray(list) && list.includes(me);

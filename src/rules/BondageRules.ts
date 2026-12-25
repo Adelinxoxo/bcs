@@ -43,8 +43,8 @@ function tyingRule(
         announceAttempt: `{Name} tried to use an item on ${noun}, which a rule forbids.`,
         announceViolation: `{Name} used an item on ${noun}, which a rule forbids.`,
         load(ctx) {
-            addItemClickStatus(ctx, `BCPlus_${id}`, (C) =>
-                ctx.isEnforced() && applies(ctx, C) ? `Blocked by BC+ rule: "${name}"` : null);
+            addItemClickStatus(ctx, `BCS_${id}`, (C) =>
+                ctx.isEnforced() && applies(ctx, C) ? `Blocked by BCS rule: "${name}"` : null);
             ctx.hook("DialogMenuMapping.items._ClickButton", 0, (args, next) => {
                 const C = args[1];
                 if (ctx.inEffect() && !ctx.isEnforced() && applies(ctx, C)) {

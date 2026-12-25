@@ -1,5 +1,5 @@
 /*
- * Tailwind input for the BC+ DOM UI. Preflight is NOT imported - its reset
+ * Tailwind input for the BCS DOM UI. Preflight is NOT imported - its reset
  * would restyle the entire club page; the compiled output is injected into
  * the window's shadow root only.
  */
@@ -9,13 +9,13 @@
 @theme {
     /* Map Tailwind color utilities onto the runtime theme tokens, so
        bg-surface / text-fg / border-accent etc. follow Themed live */
-    --color-bg: var(--bcp-bg);
-    --color-surface: var(--bcp-surface);
-    --color-surface-hover: var(--bcp-surface-hover);
-    --color-fg: var(--bcp-text);
-    --color-fg-dim: var(--bcp-text-dim);
+    --color-bg: var(--bcs-bg);
+    --color-surface: var(--bcs-surface);
+    --color-surface-hover: var(--bcs-surface-hover);
+    --color-fg: var(--bcs-text);
+    --color-fg-dim: var(--bcs-text-dim);
     /* text-accent renders with the contrast-assured variant */
-    --color-accent: var(--bcp-accent-fg);
-    --color-accent-hover: var(--bcp-accent-hover);
-    --color-edge: var(--bcp-border);
+    --color-accent: var(--bcs-accent-fg);
+    --color-accent-hover: var(--bcs-accent-hover);
+    --color-edge: var(--bcs-border);
 }

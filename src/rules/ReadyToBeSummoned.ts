@@ -1,6 +1,6 @@
 import { RuleDefinition } from "@/system/rules/RuleTypes";
 import { SendAction } from "@/utils/Messaging";
-import { BCPNotifyPlayer } from "@/utils/Messaging";
+import { BCSNotifyPlayer } from "@/utils/Messaging";
 import { InfoBeep, MovePlayerToRoom } from "@/utils/BCUtils";
 import { debug } from "@/system/Console";
 import { membersValue } from "@/system/gui/Settings";
@@ -91,7 +91,7 @@ export const ReadyToBeSummoned: RuleDefinition = {
             }
             // The chat notification is invisible outside rooms - the beep is not
             InfoBeep(`You are summoned by ${data!.MemberName ?? `#${summoner}`}! Moving to "${roomName}" in ${delaySeconds} seconds...`, 8000);
-            BCPNotifyPlayer(`You are summoned by #${summoner}! Moving in ${delaySeconds} seconds...`);
+            BCSNotifyPlayer(`You are summoned by #${summoner}! Moving in ${delaySeconds} seconds...`);
             ctx.triggerAttempt(summoner);
 
             // Tracked timeout: cancelled if the rule (or the whole Rules

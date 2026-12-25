@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useBcpVersion } from "@/ui/composables";
+import { useBcsVersion } from "@/ui/composables";
 import {
     PUNISHMENT_LOCKS, PunishmentDefinition, RulePunishConfig, describeDuration,
 } from "@/system/punishments/PunishmentTypes";
@@ -14,7 +14,7 @@ const props = defineProps<{
     definitions: () => Record<string, PunishmentDefinition>;
 }>();
 
-const { version, touch, core } = useBcpVersion();
+const { version, touch, core } = useBcsVersion();
 
 const config = computed(() => {
     version.value;
@@ -80,7 +80,7 @@ function describeDefinition(definition: PunishmentDefinition): string {
                 :class="{ 'opacity-50': !editable }"
             >
                 <input
-                    type="checkbox" class="h-5 w-5" style="accent-color: var(--bcp-accent);"
+                    type="checkbox" class="h-5 w-5" style="accent-color: var(--bcs-accent);"
                     :checked="config.punishments.includes(definition.id)"
                     :disabled="!editable"
                     @change="toggle(definition.id)"
@@ -90,7 +90,7 @@ function describeDefinition(definition: PunishmentDefinition): string {
             </label>
         </section>
 
-        <section class="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg bg-surface p-3" style="border: 1px solid var(--bcp-border);">
+        <section class="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg bg-surface p-3" style="border: 1px solid var(--bcs-border);">
             <label class="flex items-center gap-2">
                 <span>Punish after</span>
                 <select

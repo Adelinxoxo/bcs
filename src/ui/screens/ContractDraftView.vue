@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, ref } from "vue";
 import { NAV_KEY } from "@/ui/nav";
-import { useBcpVersion, useNow } from "@/ui/composables";
+import { useBcsVersion, useNow } from "@/ui/composables";
 import CommitInput from "@/ui/components/CommitInput.vue";
 import ChooseRule from "@/ui/screens/ChooseRule.vue";
 import RuleConfig from "@/ui/screens/RuleConfig.vue";
@@ -16,7 +16,7 @@ import type Rules from "@/modules/Rules";
 const props = defineProps<{ draftId: string }>();
 const nav = inject(NAV_KEY)!;
 const picker = inject(PICKER_KEY)!;
-const { version, touch, core } = useBcpVersion();
+const { version, touch, core } = useBcsVersion();
 const now = useNow();
 
 const contracts = core.ModuleManager.getModule<Contracts>("contracts")!;
@@ -154,7 +154,7 @@ function ruleSummary(entry: (typeof included.value)[number]): string {
                 <CommitInput
                     multiline
                     class="min-h-20 flex-1 rounded-md p-2"
-                    style="background: var(--bcp-bg); border: 1px solid var(--bcp-border); color: var(--bcp-text); font: inherit;"
+                    style="background: var(--bcs-bg); border: 1px solid var(--bcs-border); color: var(--bcs-text); font: inherit;"
                     maxlength="1000"
                     placeholder="Free-text terms, shown to the signer on the review screen"
                     :value="draft.terms"
@@ -170,7 +170,7 @@ function ruleSummary(entry: (typeof included.value)[number]): string {
                 </select>
                 <button
                     class="rounded-lg bg-surface px-3 py-1.5 hover:bg-surface-hover"
-                    style="border: 1px solid var(--bcp-border);"
+                    style="border: 1px solid var(--bcs-border);"
                     title="Who may end the contract early"
                     @click="togglePolicy()"
                 >{{ describeContractPolicy(draft.policy) }}</button>
@@ -198,22 +198,22 @@ function ruleSummary(entry: (typeof included.value)[number]): string {
             </div>
             <button
                 class="mx-3 mt-1 self-start rounded-lg bg-surface px-4 py-2 hover:bg-surface-hover"
-                style="border: 1px solid var(--bcp-border);"
+                style="border: 1px solid var(--bcs-border);"
                 @click="addRule()"
             >Add rule...</button>
         </section>
 
-        <section class="flex flex-wrap gap-2 border-t pt-3" style="border-color: var(--bcp-border);">
+        <section class="flex flex-wrap gap-2 border-t pt-3" style="border-color: var(--bcs-border);">
             <button
                 class="rounded-lg bg-surface px-4 py-2 hover:bg-surface-hover disabled:opacity-50"
-                style="border: 1px solid var(--bcp-border);"
+                style="border: 1px solid var(--bcs-border);"
                 :disabled="included.length === 0"
                 title="A code the target can review and sign"
                 @click="copyOffer()"
             >Copy offer code</button>
             <button
                 class="rounded-lg bg-surface px-4 py-2 hover:bg-surface-hover disabled:opacity-50"
-                style="border: 1px solid var(--bcp-border);"
+                style="border: 1px solid var(--bcs-border);"
                 :disabled="included.length === 0"
                 title="Send the offer to a person in this room"
                 @click="offerToSomeone()"

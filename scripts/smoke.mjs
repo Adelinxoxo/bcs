@@ -1,6 +1,6 @@
 // Boot smoke test: evaluates the built bundle outside BC with minimal stubs.
 // Catches module-evaluation regressions (import cycles, SDK interop) that
-// typecheck/lint cannot see. Expected outcome: the bundle constructs BCPlus
+// typecheck/lint cannot see. Expected outcome: the bundle constructs BCS
 // and fails no earlier than hooking BC functions that only exist in the club.
 import { createRequire } from "node:module";
 
@@ -12,8 +12,8 @@ globalThis.alert = (message) => console.log("ALERT:", message);
 
 let failed = false;
 try {
-    require("../dist/bcplus.js");
-    console.log("SMOKE OK: bundle evaluated and BCPlus constructed");
+    require("../dist/bcs.js");
+    console.log("SMOKE OK: bundle evaluated and BCS constructed");
 } catch (e) {
     failed = true;
     console.error("SMOKE FAILED during bundle evaluation:", e);

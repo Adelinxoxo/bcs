@@ -1,13 +1,13 @@
 import menuIcon from "@/assets/icons/punishments.png";
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig, PermissionDefinition } from "@/system/module/ModuleTypes";
-import { BCPLUS_AUTHOR, BCPLUS_VERSION } from "@/system/Constants";
+import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
 import { Role } from "@/system/Roles";
 import { captureItemSpec, stripLockState } from "@/system/curses/CurseTypes";
 import {
     ActivePunishment, PUNISHMENT_LOCKS, PunishmentDefinition, describeDuration,
 } from "@/system/punishments/PunishmentTypes";
-import { BCPMessageContent, BCPNotifyPlayer, SafeReasonSuffix, SendAction, SendBCPMessage } from "@/utils/Messaging";
+import { BCSMessageContent, BCSNotifyPlayer, SafeReasonSuffix, SendAction, SendBCSMessage } from "@/utils/Messaging";
 import { jsonClone } from "@/utils/BCUtils";
 import { debug, err, warn } from "@/system/Console";
 import type { Originator } from "@/system/module/ModuleTypes";
@@ -61,8 +61,8 @@ export default class Punishments extends ModuleInstance {
 
     protected readonly SystemConfig: ModuleConfig = {
         Name: "Punishments",
-        Version: BCPLUS_VERSION,
-        Author: BCPLUS_AUTHOR,
+        Version: BCS_VERSION,
+        Author: BCS_AUTHOR,
         Description: "Automatic punishments for broken rules",
         Active: true,
         Icon: menuIcon,
@@ -302,7 +302,7 @@ export default class Punishments extends ModuleInstance {
         }
         const ruleName = rules.getDefinition(rule)?.name ?? rule;
         if (collect.player.length > 0) {
-            BCPNotifyPlayer(`You are being punished for breaking "${ruleName}": ${collect.player.join("; ")}.`);
+            BCSNotifyPlayer(`You are being punished for breaking "${ruleName}": ${collect.player.join("; ")}.`);
         }
         if (collect.room.length > 0 && ServerPlayerIsInChatRoom()) {
             const name = Player.Nickname || Player.Name;
@@ -342,7 +342,7 @@ export default class Punishments extends ModuleInstance {
                     ? `"${definition.name}" restarted at ${describeDuration(definition.durationMin)}`
                     : `"${definition.name}" extended by ${describeDuration(definition.durationMin)}`);
             } else {
-                BCPNotifyPlayer(repeat === "restart"
+                BCSNotifyPlayer(repeat === "restart"
                     ? `Your punishment "${definition.name}" restarted at ${describeDuration(definition.durationMin)}.`
                     : `Your punishment "${definition.name}" was extended by ${describeDuration(definition.durationMin)}.`);
             }
@@ -408,7 +408,7 @@ export default class Punishments extends ModuleInstance {
             const cause = byName
                 ? `${byName} punished you`
                 : `You are being punished${ruleName ? ` for breaking "${ruleName}"` : ""}`;
-            BCPNotifyPlayer(`${cause}: ${definition.name}${durationText}.`);
+            BCSNotifyPlayer(`${cause}: ${definition.name}${durationText}.`);
             if (definition.announce && ServerPlayerIsInChatRoom()) {
                 const name = Player.Nickname || Player.Name;
                 SendAction(ruleName
@@ -449,7 +449,7 @@ export default class Punishments extends ModuleInstance {
         const message = how === "lifted"
             ? `${byName ?? "Someone"} lifted your punishment "${active.name}".`
             : `Your punishment "${active.name}" is over.`;
-        BCPNotifyPlayer(message);
+        BCSNotifyPlayer(message);
         this.log(how === "lifted"
             ? `Punishment "${active.name}" lifted by ${byName ?? "?"}`
             : `Punishment "${active.name}" expired`);
@@ -481,7 +481,7 @@ export default class Punishments extends ModuleInstance {
         this.addSyncListener("PunishmentCommand", (sender, content) => this.onPunishmentCommand(sender, content));
         this.addSyncListener("PunishmentCommandResult", (sender, content) => {
             if (content.ok === false) {
-                BCPNotifyPlayer(`${sender.Name} rejected the punishment change${SafeReasonSuffix(content.reason)}`);
+                BCSNotifyPlayer(`${sender.Name} rejected the punishment change${SafeReasonSuffix(content.reason)}`);
             }
         });
     }
@@ -564,7 +564,7 @@ export default class Punishments extends ModuleInstance {
         if (now < (this.suspendedUntil.get(id) ?? 0)) {
             return;
         }
-        // A BC+ curse on the same slot would fight the punishment - the curse
+        // A BCS curse on the same slot would fight the punishment - the curse
         // yields while the punishment runs and resumes afterwards
         const curses = this.ModuleManager.getModule<Curses>("curses");
         if (curses?.getSlot(active.group)?.active) {
@@ -587,7 +587,7 @@ export default class Punishments extends ModuleInstance {
             this.suspendedUntil.set(id, now + SUSPEND_MS);
             this.consecutiveRestores.delete(id);
             err(`Punishment ${id} is not converging (something keeps rejecting the item) - pausing enforcement for ${SUSPEND_MS / 1000}s`);
-            BCPNotifyPlayer(`Your punishment "${active.name}" could not hold and is resting for a minute.`);
+            BCSNotifyPlayer(`Your punishment "${active.name}" could not hold and is resting for a minute.`);
             return;
         }
 
@@ -624,20 +624,20 @@ export default class Punishments extends ModuleInstance {
         debug(`Punishment item reasserted: ${spec.asset} on ${active.group}`);
         if (now - (this.lastNotify.get(id) ?? 0) >= NOTIFY_COOLDOWN_MS) {
             this.lastNotify.set(id, now);
-            BCPNotifyPlayer(`Your punishment "${active.name}" reasserted itself.`);
+            BCSNotifyPlayer(`Your punishment "${active.name}" reasserted itself.`);
             if (active.announce === true && ServerPlayerIsInChatRoom()) {
                 SendAction(`${Player.Nickname || Player.Name}'s punishment ${spec.name} refuses to come off.`);
             }
         }
     }
 
-    private onPunishmentCommand(sender: Character, content: BCPMessageContent): void {
+    private onPunishmentCommand(sender: Character, content: BCSMessageContent): void {
         const senderNumber = sender.MemberNumber;
         if (typeof senderNumber !== "number") {
             return;
         }
         const reject = (reason: string): void => {
-            SendBCPMessage({ message: "PunishmentCommandResult", ok: false, reason }, senderNumber);
+            SendBCSMessage({ message: "PunishmentCommandResult", ok: false, reason }, senderNumber);
         };
 
         const hardcore = this.ModuleManager.getModule<Core>("core")?.hardcoreSenderBlock(senderNumber);
@@ -699,10 +699,10 @@ export default class Punishments extends ModuleInstance {
 
         // apply/lift produce their own notifications and log entries
         if (action !== "apply" && action !== "lift") {
-            BCPNotifyPlayer(`${sender.Name} (#${senderNumber}) ${verb}.`);
+            BCSNotifyPlayer(`${sender.Name} (#${senderNumber}) ${verb}.`);
             this.log(`${sender.Name} (#${senderNumber}) ${verb}`);
         }
-        SendBCPMessage({ message: "PunishmentCommandResult", ok: true }, senderNumber);
+        SendBCSMessage({ message: "PunishmentCommandResult", ok: true }, senderNumber);
         this.ModuleManager.getModule<DataSync>("data-sync")?.categorySync(this, senderNumber);
     }
 }

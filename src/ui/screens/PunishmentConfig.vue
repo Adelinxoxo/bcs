@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, inject } from "vue";
 import { NAV_KEY } from "@/ui/nav";
-import { useBcpVersion } from "@/ui/composables";
+import { useBcsVersion } from "@/ui/composables";
 import CommitInput from "@/ui/components/CommitInput.vue";
 import { LocalPunishmentAccess, RemotePunishmentAccess } from "@/system/punishments/PunishmentAccess";
 import { PUNISHMENT_LOCKS, describeDuration } from "@/system/punishments/PunishmentTypes";
-import { bcpCharacter } from "@/ui/composables";
+import { bcsCharacter } from "@/ui/composables";
 import type Authority from "@/modules/Authority";
 import type Curses from "@/modules/Curses";
 import type Punishments from "@/modules/Punishments";
@@ -13,14 +13,14 @@ import type Rules from "@/modules/Rules";
 
 const props = defineProps<{ id: string; member?: number }>();
 const nav = inject(NAV_KEY)!;
-const { version, touch, core } = useBcpVersion();
+const { version, touch, core } = useBcsVersion();
 
 const punishments = core.ModuleManager.getModule<Punishments>("punishments")!;
-const character = bcpCharacter(props.member);
+const character = bcsCharacter(props.member);
 // Never fall back to local access for a departed remote target
 const dead = computed(() => {
     version.value;
-    return props.member !== undefined && (character === null || bcpCharacter(props.member) === null);
+    return props.member !== undefined && (character === null || bcsCharacter(props.member) === null);
 });
 const access = character
     ? new RemotePunishmentAccess(core.ModuleManager.getModule<Authority>("authority"), character)
@@ -130,7 +130,7 @@ function remove(): void {
 
             <label class="flex cursor-pointer items-center gap-3" :class="{ 'opacity-50': !canEdit }">
                 <input
-                    type="checkbox" class="h-5 w-5" style="accent-color: var(--bcp-accent);"
+                    type="checkbox" class="h-5 w-5" style="accent-color: var(--bcs-accent);"
                     :checked="definition.announce" :disabled="!canEdit"
                     @change="toggleAnnounce()"
                 >
@@ -148,7 +148,7 @@ function remove(): void {
         <section v-if="canEdit" class="flex flex-wrap gap-2">
             <button
                 class="rounded-lg bg-surface px-4 py-2 hover:bg-surface-hover disabled:opacity-50"
-                style="border: 1px solid var(--bcp-border);"
+                style="border: 1px solid var(--bcs-border);"
                 :disabled="running"
                 title="Punish immediately, without a rule violation"
                 @click="applyNow()"

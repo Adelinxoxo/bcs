@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { useBcpVersion, useNow } from "@/ui/composables";
+import { useBcsVersion, useNow } from "@/ui/composables";
 import {
     CurseMigrationItem, MigrationPlan, RuleMigrationItem, applyMigration, scanBCXMigration,
 } from "@/system/migration/BCXMigration";
@@ -8,7 +8,7 @@ import { describeConditions } from "@/system/conditions/Conditions";
 import type Curses from "@/modules/Curses";
 import type Rules from "@/modules/Rules";
 
-const { version, touch, core } = useBcpVersion();
+const { version, touch, core } = useBcsVersion();
 const now = useNow();
 
 const rules = core.ModuleManager.getModule<Rules>("rules");
@@ -28,7 +28,7 @@ const plan = ((): MigrationPlan | null => {
 })();
 
 function key(item: RuleMigrationItem | CurseMigrationItem): string {
-    return item.kind === "rule" ? `rule:${item.bcpId}` : `curse:${item.group}`;
+    return item.kind === "rule" ? `rule:${item.bcsId}` : `curse:${item.group}`;
 }
 
 const selected = ref(new Set<string>());
@@ -77,12 +77,12 @@ function detail(item: RuleMigrationItem | CurseMigrationItem): string {
             parts.push("exact state kept");
         }
         if (item.alreadyCursed) {
-            parts.push("replaces the existing BC+ curse on this slot");
+            parts.push("replaces the existing BCS curse on this slot");
         }
         return parts.join(" · ");
     }
     if (item.locked) {
-        return "locked in BC+ (weld/contract/punishment) - cannot migrate";
+        return "locked in BCS (weld/contract/punishment) - cannot migrate";
     }
     const parts = [item.bcxActive ? "on" : "added but switched off"];
     parts.push(item.enforce ? "enforced" : "not enforced");
@@ -95,7 +95,7 @@ function detail(item: RuleMigrationItem | CurseMigrationItem): string {
         parts.push("review settings after migrating");
     }
     if (item.alreadyActive) {
-        parts.push("already active in BC+ (would overwrite)");
+        parts.push("already active in BCS (would overwrite)");
     }
     return parts.join(" · ");
 }
@@ -122,8 +122,8 @@ function migrate(): void {
     if (result.skippedNames.length > 0) {
         lines.push(`Skipped (locked): ${result.skippedNames.join(", ")}.`);
     }
-    lines.push("While BCX still enforces a rule, the BC+ twin defers to it - switch the BCX "
-        + "rule off whenever ready and BC+ takes over.");
+    lines.push("While BCX still enforces a rule, the BCS twin defers to it - switch the BCX "
+        + "rule off whenever ready and BCS takes over.");
     resultLines.value = lines;
     touch();
 }
@@ -132,13 +132,13 @@ function migrate(): void {
 <template>
     <div class="mx-auto flex max-w-3xl flex-col gap-3">
         <p class="text-sm text-fg-dim">
-            Everything configured in your BCX, ready to copy into BC+. Ticked items are applied
+            Everything configured in your BCX, ready to copy into BCS. Ticked items are applied
             when you press Migrate; nothing in BCX is changed, and while a BCX rule is still in
-            effect the migrated BC+ twin politely defers to it.
+            effect the migrated BCS twin politely defers to it.
         </p>
 
         <p v-if="!plan" class="px-2 text-fg-dim">
-            BCX was not detected - the migration tool needs BCX running alongside BC+.
+            BCX was not detected - the migration tool needs BCX running alongside BCS.
         </p>
         <p v-else-if="plan.rules.length === 0 && plan.curses.length === 0" class="px-2 text-fg-dim">
             Nothing to migrate: no rules or curses are configured in BCX.
@@ -149,28 +149,28 @@ function migrate(): void {
                 <span class="flex-1"></span>
                 <button
                     class="rounded-lg bg-surface px-3 py-1.5 hover:bg-surface-hover"
-                    style="border: 1px solid var(--bcp-border);"
+                    style="border: 1px solid var(--bcs-border);"
                     @click="selectAll()"
                 >Select all</button>
                 <button
                     class="rounded-lg bg-surface px-3 py-1.5 hover:bg-surface-hover"
-                    style="border: 1px solid var(--bcp-border);"
+                    style="border: 1px solid var(--bcs-border);"
                     @click="selectNone()"
                 >Select none</button>
                 <button
                     class="rounded-lg px-4 py-1.5 font-semibold disabled:opacity-50"
                     :style="now < migrateArmedUntil
                         ? 'background: #e05252; color: #fff;'
-                        : 'background: var(--bcp-accent); color: var(--bcp-on-accent);'"
+                        : 'background: var(--bcs-accent); color: var(--bcs-on-accent);'"
                     :disabled="!canEdit || selected.size === 0"
                     :title="canEdit
-                        ? 'Apply every ticked item to your BC+ configuration (BCX is not changed)'
+                        ? 'Apply every ticked item to your BCS configuration (BCX is not changed)'
                         : 'Requires permission to edit your own rules and curses'"
                     @click="migrate()"
                 >{{ now < migrateArmedUntil ? "Click again to migrate" : "Migrate" }}</button>
             </div>
 
-            <div v-if="resultLines.length > 0" class="flex flex-col gap-1 rounded-lg bg-surface p-3 text-sm" style="border: 1px solid var(--bcp-border);">
+            <div v-if="resultLines.length > 0" class="flex flex-col gap-1 rounded-lg bg-surface p-3 text-sm" style="border: 1px solid var(--bcs-border);">
                 <p v-for="line in resultLines" :key="line">{{ line }}</p>
             </div>
 
@@ -179,18 +179,18 @@ function migrate(): void {
                     <h3 class="px-3 pt-1 font-semibold text-accent">Rules ({{ plan.rules.length }})</h3>
                     <label
                         v-for="item in plan.rules"
-                        :key="item.bcpId"
+                        :key="item.bcsId"
                         class="flex cursor-pointer items-start gap-3 rounded-lg px-3 py-1.5 hover:bg-surface"
                         :class="{ 'opacity-50': item.locked || !canEdit }"
                     >
                         <input
-                            type="checkbox" class="mt-0.5 h-5 w-5" style="accent-color: var(--bcp-accent);"
+                            type="checkbox" class="mt-0.5 h-5 w-5" style="accent-color: var(--bcs-accent);"
                             :checked="selected.has(key(item))" :disabled="item.locked || !canEdit"
                             @change="toggle(item)"
                         >
                         <span class="min-w-0">
                             <span class="block">{{ item.name }}</span>
-                            <span class="block text-sm" :style="{ color: item.locked ? '#e05252' : 'var(--bcp-text-dim)' }">{{ detail(item) }}</span>
+                            <span class="block text-sm" :style="{ color: item.locked ? '#e05252' : 'var(--bcs-text-dim)' }">{{ detail(item) }}</span>
                         </span>
                     </label>
                 </template>
@@ -203,7 +203,7 @@ function migrate(): void {
                         :class="{ 'opacity-50': !canEdit }"
                     >
                         <input
-                            type="checkbox" class="mt-0.5 h-5 w-5" style="accent-color: var(--bcp-accent);"
+                            type="checkbox" class="mt-0.5 h-5 w-5" style="accent-color: var(--bcs-accent);"
                             :checked="selected.has(key(item))" :disabled="!canEdit"
                             @change="toggle(item)"
                         >
@@ -214,7 +214,7 @@ function migrate(): void {
                     </label>
                 </template>
                 <template v-if="plan.unmapped.length > 0">
-                    <h3 class="px-3 pt-2 font-semibold text-accent">No BC+ counterpart - stays in BCX ({{ plan.unmapped.length }})</h3>
+                    <h3 class="px-3 pt-2 font-semibold text-accent">No BCS counterpart - stays in BCX ({{ plan.unmapped.length }})</h3>
                     <p v-for="unmapped in plan.unmapped" :key="unmapped.bcxId" class="px-11 text-sm text-fg-dim">
                         {{ unmapped.name }}
                     </p>

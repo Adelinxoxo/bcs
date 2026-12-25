@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useBcpVersion } from "@/ui/composables";
+import { useBcsVersion } from "@/ui/composables";
 import type Authority from "@/modules/Authority";
 import type Roles from "@/modules/Roles";
 
@@ -10,7 +10,7 @@ const props = defineProps<{
     items: { id: string; label: string }[];
 }>();
 
-const { version, touch, core } = useBcpVersion();
+const { version, touch, core } = useBcsVersion();
 
 const roles = core.ModuleManager.getModule<Roles>("roles")!;
 const authority = core.ModuleManager.getModule<Authority>("authority");
@@ -55,13 +55,13 @@ function toggleScoped(itemId: string): void {
             :class="{ 'opacity-60': !canEdit }"
         >
             <input
-                type="checkbox" class="h-5 w-5" style="accent-color: var(--bcp-accent);"
+                type="checkbox" class="h-5 w-5" style="accent-color: var(--bcs-accent);"
                 :checked="full" :disabled="!canEdit"
                 @change="toggleFull()"
             >
             <span>Grant for everything</span>
         </label>
-        <div class="border-t" style="border-color: var(--bcp-border);"></div>
+        <div class="border-t" style="border-color: var(--bcs-border);"></div>
         <div class="flex flex-col gap-0.5">
             <label
                 v-for="item in props.items"
@@ -70,7 +70,7 @@ function toggleScoped(itemId: string): void {
                 :class="{ 'opacity-60': full || !canEdit }"
             >
                 <input
-                    type="checkbox" class="h-5 w-5" style="accent-color: var(--bcp-accent);"
+                    type="checkbox" class="h-5 w-5" style="accent-color: var(--bcs-accent);"
                     :checked="full || scoped(item.id)" :disabled="full || !canEdit"
                     @change="toggleScoped(item.id)"
                 >

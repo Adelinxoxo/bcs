@@ -59,7 +59,7 @@ const memberCount = computed(() =>
             <span
                 v-if="setting.hoverText"
                 class="ml-2 inline-block h-5 w-5 cursor-help rounded-full text-center text-sm leading-5 text-accent"
-                style="border: 1px solid var(--bcp-border);"
+                style="border: 1px solid var(--bcs-border);"
                 :title="setting.hoverText"
             >?</span>
         </div>
@@ -69,7 +69,7 @@ const memberCount = computed(() =>
             v-if="setting.type === 'checkbox'"
             type="checkbox"
             class="h-5 w-5 shrink-0"
-            style="accent-color: var(--bcp-accent);"
+            style="accent-color: var(--bcs-accent);"
             :checked="value === true"
             :disabled="disabled"
             @change="emit('update', value !== true)"
@@ -81,7 +81,7 @@ const memberCount = computed(() =>
                 v-for="(option, index) in setting.options"
                 :key="option"
                 class="flex h-12 w-12 items-center justify-center rounded-lg bg-surface hover:bg-surface-hover disabled:cursor-default"
-                :style="{ border: option === String(value) ? '3px solid var(--bcp-accent)' : '1px solid var(--bcp-border)' }"
+                :style="{ border: option === String(value) ? '3px solid var(--bcs-accent)' : '1px solid var(--bcs-border)' }"
                 :title="option"
                 :disabled="disabled"
                 @click="emit('update', option)"
@@ -118,7 +118,7 @@ const memberCount = computed(() =>
                 v-for="(entry, index) in listEntries"
                 :key="`${entry}-${index}`"
                 class="inline-flex items-center gap-1 rounded-full bg-surface px-2.5 py-0.5 text-sm"
-                style="border: 1px solid var(--bcp-border);"
+                style="border: 1px solid var(--bcs-border);"
             >
                 {{ entry }}
                 <button
@@ -144,7 +144,7 @@ const memberCount = computed(() =>
         <button
             v-else-if="setting.type === 'members'"
             class="shrink-0 rounded-lg bg-surface px-3 py-1.5 hover:bg-surface-hover disabled:cursor-default"
-            style="border: 1px solid var(--bcp-border);"
+            style="border: 1px solid var(--bcs-border);"
             :disabled="disabled"
             @click="emit('pickMembers')"
         >{{ memberCount }} selected...</button>

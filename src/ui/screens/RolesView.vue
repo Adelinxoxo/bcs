@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed, inject, ref } from "vue";
 import { NAV_KEY } from "@/ui/nav";
-import { useBcpVersion } from "@/ui/composables";
+import { useBcsVersion } from "@/ui/composables";
 import CustomRole from "@/ui/screens/CustomRole.vue";
 import { PICKER_KEY } from "@/ui/picker";
 import { Role, roleName } from "@/system/Roles";
 import { MANUAL_ROLE_KEYS } from "@/modules/Roles";
-import { MemberNumberToName, SendBCPMessage } from "@/utils/Messaging";
-import { bcpCharacter } from "@/ui/composables";
+import { MemberNumberToName, SendBCSMessage } from "@/utils/Messaging";
+import { bcsCharacter } from "@/ui/composables";
 import type { CustomRoleData, ManualRole } from "@/modules/Roles";
 import type Authority from "@/modules/Authority";
 import type Roles from "@/modules/Roles";
@@ -25,15 +25,15 @@ interface RoleRow {
 const props = defineProps<{ member?: number }>();
 const nav = inject(NAV_KEY)!;
 const picker = inject(PICKER_KEY)!;
-const { version, touch, core } = useBcpVersion();
+const { version, touch, core } = useBcsVersion();
 
 const roles = core.ModuleManager.getModule<Roles>("roles")!;
 const authority = core.ModuleManager.getModule<Authority>("authority");
 const local = props.member === undefined;
-const character = bcpCharacter(props.member);
+const character = bcsCharacter(props.member);
 const dead = computed(() => {
     version.value;
-    return !local && (character === null || bcpCharacter(props.member) === null);
+    return !local && (character === null || bcsCharacter(props.member) === null);
 });
 
 const canAssign = computed(() => {
@@ -67,7 +67,7 @@ const viewData = computed<RolesData>(() => {
             customRoles: roles.CustomRoles,
         };
     }
-    const mirror = (character?.BCPData?.["roles"] ?? {}) as Record<string, unknown>;
+    const mirror = (character?.BCSData?.["roles"] ?? {}) as Record<string, unknown>;
     const numbers = (v: unknown): number[] => (Array.isArray(v) ? v.filter((m): m is number => typeof m === "number") : []);
     const customRoles: RolesData["customRoles"] = {};
     const raw = mirror.customRoles;
@@ -148,7 +148,7 @@ function addMember(member: number): void {
     if (!local) {
         // Their client validates roles.assign; the ACK'd sync refreshes us
         if (character && member !== character.MemberNumber) {
-            SendBCPMessage({ message: "RoleCommand", action: "assign", role: wireKey(addRole.value), member }, character.MemberNumber);
+            SendBCSMessage({ message: "RoleCommand", action: "assign", role: wireKey(addRole.value), member }, character.MemberNumber);
         }
         return;
     }
@@ -181,7 +181,7 @@ function browse(): void {
 function removeRow(row: RoleRow): void {
     if (!local) {
         if (character) {
-            SendBCPMessage({
+            SendBCSMessage({
                 message: "RoleCommand",
                 action: "revoke",
                 role: wireKey(row.role as AssignableRole),
@@ -243,7 +243,7 @@ function setAddRole(event: Event): void {
                 <button
                     v-if="local && typeof row.role === 'string'"
                     class="w-52 truncate rounded bg-surface px-2 py-1 text-left text-accent hover:bg-surface-hover"
-                    style="border: 1px solid var(--bcp-border);"
+                    style="border: 1px solid var(--bcs-border);"
                     title="Configure this role's permission grants"
                     @click="openCustomRole(row.role)"
                 >{{ roleLabel(row.role) }}</button>
@@ -260,7 +260,7 @@ function setAddRole(event: Event): void {
             </div>
         </div>
 
-        <div v-if="canAssign" class="flex flex-wrap items-center gap-2 border-t pt-3" style="border-color: var(--bcp-border);">
+        <div v-if="canAssign" class="flex flex-wrap items-center gap-2 border-t pt-3" style="border-color: var(--bcs-border);">
             <span>Add:</span>
             <select :value="roleKey(addRole)" @change="setAddRole($event)">
                 <option v-for="role in assignable" :key="roleKey(role)" :value="roleKey(role)">{{ roleLabel(role) }}</option>
@@ -272,12 +272,12 @@ function setAddRole(event: Event): void {
             >
             <button
                 class="rounded-lg bg-surface px-3 py-1.5 hover:bg-surface-hover"
-                style="border: 1px solid var(--bcp-border);"
+                style="border: 1px solid var(--bcs-border);"
                 @click="addFromInput()"
             >Add</button>
             <button
                 class="rounded-lg bg-surface px-3 py-1.5 hover:bg-surface-hover"
-                style="border: 1px solid var(--bcp-border);"
+                style="border: 1px solid var(--bcs-border);"
                 title="Pick from room, friends and relationships"
                 @click="browse()"
             >Browse...</button>
@@ -290,13 +290,13 @@ function setAddRole(event: Event): void {
                 >
                 <button
                     class="rounded-lg bg-surface px-3 py-1.5 hover:bg-surface-hover"
-                    style="border: 1px solid var(--bcp-border);"
+                    style="border: 1px solid var(--bcs-border);"
                     title="Create a custom role: a bundle of permission grants"
                     @click="createRole()"
                 >Create role</button>
             </template>
         </div>
-        <p v-else class="border-t px-3 pt-2 text-sm text-fg-dim" style="border-color: var(--bcp-border);">
+        <p v-else class="border-t px-3 pt-2 text-sm text-fg-dim" style="border-color: var(--bcs-border);">
             {{ canRevoke ? "You may remove assignments but not add new ones." : "You do not have permission to manage roles; viewing only." }}
         </p>
         <p v-if="createError" class="px-3 text-sm" style="color: #e05252;">

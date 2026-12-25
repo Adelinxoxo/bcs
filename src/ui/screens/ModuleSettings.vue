@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, inject, onMounted } from "vue";
 import { PICKER_KEY } from "@/ui/picker";
-import { bcpCharacter, useBcpVersion, useNow } from "@/ui/composables";
+import { bcsCharacter, useBcsVersion, useNow } from "@/ui/composables";
 import SettingRow from "@/ui/components/SettingRow.vue";
 import { membersValue } from "@/system/gui/Settings";
-import { SendBCPMessage } from "@/utils/Messaging";
+import { SendBCSMessage } from "@/utils/Messaging";
 import type { AnySetting } from "@/system/gui/Settings";
 import type Authority from "@/modules/Authority";
 import type DataSync from "@/modules/DataSync";
@@ -12,10 +12,10 @@ import type Pet from "@/modules/Pet";
 
 const props = defineProps<{ slug: string; member?: number }>();
 const picker = inject(PICKER_KEY)!;
-const { version, touch, core } = useBcpVersion();
+const { version, touch, core } = useBcsVersion();
 const now = useNow();
 const module = core.ModuleManager.getModule(props.slug);
-const character = bcpCharacter(props.member);
+const character = bcsCharacter(props.member);
 const remote = props.member !== undefined;
 
 const settings = computed(() => module?.Settings ?? []);
@@ -70,7 +70,7 @@ const canEdit = computed(() => {
 function value(setting: AnySetting): unknown {
     version.value;
     if (remote) {
-        return character?.BCPData?.[props.slug]?.[setting.name] ?? setting.default;
+        return character?.BCSData?.[props.slug]?.[setting.name] ?? setting.default;
     }
     return module?.getSetting(setting.name);
 }
@@ -87,7 +87,7 @@ function set(setting: AnySetting, newValue: unknown): void {
     }
     if (remote) {
         // No optimistic write; the target's fresh view/broadcast updates us
-        SendBCPMessage({
+        SendBCSMessage({
             message: "SettingCommand",
             module: props.slug,
             name: setting.name,
@@ -151,7 +151,7 @@ function factoryReset(): void {
                 v-for="group in groups"
                 :key="group.title"
                 class="mb-5 break-inside-avoid rounded-lg p-2"
-                style="border: 1px solid var(--bcp-border);"
+                style="border: 1px solid var(--bcs-border);"
             >
                 <h3 v-if="group.title" class="px-3 pb-1 pt-1 font-semibold text-accent">{{ group.title }}</h3>
                 <SettingRow
@@ -180,9 +180,9 @@ function factoryReset(): void {
         <div v-if="isPetModule" class="mt-3 flex justify-start px-3">
             <button
                 class="rounded-lg bg-surface px-4 py-2 hover:bg-surface-hover disabled:opacity-50"
-                style="border: 1px solid var(--bcp-border);"
+                style="border: 1px solid var(--bcs-border);"
                 :disabled="!canEdit"
-                title="Top every need back up to 100% (/bcp pet refill works too)"
+                title="Top every need back up to 100% (/bcs pet refill works too)"
                 @click="refillPet()"
             >Refill all stats</button>
         </div>
@@ -194,10 +194,10 @@ function factoryReset(): void {
                     : 'background: rgba(224,82,82,0.12); border: 1px solid #e05252; color: #e05252;'"
                 :disabled="!canFactoryReset"
                 :title="canFactoryReset
-                    ? 'Factory reset - wipes every BC+ setting, rule, curse, role and log entry, then reloads'
-                    : 'Disabled - your collar is welded'"
+                    ? 'Factory reset - wipes every BCS setting, rule, curse, role and log entry, then reloads'
+                    : 'Disabled while your collar is welded or your owner has locked rules'"
                 @click="factoryReset()"
-            >{{ now < resetArmedUntil ? "Confirm reset" : "Reset BC+" }}</button>
+            >{{ now < resetArmedUntil ? "Confirm reset" : "Reset BCS" }}</button>
         </div>
         <p v-if="remote && !canEdit" class="mt-3 px-3 text-sm text-fg-dim">
             {{ module.Config.PublicData

@@ -1,6 +1,6 @@
 /**
  * Type declarations for the public BCX API exposed on `window.bcx`.
- * Based on BCX's published API surface; BC+ only depends on the generic parts
+ * Based on BCX's published API surface; BCS only depends on the generic parts
  * (no full BCX rule declarations), so rule ids are plain strings here.
  */
 

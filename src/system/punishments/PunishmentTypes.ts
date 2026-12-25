@@ -6,7 +6,7 @@ import type { Originator } from "@/system/module/ModuleTypes";
  * rule with punishments attached is broken. Two kinds:
  * - item: an item (captured from the worn state, like curses) is applied and
  *   enforced for the duration - struggling out just brings it back.
- * - rule: another BC+ rule is forced active, enforced and unconditional for
+ * - rule: another BCS rule is forced active, enforced and unconditional for
  *   the duration, then returns to its previous state.
  */
 export interface PunishmentDefinition {
@@ -22,7 +22,7 @@ export interface PunishmentDefinition {
     item?: CurseItemSpec;
     /** item kind: lock asset applied on the item ("" = none) */
     lock?: string;
-    /** rule kind: the BC+ rule id that gets forced */
+    /** rule kind: the BCS rule id that gets forced */
     rule?: string;
     addedBy?: Originator;
 }

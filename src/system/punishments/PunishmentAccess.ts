@@ -1,8 +1,8 @@
 import { ActivePunishment, PunishmentDefinition } from "@/system/punishments/PunishmentTypes";
-import { SendBCPMessage } from "@/utils/Messaging";
+import { SendBCSMessage } from "@/utils/Messaging";
 import type Punishments from "@/modules/Punishments";
 import type Authority from "@/modules/Authority";
-import type { BCPlusCharacter } from "@/utils/BCPlusCharacter";
+import type { BCSCharacter } from "@/utils/BCSCharacter";
 
 /**
  * Uniform interface for the punishments screens: the player's own (local,
@@ -103,16 +103,16 @@ export class RemotePunishmentAccess implements PunishmentAccess {
 
     constructor(
         private readonly authority: Authority | undefined,
-        private readonly character: BCPlusCharacter,
+        private readonly character: BCSCharacter,
     ) {}
 
     definitions(): Record<string, PunishmentDefinition> {
-        const mirror = this.character.BCPData?.["punishments"];
+        const mirror = this.character.BCSData?.["punishments"];
         return (mirror?.["punishments"] ?? {}) as Record<string, PunishmentDefinition>;
     }
 
     active(): Record<string, ActivePunishment> {
-        const mirror = this.character.BCPData?.["punishments"];
+        const mirror = this.character.BCSData?.["punishments"];
         return (mirror?.["active"] ?? {}) as Record<string, ActivePunishment>;
     }
 
@@ -169,7 +169,7 @@ export class RemotePunishmentAccess implements PunishmentAccess {
     }
 
     private send(action: string, id?: string, value?: unknown): void {
-        SendBCPMessage({
+        SendBCSMessage({
             message: "PunishmentCommand",
             action,
             id,

@@ -56,4 +56,4 @@ export class PickerService {
     }
 }
 
-export const PICKER_KEY: InjectionKey<PickerService> = Symbol("bcp-picker");
+export const PICKER_KEY: InjectionKey<PickerService> = Symbol("bcs-picker");

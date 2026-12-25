@@ -1,17 +1,17 @@
 import menuIcon from "@/assets/icons/welding.png";
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig } from "@/system/module/ModuleTypes";
-import { BCPLUS_AUTHOR, BCPLUS_VERSION } from "@/system/Constants";
+import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
 import { err } from "@/system/Console";
 import {
-    BCPMessageContent,
-    BCPNotifyPlayer,
+    BCSMessageContent,
+    BCSNotifyPlayer,
     FindCharacterInRoom,
     SafeReasonSuffix,
     SendAction,
-    SendBCPMessage,
+    SendBCSMessage,
 } from "@/utils/Messaging";
-import { getChatroomCharacter } from "@/utils/BCPlusCharacter";
+import { getChatroomCharacter } from "@/utils/BCSCharacter";
 import type Rules from "@/modules/Rules";
 import type Logging from "@/modules/Logging";
 
@@ -66,21 +66,21 @@ export interface WeldCeremony {
  * and only the owner releasing the sub in BC itself undoes it.
  *
  * The ceremony always runs and validates on the SUB's client - requesters
- * are never trusted. The owner and witness do not need BC+: they can accept
- * by whispering "!bcp accept" to the sub.
+ * are never trusted. The owner and witness do not need BCS: they can accept
+ * by whispering "!bcs accept" to the sub.
  */
 export default class Welding extends ModuleInstance {
 
     protected readonly SystemConfig: ModuleConfig = {
         Name: "Welding",
-        Version: BCPLUS_VERSION,
-        Author: BCPLUS_AUTHOR,
+        Version: BCS_VERSION,
+        Author: BCS_AUTHOR,
         Description: "Weld your collar shut - permanently",
         Active: true,
         Icon: menuIcon,
         HoverText: "Welding locks your BC ownership beyond change: vetted by your owner, you and "
             + "a witness, undone only by your owner releasing you. Read the page carefully "
-            + "before starting - this is meant to be as close to permanent as BC+ can make it.",
+            + "before starting - this is meant to be as close to permanent as BCS can make it.",
         PublicData: true,
         Reference: "welding",
         MenuString: "Welding",
@@ -151,9 +151,9 @@ export default class Welding extends ModuleInstance {
         this.addSyncListener("WeldCommand", (sender, content) => this.onWeldCommand(sender, content));
         this.addSyncListener("WeldCommandResult", (sender, content) => {
             if (content.ok === false) {
-                BCPNotifyPlayer(`${sender.Name} could not apply the welding action${SafeReasonSuffix(content.reason)}`);
+                BCSNotifyPlayer(`${sender.Name} could not apply the welding action${SafeReasonSuffix(content.reason)}`);
             } else {
-                BCPNotifyPlayer(`Welding action accepted by ${sender.Name}.`);
+                BCSNotifyPlayer(`Welding action accepted by ${sender.Name}.`);
             }
         });
         this.addSyncListener("WeldInvite", (sender, content) => {
@@ -165,11 +165,11 @@ export default class Welding extends ModuleInstance {
                 name: sender.Name,
                 deadline: typeof content.deadline === "number" ? content.deadline : Date.now() + CEREMONY_MS,
             };
-            BCPNotifyPlayer(`${sender.Name} (#${sender.MemberNumber}) asks you to take part in welding their collar. `
-                + "Accept with /bcp accept, or on their BC+ Welding page.");
+            BCSNotifyPlayer(`${sender.Name} (#${sender.MemberNumber}) asks you to take part in welding their collar. `
+                + "Accept with /bcs accept, or on their BCS Welding page.");
         });
 
-        // Whisper interface so the owner and witness need no BC+ at all.
+        // Whisper interface so the owner and witness need no BCS at all.
         // Priority 11: ABOVE BCX's whisper-command hook (9), which swallows
         // every "!" whisper it does not know and replies "Unknown command" -
         // weld whispers must be consumed before BCX ever sees them.
@@ -240,12 +240,12 @@ export default class Welding extends ModuleInstance {
 
         if (initiator === sub) {
             this.inviteParticipant(owner, `${subName} has initiated the welding of their collar. `
-                + `Accept within 10 minutes by whispering "!bcp accept" to ${subName}.`);
-            BCPNotifyPlayer(`Welding initiated - your owner ${ownership.Name} has been asked to accept. `
+                + `Accept within 10 minutes by whispering "!bcs accept" to ${subName}.`);
+            BCSNotifyPlayer(`Welding initiated - your owner ${ownership.Name} has been asked to accept. `
                 + "Now choose a witness: a BC friend of yours in this room.");
         } else {
-            BCPNotifyPlayer(`Your owner ${ownership.Name} has initiated the welding of your collar! `
-                + "Accept on the Welding page or with /bcp accept, and choose a witness: "
+            BCSNotifyPlayer(`Your owner ${ownership.Name} has initiated the welding of your collar! `
+                + "Accept on the Welding page or with /bcs accept, and choose a witness: "
                 + "a BC friend of yours in this room.");
         }
         this.log(`Welding initiated by ${initiator === sub ? subName : ownership.Name} (#${initiator})`);
@@ -275,8 +275,8 @@ export default class Welding extends ModuleInstance {
         ceremony.witness = member;
         ceremony.witnessName = character.Name;
         this.inviteParticipant(member, `${ceremony.subName} asks you to witness the welding of their collar. `
-            + `Accept within the time window by whispering "!bcp accept" to ${ceremony.subName}.`);
-        BCPNotifyPlayer(`${character.Name} (#${member}) has been asked to witness the welding.`);
+            + `Accept within the time window by whispering "!bcs accept" to ${ceremony.subName}.`);
+        BCSNotifyPlayer(`${character.Name} (#${member}) has been asked to witness the welding.`);
         this.log(`${character.Name} (#${member}) was chosen as the welding witness`);
         return true;
     }
@@ -300,7 +300,7 @@ export default class Welding extends ModuleInstance {
         ceremony.accepted.push(member);
         const name = member === ceremony.owner ? ceremony.ownerName
             : member === ceremony.sub ? ceremony.subName : (ceremony.witnessName ?? "?");
-        BCPNotifyPlayer(`${name} (#${member}) accepted the welding (${ceremony.accepted.length}/3).`);
+        BCSNotifyPlayer(`${name} (#${member}) accepted the welding (${ceremony.accepted.length}/3).`);
         this.log(`${name} (#${member}) accepted the welding (${ceremony.accepted.length}/3)`);
         this.tryComplete();
         return true;
@@ -318,12 +318,12 @@ export default class Welding extends ModuleInstance {
         const name = member === ceremony.owner ? ceremony.ownerName
             : member === ceremony.sub ? ceremony.subName : (ceremony.witnessName ?? "?");
         this.Data.ceremony = null;
-        BCPNotifyPlayer(`${name} (#${member}) declined - the welding will not happen.`);
+        BCSNotifyPlayer(`${name} (#${member}) declined - the welding will not happen.`);
         for (const other of [ceremony.owner, ceremony.witness]) {
             if (other !== null && other !== member) {
                 const character = FindCharacterInRoom(other, { MemberNumber: true, Nickname: false, Name: false });
                 if (character) {
-                    SendAction(`BC+: ${name} declined the welding of ${ceremony.subName}'s collar - it will not happen.`, character);
+                    SendAction(`BCS: ${name} declined the welding of ${ceremony.subName}'s collar - it will not happen.`, character);
                 }
             }
         }
@@ -339,7 +339,7 @@ export default class Welding extends ModuleInstance {
             return this.accept(self);
         }
         if (this.pendingInvite && Date.now() < this.pendingInvite.deadline) {
-            SendBCPMessage({ message: "WeldCommand", action: "accept" }, this.pendingInvite.sub);
+            SendBCSMessage({ message: "WeldCommand", action: "accept" }, this.pendingInvite.sub);
             return true;
         }
         return "no welding request is waiting for you";
@@ -351,7 +351,7 @@ export default class Welding extends ModuleInstance {
             return this.decline(Player.MemberNumber ?? -1);
         }
         if (this.pendingInvite && Date.now() < this.pendingInvite.deadline) {
-            SendBCPMessage({ message: "WeldCommand", action: "decline" }, this.pendingInvite.sub);
+            SendBCSMessage({ message: "WeldCommand", action: "decline" }, this.pendingInvite.sub);
             this.pendingInvite = null;
             return true;
         }
@@ -375,12 +375,12 @@ export default class Welding extends ModuleInstance {
         const ownership = Player.Ownership;
         if (!ownership || ownership.MemberNumber !== ceremony.owner || ownership.Stage !== 1) {
             this.Data.ceremony = null;
-            BCPNotifyPlayer("The welding failed - the ownership changed during the ceremony.");
+            BCSNotifyPlayer("The welding failed - the ownership changed during the ceremony.");
             return;
         }
         if (!Player.FriendList?.includes(ceremony.witness)) {
             this.Data.ceremony = null;
-            BCPNotifyPlayer("The welding failed - the witness is no longer one of your BC friends.");
+            BCSNotifyPlayer("The welding failed - the witness is no longer one of your BC friends.");
             return;
         }
         for (const member of [ceremony.owner, ceremony.witness]) {
@@ -403,8 +403,8 @@ export default class Welding extends ModuleInstance {
 
         SendAction(`${ceremony.subName}'s collar has been welded shut by ${ceremony.ownerName}, `
             + `witnessed by ${ceremony.witnessName}. What has been welded cannot be unlocked.`);
-        BCPNotifyPlayer("Your collar is welded shut. The owner-protection rule is locked, and the "
-            + "BC+ factory reset is disabled. Only your owner releasing you undoes this.");
+        BCSNotifyPlayer("Your collar is welded shut. The owner-protection rule is locked, and the "
+            + "BCS factory reset is disabled. Only your owner releasing you undoes this.");
         this.log(`Collar welded to ${ceremony.ownerName} (#${ceremony.owner}), `
             + `witnessed by ${ceremony.witnessName} (#${ceremony.witness})`);
     }
@@ -429,7 +429,7 @@ export default class Welding extends ModuleInstance {
 
     /** DEV builds only: backdates the weld so anniversaries and the day count can be tested. */
     devSetWeldAge(days: number): boolean {
-        if (!BCP_DEV_ENV || !this.isWelded()) {
+        if (!BCS_DEV_ENV || !this.isWelded()) {
             return false;
         }
         this.Data.weldedAt = Date.now() - days * DAY_MS;
@@ -439,7 +439,7 @@ export default class Welding extends ModuleInstance {
 
     /** DEV builds only: breaks the weld directly, for testing the full cycle. */
     devUnweld(): boolean {
-        if (!BCP_DEV_ENV || !this.isWelded()) {
+        if (!BCS_DEV_ENV || !this.isWelded()) {
             return false;
         }
         this.dissolveWeld();
@@ -456,7 +456,7 @@ export default class Welding extends ModuleInstance {
         this.Data.weldWitnessName = null;
         this.Data.weldedAt = null;
         this.Data.anniversaryYears = 0;
-        BCPNotifyPlayer(`${ownerName} has released you - the weld on your collar is undone. `
+        BCSNotifyPlayer(`${ownerName} has released you - the weld on your collar is undone. `
             + "The owner-protection rule stays active but is no longer locked.");
         this.log(`The weld dissolved - released by ${ownerName}`);
     }
@@ -466,7 +466,7 @@ export default class Welding extends ModuleInstance {
         if (ceremony) {
             if (Date.now() > ceremony.deadline) {
                 this.Data.ceremony = null;
-                BCPNotifyPlayer("The welding request expired - not everyone accepted within 10 minutes.");
+                BCSNotifyPlayer("The welding request expired - not everyone accepted within 10 minutes.");
                 this.log("Welding expired - not everyone accepted in time");
             } else {
                 this.tryComplete();
@@ -528,10 +528,10 @@ export default class Welding extends ModuleInstance {
             this.Data.anniversaryYears = years;
             SendAction(`Today marks ${label} since ${Player.Nickname || Player.Name}'s collar `
                 + `was welded shut by ${ownerName}.`);
-            BCPNotifyPlayer(`Weld anniversary: ${label} today. The room has been told.`);
+            BCSNotifyPlayer(`Weld anniversary: ${label} today. The room has been told.`);
         } else {
             this.Data.anniversaryYears = years;
-            BCPNotifyPlayer(`Your weld anniversary passed on ${anniversary.toLocaleDateString()} - `
+            BCSNotifyPlayer(`Your weld anniversary passed on ${anniversary.toLocaleDateString()} - `
                 + `${label} welded to ${ownerName}.`);
         }
         this.log(`Weld anniversary: ${label} since the collar was welded by ${ownerName}`);
@@ -539,25 +539,25 @@ export default class Welding extends ModuleInstance {
 
     // --- Remote interfaces ---
 
-    /** Notifies a participant: BC+ users get a proper invite, others a whispered action line. */
+    /** Notifies a participant: BCS users get a proper invite, others a whispered action line. */
     private inviteParticipant(member: number, actionText: string): void {
         const ceremony = this.Ceremony;
-        // Gate on the synced welding category, not BC+ presence: a BC+ build
+        // Gate on the synced welding category, not BCS presence: a BCS build
         // without the Welding module (older release) would drop the hidden
         // WeldInvite silently and the participant would never learn of it
         const peer = getChatroomCharacter(member);
-        if (peer?.BCPVersion && peer.BCPData?.["welding"] !== undefined) {
-            SendBCPMessage({ message: "WeldInvite", deadline: ceremony?.deadline }, member);
+        if (peer?.BCSVersion && peer.BCSData?.["welding"] !== undefined) {
+            SendBCSMessage({ message: "WeldInvite", deadline: ceremony?.deadline }, member);
             return;
         }
         const character = FindCharacterInRoom(member, { MemberNumber: true, Nickname: false, Name: false });
         if (character) {
-            SendAction(`BC+: ${actionText}`, character);
+            SendAction(`BCS: ${actionText}`, character);
         }
     }
 
-    /** Remote init/accept/decline from BC+ clients - identity-validated HERE. */
-    private onWeldCommand(sender: Character, content: BCPMessageContent): void {
+    /** Remote init/accept/decline from BCS clients - identity-validated HERE. */
+    private onWeldCommand(sender: Character, content: BCSMessageContent): void {
         const senderNumber = sender.MemberNumber;
         if (typeof senderNumber !== "number") {
             return;
@@ -572,14 +572,14 @@ export default class Welding extends ModuleInstance {
         } else {
             result = "invalid command";
         }
-        SendBCPMessage({
+        SendBCSMessage({
             message: "WeldCommandResult",
             ok: result === true,
             reason: result === true ? undefined : result,
         }, senderNumber);
     }
 
-    /** Whispered "!bcp weld/accept/decline" - works without the sender running BC+. */
+    /** Whispered "!bcs weld/accept/decline" - works without the sender running BCS. */
     /** Returns true when the message was a weld whisper and has been handled. */
     private onWhisper(data: ServerChatRoomMessage): boolean {
         if (data.Type !== "Whisper" || typeof data.Content !== "string" || typeof data.Sender !== "number"
@@ -590,7 +590,7 @@ export default class Welding extends ModuleInstance {
         if (text.startsWith("(")) {
             text = text.replace(/^\(+/, "").replace(/\)+$/, "").trim();
         }
-        const match = /^!bcp\b\s*(\S*)/i.exec(text);
+        const match = /^!bcs\b\s*(\S*)/i.exec(text);
         const commandId = (match?.[1] ?? "").toLocaleLowerCase();
         if (!WELD_WHISPER_COMMANDS.includes(commandId)) {
             return false;
@@ -612,7 +612,7 @@ export default class Welding extends ModuleInstance {
             result = this.decline(data.Sender);
             done = "The welding is called off.";
         }
-        SendAction(`BC+: ${result === true ? done : `That did not work: ${result}.`}`, sender);
+        SendAction(`BCS: ${result === true ? done : `That did not work: ${result}.`}`, sender);
         return true;
     }
 

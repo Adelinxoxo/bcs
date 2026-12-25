@@ -3,13 +3,13 @@ import type { App as VueApp } from "vue";
 import App from "@/ui/App.vue";
 import tokensCss from "@/ui/tokens.css";
 import tailwindCss from "@/ui/generated/tailwind.css";
-import { BCPLUS_KEY, NAV_KEY, Navigator, WINDOW_KEY } from "@/ui/nav";
+import { BCS_KEY, NAV_KEY, Navigator, WINDOW_KEY } from "@/ui/nav";
 import type { NavEntry } from "@/ui/nav";
 import { handleModalEscape } from "@/ui/modal-escape";
 import { modalOpen } from "@/gui/Modal";
-import { BCPLUS_STORAGE } from "@/system/Constants";
+import { BCS_STORAGE } from "@/system/Constants";
 import { debug } from "@/system/Console";
-import type { BCPlus } from "@/index";
+import type { BCS } from "@/index";
 import type Core from "@/modules/Core";
 
 interface WindowRect {
@@ -24,7 +24,7 @@ const MIN_H = 400;
 const TITLE_BAR_H = 44;
 
 /**
- * The BC+ DOM window: a fixed-position host with a shadow root (BC's global
+ * The BCS DOM window: a fixed-position host with a shadow root (BC's global
  * CSS cannot reach in, ours cannot leak out; Themed's --tmd-* custom
  * properties still inherit through) mounting the Vue app. Draggable,
  * natively resizable, minimizable, maximizable; size and position persist
@@ -45,10 +45,10 @@ export class UIWindow {
     readonly minimized = ref(false);
     readonly maximized = ref(false);
 
-    /** Member number whose BC+ this window shows; null = the player's own. */
+    /** Member number whose BCS this window shows; null = the player's own. */
     private viewingMember: number | null = null;
 
-    constructor(private readonly core: BCPlus) {}
+    constructor(private readonly core: BCS) {}
 
     get isOpen(): boolean {
         return this.host !== null;
@@ -73,7 +73,7 @@ export class UIWindow {
         }
         this.viewingMember = member ?? null;
         const host = document.createElement("div");
-        host.id = "BCPUIWindow";
+        host.id = "BCSUIWindow";
         const rect = this.clampRect(this.loadRect());
         Object.assign(host.style, {
             position: "fixed",
@@ -112,7 +112,7 @@ export class UIWindow {
         // Esc works from ANYWHERE while the window is open, not only when
         // focus already sits inside it: back one screen, close from the
         // main menu. Document capture so it runs before BC's own handlers;
-        // BC+ DOM dialogs keep their own Esc handling, and a minimized
+        // BCS DOM dialogs keep their own Esc handling, and a minimized
         // window leaves the key to BC.
         this.escListener = (event: KeyboardEvent): void => {
             if (event.key !== "Escape" || this.minimized.value || modalOpen()) {
@@ -133,7 +133,7 @@ export class UIWindow {
 
         this.nav = new Navigator();
         this.vueApp = createApp(App);
-        this.vueApp.provide(BCPLUS_KEY, this.core);
+        this.vueApp.provide(BCS_KEY, this.core);
         this.vueApp.provide(NAV_KEY, this.nav);
         this.vueApp.provide(WINDOW_KEY, this);
         this.vueApp.mount(mount);
@@ -147,7 +147,7 @@ export class UIWindow {
         if (!floating) {
             this.toggleMaximize();
         }
-        debug("BC+ window opened");
+        debug("BCS window opened");
     }
 
     /**
@@ -191,7 +191,7 @@ export class UIWindow {
         this.nav = null;
         this.host.remove();
         this.host = null;
-        debug("BC+ window closed");
+        debug("BCS window closed");
     }
 
     /** Opens the own-view window directly on a specific screen (on top of the menu). */
@@ -219,15 +219,15 @@ export class UIWindow {
     /** Applies the light/dark fallback (Themed's palette wins regardless). */
     applyTheme(): void {
         const theme = this.core.ModuleManager.getModule<Core>("core")?.getSetting<string>("uiTheme");
-        this.host?.classList.toggle("bcp-light", theme === "Light");
+        this.host?.classList.toggle("bcs-light", theme === "Light");
         this.ensureReadableTokens();
     }
 
     /**
      * Themed accents are often canvas button-fill colors - far too dark to
      * read as text on our surfaces. Measure the effective palette and derive
-     * a contrast-assured text accent (--bcp-accent-fg) plus the right text
-     * color for accent-filled buttons (--bcp-on-accent).
+     * a contrast-assured text accent (--bcs-accent-fg) plus the right text
+     * color for accent-filled buttons (--bcs-on-accent).
      */
     private ensureReadableTokens(): void {
         const host = this.host;
@@ -246,8 +246,8 @@ export class UIWindow {
                 return match ? [Number(match[1]), Number(match[2]), Number(match[3])] : null;
             };
             const styles = getComputedStyle(host);
-            const accent = parse(styles.getPropertyValue("--bcp-accent"));
-            const surface = parse(styles.getPropertyValue("--bcp-surface"));
+            const accent = parse(styles.getPropertyValue("--bcs-accent"));
+            const surface = parse(styles.getPropertyValue("--bcs-surface"));
             probe.remove();
             if (!accent || !surface) {
                 return;
@@ -274,9 +274,9 @@ export class UIWindow {
             for (let t = 0.1; contrast(accentFg, surface) < 4.5 && t <= 0.95; t += 0.1) {
                 accentFg = mix(accent, towards, t);
             }
-            host.style.setProperty("--bcp-accent-fg", `rgb(${accentFg.join(",")})`);
-            const onAccent = contrast(accent, [255, 255, 255]) >= contrast(accent, [22, 18, 28]) ? "#ffffff" : "#16121c";
-            host.style.setProperty("--bcp-on-accent", onAccent);
+            host.style.setProperty("--bcs-accent-fg", `rgb(${accentFg.join(",")})`);
+            const onAccent = contrast(accent, [255, 255, 255]) >= contrast(accent, [22, 18, 28]) ? "#ffffff" : "#141213";
+            host.style.setProperty("--bcs-on-accent", onAccent);
         } catch {
             // The CSS defaults stay in place - readable for our own palette
         }
@@ -360,7 +360,7 @@ export class UIWindow {
     // -------------------------------------------------------- Persistence
 
     private rectKey(): string {
-        return `${BCPLUS_STORAGE}_${Player.MemberNumber}_UIWindow`;
+        return `${BCS_STORAGE}_${Player.MemberNumber}_UIWindow`;
     }
 
     private currentRect(): WindowRect {

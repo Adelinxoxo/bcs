@@ -1,10 +1,10 @@
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig, PermissionDefinition } from "@/system/module/ModuleTypes";
 import { Role } from "@/system/Roles";
-import { BCPLUS_AUTHOR, BCPLUS_SHORT_NAME, BCPLUS_VERSION } from "@/system/Constants";
+import { BCS_AUTHOR, BCS_SHORT_NAME, BCS_VERSION } from "@/system/Constants";
 import { UIWindow } from "@/ui/Shell";
-import { BCPlusCharacter, getChatroomCharacter } from "@/utils/BCPlusCharacter";
-import { BCPNotifyPlayer, MemberNumberToName } from "@/utils/Messaging";
+import { BCSCharacter, getChatroomCharacter } from "@/utils/BCSCharacter";
+import { BCSNotifyPlayer, MemberNumberToName } from "@/utils/Messaging";
 import { RemoteRuleAccess, discardPendingRuleEdits, pendingRuleEditCounts } from "@/system/rules/RuleAccess";
 import { modalChoice } from "@/gui/Modal";
 import type Rules from "@/modules/Rules";
@@ -13,12 +13,12 @@ import type Authority from "@/modules/Authority";
 import type Core from "@/modules/Core";
 import type Welding from "@/modules/Welding";
 import { describeWeldLine } from "@/modules/Welding";
-import appLogo from "@/images/icon90.png";
+import appLogo from "@/images/logo.svg";
 import RoomsView from "@/ui/screens/RoomsView.vue";
 
 /**
- * Owns the in-club GUI entry points: the BC+ button and weld line on the
- * information sheet, and the BC+ window (the Vue app in UIWindow) they open.
+ * Owns the in-club GUI entry points: the BCS button and weld line on the
+ * information sheet, and the BCS window (the Vue app in UIWindow) they open.
  * The window starts floating or maximized per the modal-mode preference.
  */
 export class GUI extends ModuleInstance {
@@ -41,9 +41,9 @@ export class GUI extends ModuleInstance {
 
     protected readonly SystemConfig: ModuleConfig = {
         Name: "GUI",
-        Version: BCPLUS_VERSION,
-        Author: BCPLUS_AUTHOR,
-        Description: "BC+ menus and screens",
+        Version: BCS_VERSION,
+        Author: BCS_AUTHOR,
+        Description: "BCS menus and screens",
         Active: true,
         Icon: "",
         HoverText: "",
@@ -54,13 +54,13 @@ export class GUI extends ModuleInstance {
     override get Permissions(): PermissionDefinition[] {
         return [{
             id: "gui.view",
-            label: "View my BC+ settings",
+            label: "View my BCS settings",
             defaultRole: Role.Friend,
             defaultSelf: true,
         }];
     }
 
-    /** Opens (or focuses) the BC+ window - own BC+, or another member's. */
+    /** Opens (or focuses) the BCS window - own BCS, or another member's. */
     openWindow(member?: number): void {
         if (!this.uiWindow) {
             this.uiWindow = new UIWindow(this.Core);
@@ -96,7 +96,7 @@ export class GUI extends ModuleInstance {
         return true;
     }
 
-    /** Opens the own main menu, for /bcp menu. False when hardcore blocks it. */
+    /** Opens the own main menu, for /bcs menu. False when hardcore blocks it. */
     openModalMenu(): boolean {
         if (this.hardcoreSelfBlocked()) {
             return false;
@@ -106,7 +106,7 @@ export class GUI extends ModuleInstance {
     }
 
     /**
-     * Opens another member's BC+ menu by number (the /bcp menu <number>
+     * Opens another member's BCS menu by number (the /bcs menu <number>
      * path) - same gates as clicking the info-sheet button. Returns an
      * error to show, or null when the window opened.
      */
@@ -118,8 +118,8 @@ export class GUI extends ModuleInstance {
         if (character.isPlayer()) {
             return this.openModalMenu() ? null : "your hands are bound (hardcore mode)";
         }
-        if (character.BCPVersion === null) {
-            return "they do not run BC+";
+        if (character.BCSVersion === null) {
+            return "they do not run BCS";
         }
         const reason = this.remoteViewBlockReason(character);
         if (reason !== null) {
@@ -147,19 +147,19 @@ export class GUI extends ModuleInstance {
         this.uiWindow?.applyTheme();
     }
 
-    /** Hardcore option 1: the player's own BC+ refuses to open while bound. */
+    /** Hardcore option 1: the player's own BCS refuses to open while bound. */
     private hardcoreSelfBlocked(): boolean {
         return this.ModuleManager.getModule<Core>("core")?.hardcoreSelfBlocked() === true;
     }
 
     /**
-     * Why a remote character's BC+ may not be opened (or stay open) right
+     * Why a remote character's BCS may not be opened (or stay open) right
      * now, or null. The hardcore part is a courtesy: it reads the target's
      * broadcast effective flag so bound people see a locked door instead of
      * NACKs - the real wall is the target-side command validation.
      */
-    private remoteViewBlockReason(character: BCPlusCharacter): string | null {
-        if (character.BCPData?.["hardcore"]?.["others"] === true && !Player.CanInteract()) {
+    private remoteViewBlockReason(character: BCSCharacter): string | null {
+        if (character.BCSData?.["hardcore"]?.["others"] === true && !Player.CanInteract()) {
             return "your hands are bound";
         }
         const authority = this.ModuleManager.getModule<Authority>("authority");
@@ -171,7 +171,7 @@ export class GUI extends ModuleInstance {
 
     /**
      * Live re-check of the open window: getting tied with your own view open
-     * must close it (or "open BC+ before the scene" would sidestep the
+     * must close it (or "open BCS before the scene" would sidestep the
      * hardcore block), and a remote view closes when access is lost mid-look
      * (you got bound under their hardcore setting, or your view permission
      * was revoked).
@@ -187,7 +187,7 @@ export class GUI extends ModuleInstance {
             : this.remoteViewBlockReason(target);
         if (reason !== null) {
             this.uiWindow.close();
-            BCPNotifyPlayer(`BC+ closed - ${reason}.`);
+            BCSNotifyPlayer(`BCS closed - ${reason}.`);
         }
     }
 
@@ -195,7 +195,7 @@ export class GUI extends ModuleInstance {
     private floatButton: HTMLDivElement | null = null;
 
     /**
-     * Creates or removes the optional floating BC+ button per the Core
+     * Creates or removes the optional floating BCS button per the Core
      * setting - a draggable DOM overlay that opens the window without going
      * through the profile sheet. Position persists per member and device.
      */
@@ -210,10 +210,10 @@ export class GUI extends ModuleInstance {
             return;
         }
         const SIZE = 52;
-        const key = `BCP_${Player.MemberNumber}_FloatButton`;
+        const key = `BCS_${Player.MemberNumber}_FloatButton`;
         const button = document.createElement("div");
-        button.id = "BCPFloatButton";
-        button.title = "BC+ (drag to move)";
+        button.id = "BCSFloatButton";
+        button.title = "BCS (drag to move)";
         let x = window.innerWidth - SIZE - 16;
         let y = Math.round(window.innerHeight * 0.35);
         try {
@@ -237,8 +237,8 @@ export class GUI extends ModuleInstance {
             height: `${SIZE}px`,
             zIndex: "9990",
             borderRadius: "50%",
-            background: `#241c2e url(${JSON.stringify(appLogo)}) center / 78% no-repeat`,
-            border: "2px solid #8469b6",
+            background: `#211c1e url(${JSON.stringify(appLogo)}) center / 78% no-repeat`,
+            border: "2px solid #a83a48",
             boxShadow: "0 4px 14px rgba(0, 0, 0, 0.45)",
             cursor: "pointer",
             touchAction: "none",
@@ -274,7 +274,7 @@ export class GUI extends ModuleInstance {
                     // Blocked storage - the spot just won't persist
                 }
             } else if (!this.openModalMenu()) {
-                BCPNotifyPlayer("BC+ cannot open - your hands are bound.");
+                BCSNotifyPlayer("BCS cannot open - your hands are bound.");
             }
         });
         window.addEventListener("resize", clamp);
@@ -310,7 +310,7 @@ export class GUI extends ModuleInstance {
                 this.measuringSheet = false;
             }
             if (!window.bcx?.inBcxSubscreen()) {
-                this.drawBCPlusButton();
+                this.drawBCSButton();
             }
             return result;
         });
@@ -329,7 +329,7 @@ export class GUI extends ModuleInstance {
             const character = this.getInformationSheetCharacter();
             if (character && this.canOpenMenuFor(character) && MouseIn(...this.buttonSlot())
                 && !window.bcx?.inBcxSubscreen()) {
-                debug(`Opening the BC+ window for ${character.toString()}`);
+                debug(`Opening the BCS window for ${character.toString()}`);
                 // Leave the sheet so the club stays visible behind the window
                 InformationSheetExit();
                 this.openWindow(character.isPlayer() ? undefined : character.MemberNumber);
@@ -355,7 +355,7 @@ export class GUI extends ModuleInstance {
     }
 
     /**
-     * The BC+ button's information-sheet slot, decided at draw time so a
+     * The BCS button's information-sheet slot, decided at draw time so a
      * late-loading BCX (load order is not ours to control) or another mod's
      * known home never ends up underneath us: first free candidate on the
      * y685 row, scanning right to left from BCX's slot.
@@ -387,9 +387,9 @@ export class GUI extends ModuleInstance {
         return slot;
     }
 
-    private drawBCPlusButton(): void {
+    private drawBCSButton(): void {
         const character = this.getInformationSheetCharacter();
-        if (!character || character.BCPVersion === null) {
+        if (!character || character.BCSVersion === null) {
             return;
         }
         const canOpen = this.canOpenMenuFor(character);
@@ -399,8 +399,8 @@ export class GUI extends ModuleInstance {
             "White",
             appLogo,
             character.isPlayer()
-                ? `${BCPLUS_SHORT_NAME} Settings${canOpen ? "" : " - your hands are bound"}`
-                : `${character.Nickname} runs ${BCPLUS_SHORT_NAME} v${character.BCPVersion}`
+                ? `${BCS_SHORT_NAME} Settings${canOpen ? "" : " - your hands are bound"}`
+                : `${character.Nickname} runs ${BCS_SHORT_NAME} v${character.BCSVersion}`
                     + (canOpen ? "" : ` - ${this.remoteViewBlockReason(character) ?? "no permission to view"}`),
             !canOpen,
         );
@@ -421,10 +421,10 @@ export class GUI extends ModuleInstance {
     private measuringSheet = false;
     private sheetLeftMaxY = 0;
 
-    private drawWeldLine(character: BCPlusCharacter): void {
+    private drawWeldLine(character: BCSCharacter): void {
         const data = character.isPlayer()
             ? this.ModuleManager.getModule<Welding>("welding")?.Data
-            : character.BCPData?.["welding"];
+            : character.BCSData?.["welding"];
         const line = describeWeldLine(data);
         if (!line) {
             return;
@@ -436,18 +436,18 @@ export class GUI extends ModuleInstance {
         MainCanvas.textAlign = prevAlign;
     }
 
-    /** Own menu opens unless hardcore blocks it; others' when they run BC+ and permit viewing. */
-    private canOpenMenuFor(character: BCPlusCharacter): boolean {
+    /** Own menu opens unless hardcore blocks it; others' when they run BCS and permit viewing. */
+    private canOpenMenuFor(character: BCSCharacter): boolean {
         if (character.isPlayer()) {
             return !this.hardcoreSelfBlocked();
         }
-        if (character.BCPVersion === null) {
+        if (character.BCSVersion === null) {
             return false;
         }
         return this.remoteViewBlockReason(character) === null;
     }
 
-    private getInformationSheetCharacter(): BCPlusCharacter | null {
+    private getInformationSheetCharacter(): BCSCharacter | null {
         const selection = InformationSheetSelection;
         if (!selection || typeof selection.MemberNumber !== "number") {
             return null;

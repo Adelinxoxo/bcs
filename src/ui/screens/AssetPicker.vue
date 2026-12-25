@@ -39,7 +39,7 @@ function choose(asset: Asset): void {
                 v-for="asset in assets"
                 :key="asset.Name"
                 class="flex flex-col items-center gap-1 rounded-lg bg-surface p-2 hover:bg-surface-hover"
-                style="border: 1px solid var(--bcp-border);"
+                style="border: 1px solid var(--bcs-border);"
                 :title="asset.Description"
                 @click="choose(asset)"
             >

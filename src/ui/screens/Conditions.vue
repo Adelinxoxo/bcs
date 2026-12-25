@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject } from "vue";
 import { PICKER_KEY } from "@/ui/picker";
-import { useBcpVersion } from "@/ui/composables";
+import { useBcsVersion } from "@/ui/composables";
 import CommitInput from "@/ui/components/CommitInput.vue";
 import {
     ConditionData, describeConditions, formatDuration, formatTimeOfDay, parseMembers,
@@ -25,7 +25,7 @@ const props = defineProps<{
 }>();
 
 const picker = inject(PICKER_KEY)!;
-const { version, touch, core } = useBcpVersion();
+const { version, touch, core } = useBcsVersion();
 
 const conditions = computed(() => {
     version.value;
@@ -159,7 +159,7 @@ function removePreset(name: string): void {
 
 <template>
     <div class="mx-auto flex max-w-3xl flex-col gap-4">
-        <p class="rounded-lg bg-surface px-3 py-2 text-sm text-fg-dim" style="border: 1px solid var(--bcp-border);">
+        <p class="rounded-lg bg-surface px-3 py-2 text-sm text-fg-dim" style="border: 1px solid var(--bcs-border);">
             {{ summary }}
         </p>
 
@@ -169,7 +169,7 @@ function removePreset(name: string): void {
             <div class="flex flex-wrap items-center gap-1.5">
                 <button
                     class="rounded-lg bg-surface px-2.5 py-1.5 text-sm hover:bg-surface-hover disabled:opacity-50"
-                    style="border: 1px solid var(--bcp-border);"
+                    style="border: 1px solid var(--bcs-border);"
                     :disabled="!editable"
                     @click="update((c) => { delete c.timerEnd; delete c.timerAction; })"
                 >Off</button>
@@ -177,7 +177,7 @@ function removePreset(name: string): void {
                     v-for="step in TIMER_STEPS"
                     :key="step.label"
                     class="rounded-lg bg-surface px-2.5 py-1.5 text-sm hover:bg-surface-hover disabled:opacity-50"
-                    style="border: 1px solid var(--bcp-border);"
+                    style="border: 1px solid var(--bcs-border);"
                     :disabled="!editable"
                     @click="adjustTimer(step.ms)"
                 >{{ step.label }}</button>
@@ -269,7 +269,7 @@ function removePreset(name: string): void {
                 <span class="w-40">Members:</span>
                 <button
                     class="rounded-lg bg-surface px-3 py-1.5 hover:bg-surface-hover disabled:opacity-50"
-                    style="border: 1px solid var(--bcp-border);"
+                    style="border: 1px solid var(--bcs-border);"
                     :disabled="!editable"
                     @click="pickMembers()"
                 >{{ parseMembers(conditions.members).length }} selected...</button>
@@ -292,23 +292,23 @@ function removePreset(name: string): void {
                 <template v-if="conditions.timeStart === undefined || conditions.timeEnd === undefined">
                     <button
                         class="rounded-lg bg-surface px-3 py-1.5 hover:bg-surface-hover disabled:opacity-50"
-                        style="border: 1px solid var(--bcp-border);"
+                        style="border: 1px solid var(--bcs-border);"
                         :disabled="!editable"
                         @click="adjustWindow('timeStart', 0)"
                     >Add a time window (22:00 - 07:00)</button>
                 </template>
                 <template v-else>
                     <span>From</span>
-                    <button class="rounded bg-surface px-2 py-1 text-sm" style="border:1px solid var(--bcp-border);" :disabled="!editable" @click="adjustWindow('timeStart', -30)">-</button>
+                    <button class="rounded bg-surface px-2 py-1 text-sm" style="border:1px solid var(--bcs-border);" :disabled="!editable" @click="adjustWindow('timeStart', -30)">-</button>
                     <span class="font-mono">{{ formatTimeOfDay(conditions.timeStart) }}</span>
-                    <button class="rounded bg-surface px-2 py-1 text-sm" style="border:1px solid var(--bcp-border);" :disabled="!editable" @click="adjustWindow('timeStart', 30)">+</button>
+                    <button class="rounded bg-surface px-2 py-1 text-sm" style="border:1px solid var(--bcs-border);" :disabled="!editable" @click="adjustWindow('timeStart', 30)">+</button>
                     <span>to</span>
-                    <button class="rounded bg-surface px-2 py-1 text-sm" style="border:1px solid var(--bcp-border);" :disabled="!editable" @click="adjustWindow('timeEnd', -30)">-</button>
+                    <button class="rounded bg-surface px-2 py-1 text-sm" style="border:1px solid var(--bcs-border);" :disabled="!editable" @click="adjustWindow('timeEnd', -30)">-</button>
                     <span class="font-mono">{{ formatTimeOfDay(conditions.timeEnd) }}</span>
-                    <button class="rounded bg-surface px-2 py-1 text-sm" style="border:1px solid var(--bcp-border);" :disabled="!editable" @click="adjustWindow('timeEnd', 30)">+</button>
+                    <button class="rounded bg-surface px-2 py-1 text-sm" style="border:1px solid var(--bcs-border);" :disabled="!editable" @click="adjustWindow('timeEnd', 30)">+</button>
                     <button
                         class="ml-2 rounded-lg bg-surface px-3 py-1.5 text-sm hover:bg-surface-hover"
-                        style="border: 1px solid var(--bcp-border);"
+                        style="border: 1px solid var(--bcs-border);"
                         :disabled="!editable"
                         @click="update((c) => { delete c.timeStart; delete c.timeEnd; })"
                     >Remove window</button>
@@ -330,7 +330,7 @@ function removePreset(name: string): void {
                     <span class="hidden max-w-xs truncate text-sm text-fg-dim md:inline">{{ describeConditions(preset.conditions) }}</span>
                     <button
                         class="rounded-lg bg-surface px-3 py-1 text-sm hover:bg-surface-hover disabled:opacity-50"
-                        style="border: 1px solid var(--bcp-border);"
+                        style="border: 1px solid var(--bcs-border);"
                         :disabled="!editable"
                         @click="applyPreset(preset.name)"
                     >Apply</button>
@@ -352,7 +352,7 @@ function removePreset(name: string): void {
                 >
                 <button
                     class="rounded-lg bg-surface px-3 py-1.5 hover:bg-surface-hover"
-                    style="border: 1px solid var(--bcp-border);"
+                    style="border: 1px solid var(--bcs-border);"
                     @click="savePreset()"
                 >Save preset</button>
             </div>

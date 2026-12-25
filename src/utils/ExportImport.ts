@@ -1,7 +1,7 @@
-import { BCPNotifyPlayer } from "@/utils/Messaging";
+import { BCSNotifyPlayer } from "@/utils/Messaging";
 import { modalPrompt } from "@/gui/Modal";
 
-const CODE_PREFIX = "BCP1";
+const CODE_PREFIX = "BCS1";
 const MAX_CODE_LENGTH = 30_000;
 /**
  * Cap on the DECOMPRESSED payload: LZ codes expand super-linearly, so a
@@ -10,12 +10,12 @@ const MAX_CODE_LENGTH = 30_000;
  */
 const MAX_DECOMPRESSED_LENGTH = 2_000_000;
 
-/** Encodes a payload as a shareable `BCP1:<type>:<data>` code. */
+/** Encodes a payload as a shareable `BCS1:<type>:<data>` code. */
 export function encodeExport(type: string, payload: unknown): string {
     return `${CODE_PREFIX}:${type}:${LZString.compressToBase64(JSON.stringify(payload))}`;
 }
 
-/** Decodes a `BCP1:` code; null when malformed or not of the expected type. */
+/** Decodes a `BCS1:` code; null when malformed or not of the expected type. */
 export function decodeExport(code: string, expectedType: string): unknown | null {
     const trimmed = code.trim();
     if (trimmed.length > MAX_CODE_LENGTH) {
@@ -41,13 +41,13 @@ export function copyExportCode(code: string): void {
     // decodeExport rejects oversized codes - handing out one nobody can
     // import would be a silent trap
     if (code.length > MAX_CODE_LENGTH) {
-        BCPNotifyPlayer("This export is too large to be imported - trim some data (e.g. export categories separately) and try again.");
+        BCSNotifyPlayer("This export is too large to be imported - trim some data (e.g. export categories separately) and try again.");
         return;
     }
     const clipboard = navigator.clipboard;
     if (clipboard?.writeText) {
         clipboard.writeText(code).then(
-            () => BCPNotifyPlayer("Export code copied to clipboard."),
+            () => BCSNotifyPlayer("Export code copied to clipboard."),
             () => void modalPrompt("Copy the export code:", code, 40_000),
         );
     } else {
@@ -57,6 +57,6 @@ export function copyExportCode(code: string): void {
 
 /** Asks the player to paste a code; null when cancelled/empty. */
 export async function promptImportCode(): Promise<string | null> {
-    const code = await modalPrompt("Paste a BC+ code:", "", 40_000);
+    const code = await modalPrompt("Paste a BCS code:", "", 40_000);
     return code && code.trim().length > 0 ? code.trim() : null;
 }

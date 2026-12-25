@@ -1,21 +1,21 @@
-import { BCPLUS_VERSION } from "@/system/Constants";
+import { BCS_VERSION } from "@/system/Constants";
 import { debug } from "@/system/Console";
 
-/** Wraps a BC Character with BC+-specific state and helpers. */
-export class BCPlusCharacter {
+/** Wraps a BC Character with BCS-specific state and helpers. */
+export class BCSCharacter {
 
-    /** BC+ version this character runs, or null if none detected. */
-    BCPVersion: string | null = null;
+    /** BCS version this character runs, or null if none detected. */
+    BCSVersion: string | null = null;
 
     /** Public module data received from this character via DataSync, keyed by module slug. */
-    BCPData: Record<string, Record<string, unknown>> | null = null;
+    BCSData: Record<string, Record<string, unknown>> | null = null;
 
     private character: Character;
 
     constructor(character: Character) {
         this.character = character;
         if (character.ID === 0) {
-            this.BCPVersion = BCPLUS_VERSION;
+            this.BCSVersion = BCS_VERSION;
         }
         debug(`Loaded character ${this.toNicknamedString()}`);
     }
@@ -26,7 +26,7 @@ export class BCPlusCharacter {
 
     /**
      * @internal BC recreates Character objects on room syncs; the cache
-     * re-points wrappers at the fresh object so BC+ state (version, synced
+     * re-points wrappers at the fresh object so BCS state (version, synced
      * data) survives instead of being lost with the stale reference.
      */
     updateCharacter(character: Character): void {
@@ -69,7 +69,7 @@ export class BCPlusCharacter {
     }
 }
 
-export class BCPlusPlayerCharacter extends BCPlusCharacter {
+export class BCSPlayerCharacter extends BCSCharacter {
     override isPlayer(): boolean {
         return true;
     }
@@ -84,9 +84,9 @@ export class BCPlusPlayerCharacter extends BCPlusCharacter {
  * departed-target guards rely on that); the wrapper is simply reused, and
  * re-pointed at BC's fresh Character object, when they come back.
  */
-const knownCharacters = new Map<number, BCPlusCharacter>();
+const knownCharacters = new Map<number, BCSCharacter>();
 const KNOWN_CHARACTERS_MAX = 150;
-let playerWrapper: BCPlusPlayerCharacter | null = null;
+let playerWrapper: BCSPlayerCharacter | null = null;
 
 /** Bounds the cache: absent members only, oldest-known first. */
 function trimKnownCharacters(): void {
@@ -103,7 +103,7 @@ function trimKnownCharacters(): void {
     }
 }
 
-export function getChatroomCharacter(memberNumber: number): BCPlusCharacter | null {
+export function getChatroomCharacter(memberNumber: number): BCSCharacter | null {
     if (typeof memberNumber !== "number") {
         return null;
     }
@@ -116,26 +116,26 @@ export function getChatroomCharacter(memberNumber: number): BCPlusCharacter | nu
     }
     let wrapper = knownCharacters.get(memberNumber);
     if (!wrapper) {
-        wrapper = new BCPlusCharacter(bcCharacter);
+        wrapper = new BCSCharacter(bcCharacter);
         knownCharacters.set(memberNumber, wrapper);
         trimKnownCharacters();
     } else if (wrapper.Character !== bcCharacter) {
-        // BC recreates Character objects on syncs; keep BC+ state attached
+        // BC recreates Character objects on syncs; keep BCS state attached
         wrapper.updateCharacter(bcCharacter);
     }
     return wrapper;
 }
 
-export function getAllCharactersInRoom(): BCPlusCharacter[] {
+export function getAllCharactersInRoom(): BCSCharacter[] {
     if (!ServerPlayerIsInChatRoom()) {
         return [getPlayerCharacter()];
     }
     return ChatRoomCharacter
         .map((c) => (typeof c.MemberNumber === "number" ? getChatroomCharacter(c.MemberNumber) : null))
-        .filter((c): c is BCPlusCharacter => c !== null);
+        .filter((c): c is BCSCharacter => c !== null);
 }
 
-export function getPlayerCharacter(): BCPlusPlayerCharacter {
-    playerWrapper ??= new BCPlusPlayerCharacter(Player);
+export function getPlayerCharacter(): BCSPlayerCharacter {
+    playerWrapper ??= new BCSPlayerCharacter(Player);
     return playerWrapper;
 }

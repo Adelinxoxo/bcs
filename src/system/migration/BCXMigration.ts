@@ -7,30 +7,30 @@ import type Rules from "@/modules/Rules";
 import type Curses from "@/modules/Curses";
 
 /**
- * BCX -> BC+ migration: reads the player's own BCX configuration through the
+ * BCX -> BCS migration: reads the player's own BCX configuration through the
  * BCX mod API (read-only - BCX state is never touched) and builds the
- * matching BC+ configuration. Thanks to tandem deferral the migrated BC+
+ * matching BCS configuration. Thanks to tandem deferral the migrated BCS
  * rules stay paused while BCX still enforces its own, so the hand-over is
- * seamless: switch BCX's rules off (or BCX entirely) whenever ready and BC+
+ * seamless: switch BCX's rules off (or BCX entirely) whenever ready and BCS
  * takes over instantly.
  */
 
 export interface RuleMigrationItem {
     kind: "rule";
-    bcpId: string;
+    bcsId: string;
     name: string;
     bcxId: string;
-    /** BCX's on/off toggle for the rule - becomes the BC+ active state */
+    /** BCX's on/off toggle for the rule - becomes the BCS active state */
     bcxActive: boolean;
     enforce: boolean;
     log: boolean;
     conditions?: ConditionData;
-    /** Translated BC+ settings; absent = defaults */
+    /** Translated BCS settings; absent = defaults */
     settings?: Record<string, unknown>;
     /** BCX has configuration we could not translate - review after migrating */
     review: boolean;
     alreadyActive: boolean;
-    /** Weld/contract/punishment-locked on the BC+ side - cannot be applied */
+    /** Weld/contract/punishment-locked on the BCS side - cannot be applied */
     locked: boolean;
 }
 
@@ -45,16 +45,15 @@ export interface CurseMigrationItem {
 export interface MigrationPlan {
     rules: RuleMigrationItem[];
     curses: CurseMigrationItem[];
-    /** Added in BCX but with no BC+ counterpart - stays in BCX */
+    /** Added in BCX but with no BCS counterpart - stays in BCX */
     unmapped: { bcxId: string; name: string }[];
 }
 
-/** BCX rules with no BC+ counterpart, for the "stays in BCX" report. */
+/** BCX rules with no BCS counterpart, for the "stays in BCX" report. */
 const BCX_UNMAPPED_RULES: readonly { id: string; name: string }[] = [
     { id: "speech_specific_sound", name: "Allow specific sounds only" },
     { id: "speech_ban_words_in_emotes", name: "Forbid saying certain words in emotes" },
     { id: "speech_mandatory_words_in_emotes", name: "Establish mandatory words in emotes" },
-    { id: "speech_forbid_open_talking", name: "Forbid talking openly" },
     { id: "speech_limit_open_talking", name: "Limit talking openly" },
     { id: "speech_limit_emotes", name: "Limit using emotes" },
     { id: "speech_restrict_whisper_receive", name: "Restrict receiving whispers" },
@@ -67,8 +66,6 @@ const BCX_UNMAPPED_RULES: readonly { id: string; name: string }[] = [
     { id: "speech_garble_while_talking", name: "Force garbled speech" },
     { id: "speech_block_antigarble", name: "Forbid the antigarble option" },
     { id: "block_using_unowned_items", name: "Prevent using items of others" },
-    { id: "block_mainhall_maidrescue", name: "Forbid mainhall maid services" },
-    { id: "block_club_slave_work", name: "Prevent working as club slave" },
     { id: "block_using_ggts", name: "Forbid using GGTS" },
     { id: "block_ui_icons_names", name: "Force-hide UI elements" },
     { id: "block_antiblind", name: "Forbid the antiblind command" },
@@ -119,7 +116,7 @@ function parseBcxReplaceSyntax(raw: string): string[] {
     return entries;
 }
 
-/** BCX AccessLevel (1=clubowner..7=public) -> BC+ Role; null for self/unknown. */
+/** BCX AccessLevel (1=clubowner..7=public) -> BCS Role; null for self/unknown. */
 function bcxRoleToOurs(level: unknown): Role | null {
     return typeof level === "number" && level >= 1 && level <= 7 ? (level - 1) as Role : null;
 }
@@ -187,8 +184,8 @@ const TRANSLATORS: Record<string, Translator> = {
 };
 
 /** Generic translator for the forced-setting rules: BCX value -> our choice label. */
-function settingRuleTranslator(bcpId: string, data: Record<string, unknown>): Record<string, unknown> | null {
-    const choices = SETTING_RULE_CHOICES[bcpId];
+function settingRuleTranslator(bcsId: string, data: Record<string, unknown>): Record<string, unknown> | null {
+    const choices = SETTING_RULE_CHOICES[bcsId];
     if (!choices) {
         return null;
     }
@@ -206,7 +203,7 @@ function settingRuleTranslator(bcpId: string, data: Record<string, unknown>): Re
     return result;
 }
 
-/** BCX condition requirements/timer -> BC+ conditions (AND semantics; BCX "or" is not representable). */
+/** BCX condition requirements/timer -> BCS conditions (AND semantics; BCX "or" is not representable). */
 function convertConditions(condition: Record<string, unknown>): ConditionData | undefined {
     const result: ConditionData = {};
     if (typeof condition.timer === "number" && condition.timer > Date.now()) {
@@ -245,7 +242,7 @@ function convertConditions(condition: Record<string, unknown>): ConditionData | 
 export function scanBCXMigration(rules: Rules, curses: Curses | undefined, api: BCX_ModAPI): MigrationPlan {
     const plan: MigrationPlan = { rules: [], curses: [], unmapped: [] };
 
-    // BCX rule -> BC+ rule; when two BC+ rules share an equivalent (the pose
+    // BCX rule -> BCS rule; when two BCS rules share an equivalent (the pose
     // pair), the configurable one wins
     const reverse = new Map<string, string>();
     for (const definition of rules.Definitions) {
@@ -257,7 +254,7 @@ export function scanBCXMigration(rules: Rules, curses: Curses | undefined, api: 
         }
     }
 
-    for (const [bcxId, bcpId] of reverse) {
+    for (const [bcxId, bcsId] of reverse) {
         let state: BCX_RuleStateAPI | null;
         try {
             state = api.getRuleState(bcxId as BCX_Rule);
@@ -268,13 +265,13 @@ export function scanBCXMigration(rules: Rules, curses: Curses | undefined, api: 
         if (!condition) {
             continue; // not added in BCX
         }
-        const definition = rules.getDefinition(bcpId)!;
+        const definition = rules.getDefinition(bcsId)!;
         const data = condition.data as { enforce?: false; log?: false; customData?: Record<string, unknown> } | undefined;
         const customData = data?.customData;
         let settings: Record<string, unknown> | null = null;
         if (customData && typeof customData === "object") {
             const translator: Translator | undefined = bcxId.startsWith("setting_")
-                ? (d): Record<string, unknown> | null => settingRuleTranslator(bcpId, d)
+                ? (d): Record<string, unknown> | null => settingRuleTranslator(bcsId, d)
                 : TRANSLATORS[bcxId];
             try {
                 settings = translator ? translator(customData) : null;
@@ -284,7 +281,7 @@ export function scanBCXMigration(rules: Rules, curses: Curses | undefined, api: 
         }
         plan.rules.push({
             kind: "rule",
-            bcpId,
+            bcsId,
             name: definition.name,
             bcxId,
             bcxActive: condition.active === true,
@@ -292,12 +289,12 @@ export function scanBCXMigration(rules: Rules, curses: Curses | undefined, api: 
             log: data?.log !== false,
             conditions: convertConditions(condition),
             settings: settings ?? undefined,
-            // Review: BCX carries configuration but the BC+ side would run on
+            // Review: BCX carries configuration but the BCS side would run on
             // defaults (untranslated), and the rule actually has settings
             review: settings === null && customData !== undefined && (definition.settings?.length ?? 0) > 0,
-            alreadyActive: rules.peekRuleState(bcpId).active,
-            locked: rules.isRuleWeldLocked(bcpId) || rules.isRuleContractBound(bcpId)
-                || rules.isRulePunishmentForced(bcpId),
+            alreadyActive: rules.peekRuleState(bcsId).active,
+            locked: rules.isRuleWeldLocked(bcsId) || rules.isRuleContractBound(bcsId)
+                || rules.isRulePunishmentForced(bcsId),
         });
     }
     plan.rules.sort((a, b) => a.name.localeCompare(b.name));
@@ -361,7 +358,7 @@ export interface MigrationResult {
     skippedNames: string[];
 }
 
-/** Applies the selected items to the player's own BC+ config (permission-gated by the caller). */
+/** Applies the selected items to the player's own BCS config (permission-gated by the caller). */
 export function applyMigration(
     rules: Rules,
     curses: Curses | undefined,
@@ -375,16 +372,16 @@ export function applyMigration(
             result.skippedNames.push(item.name);
             continue;
         }
-        rules.setRuleEnforce(item.bcpId, item.enforce);
-        rules.setRuleLog(item.bcpId, item.log);
+        rules.setRuleEnforce(item.bcsId, item.enforce);
+        rules.setRuleLog(item.bcsId, item.log);
         for (const [name, value] of Object.entries(item.settings ?? {})) {
-            rules.setRuleSetting(item.bcpId, name, value);
+            rules.setRuleSetting(item.bcsId, name, value);
         }
         if (item.conditions) {
-            rules.setRuleUseGlobal(item.bcpId, false);
-            rules.setRuleConditions(item.bcpId, item.conditions);
+            rules.setRuleUseGlobal(item.bcsId, false);
+            rules.setRuleConditions(item.bcsId, item.conditions);
         }
-        rules.setRuleActive(item.bcpId, item.bcxActive);
+        rules.setRuleActive(item.bcsId, item.bcxActive);
         result.rulesApplied++;
         if (item.review) {
             result.reviewNames.push(item.name);

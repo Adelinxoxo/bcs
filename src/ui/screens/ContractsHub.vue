@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, inject, ref } from "vue";
 import { NAV_KEY } from "@/ui/nav";
-import { useBcpVersion } from "@/ui/composables";
+import { useBcsVersion } from "@/ui/composables";
 import ContractDraftView from "@/ui/screens/ContractDraftView.vue";
 import ContractReview from "@/ui/screens/ContractReview.vue";
 import { describeContractDuration, describeContractPolicy, sanitizeContractPayload } from "@/system/contracts/ContractTypes";
 import { decodeExport } from "@/utils/ExportImport";
-import { bcpCharacter } from "@/ui/composables";
+import { bcsCharacter } from "@/ui/composables";
 import { MemberNumberToName } from "@/utils/Messaging";
 import { onMounted } from "vue";
 import type { SignedContract } from "@/system/contracts/ContractTypes";
@@ -14,14 +14,14 @@ import type Contracts from "@/modules/Contracts";
 
 const props = defineProps<{ member?: number }>();
 const nav = inject(NAV_KEY)!;
-const { version, touch, core } = useBcpVersion();
+const { version, touch, core } = useBcsVersion();
 
 const contracts = core.ModuleManager.getModule<Contracts>("contracts")!;
 const local = props.member === undefined;
-const character = bcpCharacter(props.member);
+const character = bcsCharacter(props.member);
 const dead = computed(() => {
     version.value;
-    return !local && (character === null || bcpCharacter(props.member) === null);
+    return !local && (character === null || bcsCharacter(props.member) === null);
 });
 
 onMounted(() => {
@@ -142,7 +142,7 @@ function reviewCode(): void {
                 </span>
                 <button
                     class="rounded-lg bg-surface px-3 py-1.5 hover:bg-surface-hover"
-                    style="border: 1px solid var(--bcp-border);"
+                    style="border: 1px solid var(--bcs-border);"
                     title="End this contract - their rules return to how they were"
                     @click="releaseAuthored(contract.id)"
                 >Release</button>
@@ -194,10 +194,10 @@ function reviewCode(): void {
             </div>
         </section>
 
-        <div class="flex flex-wrap items-center gap-2 border-t pt-3" style="border-color: var(--bcp-border);">
+        <div class="flex flex-wrap items-center gap-2 border-t pt-3" style="border-color: var(--bcs-border);">
             <button
                 class="rounded-lg px-4 py-2 font-semibold"
-                style="background: var(--bcp-accent); color: var(--bcp-on-accent);"
+                style="background: var(--bcs-accent); color: var(--bcs-on-accent);"
                 @click="newDraft()"
             >New draft</button>
             <span class="flex-1"></span>
@@ -209,7 +209,7 @@ function reviewCode(): void {
             >
             <button
                 class="rounded-lg bg-surface px-3 py-2 hover:bg-surface-hover"
-                style="border: 1px solid var(--bcp-border);"
+                style="border: 1px solid var(--bcs-border);"
                 @click="reviewCode()"
             >Review code</button>
         </div>

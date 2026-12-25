@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, ref } from "vue";
 import { NAV_KEY } from "@/ui/nav";
-import { useBcpVersion } from "@/ui/composables";
+import { useBcsVersion } from "@/ui/composables";
 import Migration from "@/ui/screens/Migration.vue";
 import { copyExportCode, decodeExport, encodeExport } from "@/utils/ExportImport";
 import { jsonClone } from "@/utils/BCUtils";
@@ -10,7 +10,7 @@ import type Relationships from "@/modules/Relationships";
 import type Rules from "@/modules/Rules";
 
 const nav = inject(NAV_KEY)!;
-const { version, touch, core } = useBcpVersion();
+const { version, touch, core } = useBcsVersion();
 
 const rules = core.ModuleManager.getModule<Rules>("rules");
 const curses = core.ModuleManager.getModule<Curses>("curses");
@@ -34,10 +34,10 @@ function importAll(code: string): number {
     }
     const parts = payload as { rules?: unknown; curses?: unknown; relationships?: unknown };
     let applied = 0;
-    if (parts.rules !== undefined && rules) {
+    if (parts.rules !== undefined && rules?.canEdit()) {
         applied += rules.importCode(encodeExport("rules", parts.rules));
     }
-    if (parts.curses !== undefined && curses) {
+    if (parts.curses !== undefined && curses?.canEdit()) {
         applied += curses.importCode(encodeExport("curses", parts.curses));
     }
     if (parts.relationships !== undefined && relationships) {
@@ -135,14 +135,14 @@ function openMigration(): void {
 <template>
     <div class="mx-auto flex max-w-3xl flex-col gap-3">
         <p class="px-3 text-sm text-fg-dim">
-            Export copies a shareable BCP1 code to your clipboard; Import applies a pasted code.
+            Export copies a shareable BCS1 code to your clipboard; Import applies a pasted code.
             Importing requires the matching edit permission.
         </p>
         <div
             v-for="section in sections"
             :key="section.key"
             class="rounded-lg bg-surface p-3"
-            style="border: 1px solid var(--bcp-border);"
+            style="border: 1px solid var(--bcs-border);"
         >
             <div class="flex items-center gap-3">
                 <span class="min-w-0 flex-1">
@@ -151,14 +151,14 @@ function openMigration(): void {
                 </span>
                 <button
                     class="rounded-lg bg-bg px-4 py-1.5 hover:bg-surface-hover disabled:opacity-50"
-                    style="border: 1px solid var(--bcp-border);"
+                    style="border: 1px solid var(--bcs-border);"
                     :disabled="!section.canExport"
                     :title="`Copy your ${section.label.toLocaleLowerCase()} as a shareable code`"
                     @click="runExport(section)"
                 >{{ exported === section.key ? "Copied!" : "Export" }}</button>
                 <button
                     class="rounded-lg bg-bg px-4 py-1.5 hover:bg-surface-hover disabled:opacity-50"
-                    style="border: 1px solid var(--bcp-border);"
+                    style="border: 1px solid var(--bcs-border);"
                     :disabled="!section.canImport"
                     :title="section.canImport ? 'Apply a pasted code' : 'Requires the matching edit permission'"
                     @click="toggleImport(section.key)"
@@ -168,26 +168,26 @@ function openMigration(): void {
                 <input
                     v-model="importDraft"
                     type="text" class="flex-1"
-                    placeholder="Paste a BCP1 code..."
+                    placeholder="Paste a BCS1 code..."
                     @keydown.enter.prevent="applyImport(section)"
                 >
                 <button
                     class="rounded-lg px-4 py-1.5 font-semibold"
-                    style="background: var(--bcp-accent); color: var(--bcp-on-accent);"
+                    style="background: var(--bcs-accent); color: var(--bcs-on-accent);"
                     @click="applyImport(section)"
                 >Apply</button>
             </div>
             <p v-if="importOpen === section.key && importResult" class="pt-1 text-sm text-fg-dim">{{ importResult }}</p>
         </div>
 
-        <div v-if="bcxInstalled" class="flex items-center gap-3 rounded-lg bg-surface p-3" style="border: 1px solid var(--bcp-border);">
+        <div v-if="bcxInstalled" class="flex items-center gap-3 rounded-lg bg-surface p-3" style="border: 1px solid var(--bcs-border);">
             <span class="min-w-0 flex-1">
                 <span class="block font-semibold">Migrate from BCX</span>
-                <span class="block text-sm text-fg-dim">copy your BCX rules and curses into BC+</span>
+                <span class="block text-sm text-fg-dim">copy your BCX rules and curses into BCS</span>
             </span>
             <button
                 class="rounded-lg bg-bg px-4 py-1.5 hover:bg-surface-hover"
-                style="border: 1px solid var(--bcp-border);"
+                style="border: 1px solid var(--bcs-border);"
                 @click="openMigration()"
             >Open...</button>
         </div>

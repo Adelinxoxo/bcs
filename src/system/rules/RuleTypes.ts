@@ -57,7 +57,7 @@ export interface RuleContext {
     /** Whether the member is the player's BC Owner - rules never cut the player off from them. */
     isOwner(memberNumber: number): boolean;
 
-    /** The highest BC+ role the member holds toward the player. */
+    /** The highest BCS role the member holds toward the player. */
     highestRoleOf(memberNumber: number): Role;
 
     /**
@@ -80,7 +80,7 @@ export interface RuleDefinition {
     /** Custom configuration rendered on the rule's config page */
     settings?: AnySetting[];
     /**
-     * Id of BCX's equivalent rule. In tandem mode the BC+ rule pauses while
+     * Id of BCX's equivalent rule. In tandem mode the BCS rule pauses while
      * that BCX rule is in effect, so both mods never police the same thing.
      */
     bcxEquivalent?: string;

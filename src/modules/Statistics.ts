@@ -1,12 +1,12 @@
 import menuIcon from "@/assets/icons/statistics.png";
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig, PermissionDefinition } from "@/system/module/ModuleTypes";
-import { BCPLUS_AUTHOR, BCPLUS_VERSION } from "@/system/Constants";
+import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
 import { Role } from "@/system/Roles";
 import {
     ITEM_TIME_MAX_KEYS, REMOTE_MAP_CAPS, StatsSnapshot, sanitizeStatMap,
 } from "@/system/statistics/StatTypes";
-import { BCPNotifyPlayer, SafeReasonSuffix, SendBCPMessage } from "@/utils/Messaging";
+import { BCSNotifyPlayer, SafeReasonSuffix, SendBCSMessage } from "@/utils/Messaging";
 import { jsonClone } from "@/utils/BCUtils";
 import { debug } from "@/system/Console";
 import type Authority from "@/modules/Authority";
@@ -48,12 +48,12 @@ export default class Statistics extends ModuleInstance {
 
     protected readonly SystemConfig: ModuleConfig = {
         Name: "Statistics",
-        Version: BCPLUS_VERSION,
-        Author: BCPLUS_AUTHOR,
+        Version: BCS_VERSION,
+        Author: BCS_AUTHOR,
         Description: "Tracks time spent bound, items worn, rule violations and more",
         Active: true,
         Icon: menuIcon,
-        HoverText: "BC+ counts how your play time is spent - restrained, gagged, welded, in which "
+        HoverText: "BCS counts how your play time is spent - restrained, gagged, welded, in which "
             + "items - plus rule violations, punishments and other events. Who may view or reset "
             + "the numbers is controlled in Authority.",
         PublicData: false,
@@ -177,7 +177,7 @@ export default class Statistics extends ModuleInstance {
     /** Requests another character's statistics; the result arrives via getRemoteStats. */
     requestStats(memberNumber: number): void {
         this.remoteStats.set(memberNumber, "pending");
-        SendBCPMessage({ message: "StatsRequest" }, memberNumber);
+        SendBCSMessage({ message: "StatsRequest" }, memberNumber);
         setTimeout(() => {
             if (this.remoteStats.get(memberNumber) === "pending") {
                 debug(`Stats request to #${memberNumber} timed out`);
@@ -193,7 +193,7 @@ export default class Statistics extends ModuleInstance {
 
     /** Asks another character to reset their statistics; their client validates stats.reset. */
     requestReset(memberNumber: number): void {
-        SendBCPMessage({ message: "StatsReset" }, memberNumber);
+        SendBCSMessage({ message: "StatsReset" }, memberNumber);
     }
 
     override Load(): void {
@@ -250,10 +250,10 @@ export default class Statistics extends ModuleInstance {
             const permitted = authority?.hasPermission(senderNumber, "stats.view") ?? false;
             debug(`Stats request from #${senderNumber}: ${permitted ? "sending" : "denied"}`);
             if (!permitted) {
-                SendBCPMessage({ message: "StatsResponse", denied: true }, senderNumber);
+                SendBCSMessage({ message: "StatsResponse", denied: true }, senderNumber);
                 return;
             }
-            SendBCPMessage({ message: "StatsResponse", stats: this.snapshot() }, senderNumber);
+            SendBCSMessage({ message: "StatsResponse", stats: this.snapshot() }, senderNumber);
         });
 
         this.addSyncListener("StatsResponse", (sender, content) => {
@@ -285,27 +285,27 @@ export default class Statistics extends ModuleInstance {
             }
             const hardcore = this.ModuleManager.getModule<Core>("core")?.hardcoreSenderBlock(senderNumber);
             if (hardcore) {
-                SendBCPMessage({ message: "StatsResetResult", ok: false, reason: hardcore }, senderNumber);
+                SendBCSMessage({ message: "StatsResetResult", ok: false, reason: hardcore }, senderNumber);
                 return;
             }
             const authority = this.ModuleManager.getModule<Authority>("authority");
             if (!authority?.hasPermission(senderNumber, "stats.reset")) {
-                SendBCPMessage({ message: "StatsResetResult", ok: false, reason: "no permission" }, senderNumber);
+                SendBCSMessage({ message: "StatsResetResult", ok: false, reason: "no permission" }, senderNumber);
                 return;
             }
             this.resetStats();
-            BCPNotifyPlayer(`${sender.Name} (#${senderNumber}) reset your statistics.`);
+            BCSNotifyPlayer(`${sender.Name} (#${senderNumber}) reset your statistics.`);
             this.ModuleManager.getModule<Logging>("logging")
                 ?.log("other", `${sender.Name} (#${senderNumber}) reset your statistics`);
-            SendBCPMessage({ message: "StatsResetResult", ok: true }, senderNumber);
-            SendBCPMessage({ message: "StatsResponse", stats: this.snapshot() }, senderNumber);
+            SendBCSMessage({ message: "StatsResetResult", ok: true }, senderNumber);
+            SendBCSMessage({ message: "StatsResponse", stats: this.snapshot() }, senderNumber);
         });
 
         this.addSyncListener("StatsResetResult", (sender, content) => {
             if (content.ok === false) {
-                BCPNotifyPlayer(`${sender.Name} rejected the reset${SafeReasonSuffix(content.reason)}`);
+                BCSNotifyPlayer(`${sender.Name} rejected the reset${SafeReasonSuffix(content.reason)}`);
             } else {
-                BCPNotifyPlayer(`${sender.Name}'s statistics have been reset.`);
+                BCSNotifyPlayer(`${sender.Name}'s statistics have been reset.`);
             }
         });
     }

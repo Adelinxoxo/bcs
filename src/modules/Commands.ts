@@ -1,15 +1,15 @@
 import menuIcon from "@/assets/icons/commands.png";
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig, PermissionDefinition } from "@/system/module/ModuleTypes";
-import { BCPLUS_AUTHOR, BCPLUS_VERSION } from "@/system/Constants";
+import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
 import { Role } from "@/system/Roles";
 import { COMMAND_DEFINITIONS, CommandDefinition } from "@/system/commands/CommandTypes";
 import { BindLineTaskStore, GetLineTask, LineTask, NormalizeLineText, SetLineTask } from "@/system/commands/LineTask";
 import { err } from "@/system/Console";
 import { AnySetting } from "@/system/gui/Settings";
-import { BCPMessageContent, BCPNotifyPlayer, FindCharacterInRoom, SafeReasonSuffix, SendAction, SendBCPMessage } from "@/utils/Messaging";
+import { BCSMessageContent, BCSNotifyPlayer, FindCharacterInRoom, SafeReasonSuffix, SendAction, SendBCSMessage } from "@/utils/Messaging";
 import { WELD_WHISPER_COMMANDS } from "@/modules/Welding";
-import type { BCPlusCharacter } from "@/utils/BCPlusCharacter";
+import type { BCSCharacter } from "@/utils/BCSCharacter";
 import type Authority from "@/modules/Authority";
 import type Logging from "@/modules/Logging";
 import type Core from "@/modules/Core";
@@ -19,14 +19,14 @@ export default class Commands extends ModuleInstance {
 
     protected readonly SystemConfig: ModuleConfig = {
         Name: "Commands",
-        Version: BCPLUS_VERSION,
-        Author: BCPLUS_AUTHOR,
-        Description: "One-shot orders for other BC+ users",
+        Version: BCS_VERSION,
+        Author: BCS_AUTHOR,
+        Description: "One-shot orders for other BCS users",
         Active: true,
         Icon: menuIcon,
         HoverText: "Commands are instant orders: poses, expressions, forced speech, movement, "
             + "lines and arousal. Who may command you is controlled by the commands.use "
-            + "permission - those people can also whisper \"!bcp <command>\" to you.",
+            + "permission - those people can also whisper \"!bcs <command>\" to you.",
         PublicData: false,
         Reference: "commands",
         MenuString: "Commands",
@@ -45,7 +45,7 @@ export default class Commands extends ModuleInstance {
         return [{
             type: "checkbox",
             name: "whisperCommands",
-            label: "Allow whisper commands (!bcp ...)",
+            label: "Allow whisper commands (!bcs ...)",
             default: true,
         }];
     }
@@ -79,19 +79,19 @@ export default class Commands extends ModuleInstance {
     }
 
     /** Executes locally (self-use) or sends the command to a remote target. */
-    invoke(definition: CommandDefinition, argument: string, target: BCPlusCharacter | null): void {
+    invoke(definition: CommandDefinition, argument: string, target: BCSCharacter | null): void {
         if (!target || target.isPlayer()) {
             if (!this.canUseOnSelf()) {
-                BCPNotifyPlayer("You are not permitted to use commands on yourself.");
+                BCSNotifyPlayer("You are not permitted to use commands on yourself.");
                 return;
             }
             const result = definition.execute(argument, Player.Nickname || Player.Name);
             if (result !== true) {
-                BCPNotifyPlayer(`Command failed: ${result}`);
+                BCSNotifyPlayer(`Command failed: ${result}`);
             }
             return;
         }
-        SendBCPMessage({
+        SendBCSMessage({
             message: "CommandInvoke",
             command: definition.id,
             argument,
@@ -109,7 +109,7 @@ export default class Commands extends ModuleInstance {
         this.addSyncListener("CommandInvoke", (sender, content) => this.onCommandInvoke(sender, content));
         this.addSyncListener("CommandInvokeResult", (sender, content) => {
             if (content.ok === false) {
-                BCPNotifyPlayer(`${sender.Name} rejected the command${SafeReasonSuffix(content.reason)}`);
+                BCSNotifyPlayer(`${sender.Name} rejected the command${SafeReasonSuffix(content.reason)}`);
             }
         });
 
@@ -159,19 +159,19 @@ export default class Commands extends ModuleInstance {
         if (result !== true) {
             return result;
         }
-        BCPNotifyPlayer(`${senderName} (#${senderNumber}) used the command "${definition.name}" on you.`);
+        BCSNotifyPlayer(`${senderName} (#${senderNumber}) used the command "${definition.name}" on you.`);
         this.ModuleManager.getModule<Logging>("logging")
             ?.log("other", `${senderName} (#${senderNumber}) used the command "${definition.name}"`);
         return true;
     }
 
-    private onCommandInvoke(sender: Character, content: BCPMessageContent): void {
+    private onCommandInvoke(sender: Character, content: BCSMessageContent): void {
         const senderNumber = sender.MemberNumber;
         if (typeof senderNumber !== "number") {
             return;
         }
         const reject = (reason: string): void => {
-            SendBCPMessage({ message: "CommandInvokeResult", ok: false, reason }, senderNumber);
+            SendBCSMessage({ message: "CommandInvokeResult", ok: false, reason }, senderNumber);
         };
 
         const definition = COMMAND_DEFINITIONS.find((d) => d.id === content.command);
@@ -185,12 +185,12 @@ export default class Commands extends ModuleInstance {
             reject(result);
             return;
         }
-        SendBCPMessage({ message: "CommandInvokeResult", ok: true }, senderNumber);
+        SendBCSMessage({ message: "CommandInvokeResult", ok: true }, senderNumber);
     }
 
     /**
-     * Whisper command interface: "!bcp <command> [text]" whispered by someone
-     * with permission - works even when the sender does not run BC+. Replies
+     * Whisper command interface: "!bcs <command> [text]" whispered by someone
+     * with permission - works even when the sender does not run BCS. Replies
      * go back as targeted action messages (never garbled, and not blocked by
      * the player's own whisper rules).
      */
@@ -205,7 +205,7 @@ export default class Commands extends ModuleInstance {
         if (text.startsWith("(")) {
             text = text.replace(/^\(+/, "").replace(/\)+$/, "").trim();
         }
-        const match = /^!bcp\b\s*(\S*)\s*([\s\S]*)$/i.exec(text);
+        const match = /^!bcs\b\s*(\S*)\s*([\s\S]*)$/i.exec(text);
         if (!match) {
             return false;
         }
@@ -220,22 +220,22 @@ export default class Commands extends ModuleInstance {
 
         const sender = FindCharacterInRoom(senderNumber, { MemberNumber: true, Nickname: false, Name: false });
         if (!sender) {
-            // Still a !bcp whisper - consume it so BCX does not error on it
+            // Still a !bcs whisper - consume it so BCX does not error on it
             return true;
         }
-        const reply = (message: string): void => SendAction(`BC+: ${message}`, sender);
+        const reply = (message: string): void => SendAction(`BCS: ${message}`, sender);
 
         if (commandId === "" || commandId === "help" || commandId === "commands") {
             const authority = this.ModuleManager.getModule<Authority>("authority");
             const usable = this.Definitions.filter((d) => authority?.hasPermission(senderNumber, "commands.use", d.id));
             reply(usable.length === 0
                 ? "You are not permitted to use any commands here."
-                : `Commands you may whisper: ${usable.map((d) => `!bcp ${d.id}`).join(", ")}. Add any text after the command.`);
+                : `Commands you may whisper: ${usable.map((d) => `!bcs ${d.id}`).join(", ")}. Add any text after the command.`);
             return true;
         }
         const definition = this.Definitions.find((d) => d.id.toLocaleLowerCase() === commandId);
         if (!definition) {
-            reply(`Unknown command "!bcp ${commandId}" - whisper "!bcp help" for the list.`);
+            reply(`Unknown command "!bcs ${commandId}" - whisper "!bcs help" for the list.`);
             return true;
         }
         const result = this.executeValidated(senderNumber, sender.Name, definition, argument);
@@ -253,12 +253,12 @@ export default class Commands extends ModuleInstance {
         if (remaining <= 0) {
             SetLineTask(null);
             SendAction(`${Player.Nickname || Player.Name} has finished writing lines.`);
-            BCPNotifyPlayer(`Lines complete - "${task.sentence}" written ${task.total} time${task.total === 1 ? "" : "s"}.`);
+            BCSNotifyPlayer(`Lines complete - "${task.sentence}" written ${task.total} time${task.total === 1 ? "" : "s"}.`);
             this.ModuleManager.getModule<Logging>("logging")
                 ?.log("other", `Finished the ${task.total} lines assigned by ${task.assigner}`);
         } else {
             SetLineTask({ ...task, remaining });
-            BCPNotifyPlayer(`Line accepted - ${remaining} of ${task.total} to go.`);
+            BCSNotifyPlayer(`Line accepted - ${remaining} of ${task.total} to go.`);
         }
     }
 }

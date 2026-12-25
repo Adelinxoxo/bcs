@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, inject } from "vue";
-import { BCPLUS_KEY, NAV_KEY } from "@/ui/nav";
+import { BCS_KEY, NAV_KEY } from "@/ui/nav";
 import type Rules from "@/modules/Rules";
 
 const props = defineProps<{
@@ -12,7 +12,7 @@ const props = defineProps<{
     note?: string;
 }>();
 
-const core = inject(BCPLUS_KEY)!;
+const core = inject(BCS_KEY)!;
 const nav = inject(NAV_KEY)!;
 
 const sorted = computed(() => {

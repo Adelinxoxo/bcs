@@ -1,9 +1,9 @@
 import menuIcon from "@/assets/icons/rooms.png";
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig } from "@/system/module/ModuleTypes";
-import { BCPLUS_AUTHOR, BCPLUS_VERSION } from "@/system/Constants";
+import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
 import { stringListValue } from "@/system/gui/Settings";
-import { BCPNotifyPlayer } from "@/utils/Messaging";
+import { BCSNotifyPlayer } from "@/utils/Messaging";
 import { MovePlayerToRoom, jsonClone } from "@/utils/BCUtils";
 import { debug } from "@/system/Console";
 import type Rules from "@/modules/Rules";
@@ -28,7 +28,7 @@ const ROOM_FIELDS = [
 ] as const;
 
 /**
- * The BC+ button on BC's room create/update screen: top-right corner of the
+ * The BCS button on BC's room create/update screen: top-right corner of the
  * background preview image (1300, 75, 600x350). That area is pure canvas -
  * DOM inputs cover canvas buttons everywhere around the form fields, which
  * ruled out the name row. Our click hook runs before BC's, so the click
@@ -58,8 +58,8 @@ export default class RoomTemplates extends ModuleInstance {
 
     protected readonly SystemConfig: ModuleConfig = {
         Name: "Rooms",
-        Version: BCPLUS_VERSION,
-        Author: BCPLUS_AUTHOR,
+        Version: BCS_VERSION,
+        Author: BCS_AUTHOR,
         Description: "Saved room setups: rejoin or recreate your rooms in one click",
         Active: true,
         Icon: menuIcon,
@@ -114,7 +114,7 @@ export default class RoomTemplates extends ModuleInstance {
         this.addHook("ChatAdminRun", 10, (args, next) => {
             const result = next(args);
             if (this.adminButtonVisible()) {
-                DrawButton(...ADMIN_BUTTON, "", "White", null, "BC+ room templates");
+                DrawButton(...ADMIN_BUTTON, "", "White", null, "BCS room templates");
                 // Icon drawn separately: DrawButton blits images at their
                 // natural size (the logo is 96px, the button 48px)
                 DrawImageResize(menuIcon, ADMIN_BUTTON[0] + 2, ADMIN_BUTTON[1] + 2, 44, 44);
@@ -234,20 +234,20 @@ export default class RoomTemplates extends ModuleInstance {
         }
         const name = template.room.Name;
         if (this.pendingVisit !== null) {
-            BCPNotifyPlayer("Already on the way to a room.");
+            BCSNotifyPlayer("Already on the way to a room.");
             return;
         }
         if (ServerPlayerIsInChatRoom() && ChatRoomData?.Name === name) {
-            BCPNotifyPlayer(`You are already in "${name}".`);
+            BCSNotifyPlayer(`You are already in "${name}".`);
             return;
         }
         const blocked = this.visitBlockReason(name);
         if (blocked !== null) {
-            BCPNotifyPlayer(`Cannot go to "${name}" - ${blocked}.`);
+            BCSNotifyPlayer(`Cannot go to "${name}" - ${blocked}.`);
             return;
         }
         if (ServerPlayerIsInChatRoom() && !ChatRoomCanLeave()) {
-            BCPNotifyPlayer("You cannot leave this room right now.");
+            BCSNotifyPlayer("You cannot leave this room right now.");
             return;
         }
         const pending: PendingVisit = {
@@ -258,7 +258,7 @@ export default class RoomTemplates extends ModuleInstance {
             timer: setTimeout(() => {
                 if (this.pendingVisit === pending) {
                     this.pendingVisit = null;
-                    BCPNotifyPlayer(`No server response while heading to "${name}".`);
+                    BCSNotifyPlayer(`No server response while heading to "${name}".`);
                 }
             }, 20_000),
         };
@@ -397,6 +397,6 @@ export default class RoomTemplates extends ModuleInstance {
             clearTimeout(this.pendingVisit.timer);
             this.pendingVisit = null;
         }
-        BCPNotifyPlayer(message);
+        BCSNotifyPlayer(message);
     }
 }

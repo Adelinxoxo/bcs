@@ -1,4 +1,4 @@
-import { BCPLUS_SHORT_NAME } from "@/system/Constants";
+import { BCS_SHORT_NAME } from "@/system/Constants";
 
 const STYLES = {
     INFO: "color: #32CCCC",
@@ -8,9 +8,9 @@ const STYLES = {
 
 function emit(method: "info" | "log" | "warn" | "error" | "debug", style: string, args: unknown[]): void {
     if (typeof args[0] === "string") {
-        console[method](`%c${BCPLUS_SHORT_NAME}: ${args[0]}`, style, ...args.slice(1));
+        console[method](`%c${BCS_SHORT_NAME}: ${args[0]}`, style, ...args.slice(1));
     } else {
-        console[method](`%c${BCPLUS_SHORT_NAME}:`, style, ...args);
+        console[method](`%c${BCS_SHORT_NAME}:`, style, ...args);
     }
 }
 
@@ -31,7 +31,7 @@ export function err(...args: unknown[]): void {
 }
 
 export function debug(...args: unknown[]): void {
-    if (BCP_DEV_ENV) {
+    if (BCS_DEV_ENV) {
         // console.log, not console.debug: Chrome hides the Verbose level by
         // default and dev traces must be visible without DevTools tweaking
         emit("log", STYLES.DEBUG, args);

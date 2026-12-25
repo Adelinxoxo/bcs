@@ -1,4 +1,4 @@
-/** BC+ role hierarchy; lower value = higher authority. */
+/** BCS role hierarchy; lower value = higher authority. */
 export enum Role {
     /** The player's actual BC Owner - derived from the game, never assigned manually */
     BCOwner = 0,

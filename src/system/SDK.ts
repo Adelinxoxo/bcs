@@ -1,5 +1,5 @@
 import bcModSdk, { GetDotedPathType, ModSDKModAPI, PatchHook } from "bondage-club-mod-sdk";
-import { BCPLUS_APP_NAME, BCPLUS_REPO, BCPLUS_SHORT_NAME, BCPLUS_VERSION } from "@/system/Constants";
+import { BCS_APP_NAME, BCS_REPO, BCS_SHORT_NAME, BCS_VERSION } from "@/system/Constants";
 import { debug } from "@/system/Console";
 
 interface HookedFunction {
@@ -20,10 +20,10 @@ export default class SDK {
 
     constructor() {
         this.modAPI = bcModSdk.registerMod({
-            name: BCPLUS_SHORT_NAME,
-            fullName: BCPLUS_APP_NAME,
-            version: BCPLUS_VERSION,
-            repository: BCPLUS_REPO,
+            name: BCS_SHORT_NAME,
+            fullName: BCS_APP_NAME,
+            version: BCS_VERSION,
+            repository: BCS_REPO || undefined,
         }, {
             allowReplace: false,
         });
@@ -86,7 +86,7 @@ export default class SDK {
                 // BC also calls LoginResponse for FAILED attempts (the payload
                 // is then an error string like "InvalidNamePassword") - keep
                 // waiting through those, or a mistyped password would boot
-                // BC+ on the login screen and kill it for the session
+                // BCS on the login screen and kill it for the session
                 if (typeof args[0] !== "object" || args[0] === null) {
                     return;
                 }
@@ -113,9 +113,9 @@ export default class SDK {
         });
     }
 
-    /** The BCX mod API for BC+, if BCX is installed. Must use the exact name we registered with ModSDK. */
+    /** The BCX mod API for BCS, if BCX is installed. Must use the exact name we registered with ModSDK. */
     bcxAPI(): BCX_ModAPI | undefined {
-        return window.bcx?.getModApi(BCPLUS_SHORT_NAME);
+        return window.bcx?.getModApi(BCS_SHORT_NAME);
     }
 
     bcxInstalled(): boolean {

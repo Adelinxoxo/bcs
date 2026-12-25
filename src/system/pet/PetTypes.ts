@@ -90,10 +90,10 @@ export const WATER_ACTIVITY_NAMES: readonly string[] = [
     "LSCG_FunnelPour", "LSCG_Quaff", "MPA_BowlDrink", "MPA_BowlDrink2",
 ];
 /** Our own bowl activities (registered as BC custom activities). */
-export const BCP_BOWL_EAT = "BCP_BowlEat";
-export const BCP_BOWL_DRINK = "BCP_BowlDrink";
+export const BCS_BOWL_EAT = "BCS_BowlEat";
+export const BCS_BOWL_DRINK = "BCS_BowlDrink";
 /** Self activity that rings a worn bell. */
-export const BCP_JINGLE_BELL = "BCP_JingleBell";
+export const BCS_JINGLE_BELL = "BCS_JingleBell";
 
 // ------------------------------------------------------------------ Bells
 

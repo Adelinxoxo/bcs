@@ -1,0 +1,97 @@
+import { afterEach, beforeEach } from "node:test";
+import Authority from "@/modules/Authority";
+import Contracts from "@/modules/Contracts";
+import Core from "@/modules/Core";
+import Punishments from "@/modules/Punishments";
+import Roles from "@/modules/Roles";
+import Rules from "@/modules/Rules";
+import Welding from "@/modules/Welding";
+import type { ModuleInstance } from "@/system/module/ModuleInstance";
+
+// The real modules on a stand-in game: permissions, rules and contracts run
+// exactly as in the club, only the game around them is missing.
+
+export const ME = 100, OWNER = 1, CO_OWNER = 2, STRANGER = 9;
+export const TALK = "speech.forbidOOC", SUMMON = "other.summon";
+
+type Hook = (args: unknown[], next: (args: unknown[]) => unknown) => unknown;
+export const g = globalThis as Record<string, unknown>;
+let hooks: Record<string, Hook[]>;
+let sent: { event: string; data: { Dictionary?: unknown } }[];
+export let modules: Record<string, ModuleInstance>;
+export let rules: Rules, authority: Authority, contracts: Contracts, core: Core;
+
+export const person = (member: number, canInteract = true) =>
+    ({ MemberNumber: member, Name: `M${member}`, CanInteract: () => canInteract }) as unknown as Character;
+
+/** Sends one rule command as `member` and returns whether it was refused. */
+export function command(member: number, action: string, rule: string, value: unknown, name?: string): { ok: boolean; reason?: string } {
+    return (rules as unknown as {
+        applyRemoteCommand(s: Character, n: number, c: unknown): { ok: boolean; reason?: string };
+    }).applyRemoteCommand(person(member), member, { action, rule, value, name });
+}
+
+export function runHook(name: string, args: unknown[]): boolean {
+    let reached = false;
+    const chain = (hooks[name] ?? []).reduceRight<(a: unknown[]) => unknown>(
+        (next, hook) => (a) => hook(a, next), () => { reached = true; });
+    chain(args);
+    return reached;
+}
+
+beforeEach(async () => {
+    hooks = {};
+    sent = [];
+    const data: Record<string, Record<string, unknown>> = {};
+    g.window = globalThis;
+    g.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+    g.Player = {
+        MemberNumber: ME, Name: "Sub", Nickname: "", BlackList: [], GhostList: [], WhiteList: [], FriendList: [], Lovership: [],
+        Ownership: { MemberNumber: OWNER, Name: "Owner", Stage: 1, Start: 0 },
+    };
+    g.ChatRoomCharacter = [];
+    g.ChatRoomData = null;
+    g.ServerPlayerIsInChatRoom = () => false;
+    g.ServerIsConnected = true;
+    g.LZString = { compressToBase64: (s: string) => s, decompressFromBase64: (s: string) => s };
+    g.ServerSend = (event: string, d: { Dictionary?: unknown }) => { sent.push({ event, data: d }); };
+    g.ChatRoomSendLocal = () => {};
+    const parent = {
+        Storage: {
+            getModuleData: (slug: string, defaults: Record<string, unknown>) => (data[slug] ??= structuredClone(defaults)),
+        },
+        SDK: {
+            addHook: (_owner: string, name: string, _priority: number, hook: Hook) => { (hooks[name] ??= []).push(hook); return () => {}; },
+            removeHooks: () => {}, patchFunction: () => {}, bcxInstalled: () => false, bcxAPI: () => null,
+        },
+        Events: { emit: () => {}, on: () => () => {} },
+        ModuleManager: {
+            getModule: (slug: string) => modules[slug],
+            get Modules() { return Object.values(modules); },
+        },
+    };
+    modules = {};
+    for (const Module of [Roles, Authority, Rules, Punishments, Contracts, Welding, Core]) {
+        const module = new (Module as unknown as new (p: unknown) => ModuleInstance)(parent);
+        modules[module.Slug] = module;
+    }
+    rules = modules.rules as Rules;
+    authority = modules.authority as Authority;
+    contracts = modules.contracts as Contracts;
+    core = modules.core as Core;
+    for (const module of Object.values(modules)) {
+        if (module.Slug !== "core") {
+            await module.Init();
+        }
+        authority.registerPermissions(module.Permissions);
+    }
+    authority.Load();
+});
+
+/** Opens rule editing to everyone, as a submissive's add-on may be. */
+export function openToAll(): void {
+    authority.setSetting("rules.edit.role", "Public");
+}
+
+// Rules that are on keep timers running, which would keep the test program alive
+afterEach(() => rules.Unload());

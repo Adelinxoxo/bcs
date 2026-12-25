@@ -1,0 +1,213 @@
+import type { RuleDefinition, RuleStateData } from "@/system/rules/RuleTypes";
+
+/**
+ * Rule presets: one click switches a ready-made set of rules on. Rules that
+ * are not in the preset are left alone, except those a previous preset
+ * brought along. Afterwards every rule can still be changed on its own; the
+ * window shows how many differ, and one click puts them back.
+ */
+
+/** Rule id -> the settings the preset cares about (others stay as they are). */
+export type PresetRules = Record<string, Record<string, unknown>>;
+
+export interface RulePreset {
+    /** Built-in id, or "own" for one somebody saved */
+    id: string;
+    name: string;
+    description: string;
+    rules: PresetRules;
+}
+
+/** What is stored on the wearer: a saved preset travels whole, a built-in one by id. */
+export interface ActivePreset {
+    id: string;
+    name?: string;
+    rules?: PresetRules;
+}
+
+/** Restraints stay on: no way out by hand, key, lockpick, maid or relog. */
+const HELPLESS: PresetRules = {
+    "items.tyingSelf": {},
+    "items.freeingSelf": { allowEasy: false },
+    "items.wardrobeSelf": {},
+    "locks.remotesSelf": {},
+    "locks.keysSelf": {},
+    "locks.pickSelf": {},
+    "locks.lockSelf": {},
+    "settings.lockpickingSelf": { value: "Locks cannot be picked" },
+    "settings.relogKeepsRestraints": { value: "Restraints kept" },
+    "settings.spRooms": { value: "Blocked while restrained" },
+    "rooms.maidRescue": {},
+    "rooms.clubSlave": {},
+    "control.difficulty": {},
+};
+
+const DOLL: PresetRules = {
+    ...HELPLESS,
+    // Silent: the only sounds left are activities on themselves
+    "speech.forbidTalking": {},
+    "speech.forbidOOC": {},
+    "speech.forbidEmotes": {},
+    "speech.forbidWhisper": { allowLover: false },
+    "social.forbidBeeps": {},
+    "social.forbidBeepMessages": { allowPlainBeeps: false },
+    "control.commands": { blockAll: true },
+    // Wiggle, whimper, moan - on themselves and nothing else
+    "control.activities": { allowSelf: true },
+    "control.touchOthers": {},
+    "control.profiles": {},
+    // Stays exactly as it was put down
+    "body.forbidPoses": {},
+    "body.frozenFace": {},
+    "control.emoticon": {},
+    "control.profile": {},
+    "control.roomButtons": {},
+    "control.mapMovement": {},
+    "chat.forbidLeaving": {},
+    "rooms.create": {},
+    "rooms.adminUI": {},
+    "settings.roomRejoin": { value: "Returns to the room" },
+    "settings.leashedRoomChange": { value: "Dragging allowed" },
+    "settings.safeword": { value: "Safeword disabled" },
+    "body.controlOrgasms": { mode: "Edged" },
+};
+
+const RELATIONS: PresetRules = {
+    "protect.ownerChanges": {},
+    "protect.newLovers": {},
+    "protect.newSubs": {},
+    "protect.blacklist": {},
+    "protect.whitelist": {},
+};
+
+export const RULE_PRESETS: readonly RulePreset[] = [
+    {
+        id: "doll",
+        name: "Doll",
+        description: "A toy that was put down. No talking, no OOC, no emotes, whispers or beeps, no touching anyone, "
+            + "and pose and face stay as they are. All that is left are activities on their own body: a wiggle, a "
+            + "whimper, a moan. Kept on the edge. Turns the game's safeword off.",
+        rules: DOLL,
+    },
+    {
+        id: "immersive",
+        name: "Immersive",
+        description: "Play as normal, but restraints are real. No OOC while gagged, no wardrobe while restrained (a "
+            + "collar alone is fine), heavy sensory deprivation, no maid to the rescue, and nothing falls off in a relog.",
+        rules: {
+            "speech.gaggedOOC": {},
+            "items.wardrobeRestrained": {},
+            "settings.sensdep": { value: "Heavy" },
+            "settings.hideNonAdjacent": { value: "Hidden while blind" },
+            "settings.blindRoomGarbling": { value: "Garbled while blind" },
+            "settings.tintEffects": { value: "Tints allowed" },
+            "settings.blurEffects": { value: "Blur allowed" },
+            "settings.upsideDownView": { value: "View flips" },
+            "settings.relogKeepsRestraints": { value: "Restraints kept" },
+            "settings.spRooms": { value: "Blocked while restrained" },
+            "rooms.adminUI": {},
+            "rooms.maidRescue": {},
+            "rooms.clubSlave": {},
+        },
+    },
+    {
+        id: "owned",
+        name: "Owner's property",
+        description: "Free to talk and play, but clearly someone's. Comes when summoned, can be leashed along, keeps "
+            + "their hands off their own restraints, clothes, profile and relationships, and only gets to the edge.",
+        rules: {
+            ...HELPLESS,
+            ...RELATIONS,
+            "other.summon": {},
+            "control.leash": { minimumRole: "Co-Owner" },
+            "control.profile": {},
+            "settings.leashedRoomChange": { value: "Dragging allowed" },
+            "body.controlOrgasms": { mode: "Edged" },
+        },
+    },
+    {
+        id: "complete",
+        name: "Complete Submission",
+        description: "Everything at once. The whole Doll, and on top of it deaf, blind and cut off, with every "
+            + "relationship sealed. There is nothing left for them to do. Turns the game's safeword off.",
+        rules: {
+            ...DOLL,
+            ...RELATIONS,
+            "control.activities": { allowSelf: false },
+            "other.summon": {},
+            "sensory.sound": { strength: "Heavy" },
+            "sensory.sight": { strength: "Heavy" },
+            "settings.sensdep": { value: "Heavy" },
+            "social.friendListChanges": { blockAdding: true, blockRemoving: true },
+            "protect.breakup": {},
+            "protect.disowning": {},
+            "protect.hardcore": {},
+        },
+    },
+];
+
+export const OWN_PRESET = "own";
+export const MAX_OWN_PRESETS = 20;
+const MAX_NAME = 40;
+const MAX_RULES = 150;
+
+export function cleanPresetName(raw: unknown): string {
+    // eslint-disable-next-line no-control-regex
+    const name = typeof raw === "string" ? raw.replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, MAX_NAME) : "";
+    return name || "My preset";
+}
+
+/** Turns stored or received preset data into a usable preset; null when there is none or it is broken. */
+export function resolvePreset(raw: unknown, knows: (ruleId: string) => boolean): RulePreset | null {
+    if (typeof raw !== "object" || raw === null) {
+        return null;
+    }
+    const data = raw as Partial<ActivePreset>;
+    if (data.id !== OWN_PRESET) {
+        return RULE_PRESETS.find((preset) => preset.id === data.id) ?? null;
+    }
+    if (typeof data.rules !== "object" || data.rules === null) {
+        return null;
+    }
+    const rules: PresetRules = {};
+    for (const [id, settings] of Object.entries(data.rules).slice(0, MAX_RULES)) {
+        if (knows(id) && typeof settings === "object" && settings !== null && !Array.isArray(settings)) {
+            rules[id] = settings;
+        }
+    }
+    return Object.keys(rules).length === 0
+        ? null
+        : { id: OWN_PRESET, name: cleanPresetName(data.name), description: "", rules };
+}
+
+/** The form a preset is stored and sent in. */
+export function presetPayload(preset: RulePreset): ActivePreset {
+    return preset.id === OWN_PRESET ? { id: OWN_PRESET, name: preset.name, rules: preset.rules } : { id: preset.id };
+}
+
+/** Ids of the preset's rules that are not (or no longer) the way the preset sets them. */
+export function presetChanges(preset: RulePreset, state: (ruleId: string) => RuleStateData): string[] {
+    return Object.entries(preset.rules).filter(([id, settings]) => {
+        const current = state(id);
+        return !current.active || !current.enforce
+            || Object.entries(settings).some(([name, value]) => JSON.stringify(current.settings[name]) !== JSON.stringify(value));
+    }).map(([id]) => id);
+}
+
+/** Saves the rules that are on right now as a preset. Lists of people stay out: they belong to this wearer. */
+export function snapshotPreset(
+    name: string,
+    definitions: readonly RuleDefinition[],
+    state: (ruleId: string) => RuleStateData,
+): RulePreset {
+    const rules: PresetRules = {};
+    for (const definition of definitions) {
+        const current = state(definition.id);
+        if (current.active) {
+            rules[definition.id] = JSON.parse(JSON.stringify(Object.fromEntries((definition.settings ?? [])
+                .filter((setting) => setting.type !== "members" && current.settings[setting.name] !== undefined)
+                .map((setting) => [setting.name, current.settings[setting.name]])))) as Record<string, unknown>;
+        }
+    }
+    return { id: OWN_PRESET, name: cleanPresetName(name), description: "", rules };
+}

@@ -1,12 +1,12 @@
 import menuIcon from "@/assets/icons/contracts.png";
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig } from "@/system/module/ModuleTypes";
-import { BCPLUS_AUTHOR, BCPLUS_VERSION } from "@/system/Constants";
+import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
 import {
     ContractDraft, ContractPayload, MAX_ACTIVE_CONTRACTS, MAX_DRAFTS, SignedContract,
     describeContractDuration, sanitizeContractPayload,
 } from "@/system/contracts/ContractTypes";
-import { BCPMessageContent, BCPNotifyPlayer, FindCharacterInRoom, SendAction, SendBCPMessage } from "@/utils/Messaging";
+import { BCSMessageContent, BCSNotifyPlayer, FindCharacterInRoom, SendAction, SendBCSMessage } from "@/utils/Messaging";
 import { encodeExport } from "@/utils/ExportImport";
 import { jsonClone } from "@/utils/BCUtils";
 import { rememberMember } from "@/utils/MemberCache";
@@ -34,13 +34,13 @@ export default class Contracts extends ModuleInstance {
 
     protected readonly SystemConfig: ModuleConfig = {
         Name: "Contracts",
-        Version: BCPLUS_VERSION,
-        Author: BCPLUS_AUTHOR,
+        Version: BCS_VERSION,
+        Author: BCS_AUTHOR,
         Description: "Rule bundles that take effect when the target countersigns",
         Active: true,
         Icon: menuIcon,
         HoverText: "A contract bundles rules with their settings and conditions, authored in "
-            + "your own BC+ and offered to someone else - nothing applies until they review "
+            + "your own BCS and offered to someone else - nothing applies until they review "
             + "and countersign it. Signed contracts bind the rules until the contract expires "
             + "or is released per its policy.",
         PublicData: false,
@@ -121,7 +121,7 @@ export default class Contracts extends ModuleInstance {
 
     createDraft(): ContractDraft | null {
         if (Object.keys(this.Drafts).length >= MAX_DRAFTS) {
-            BCPNotifyPlayer(`You already have ${MAX_DRAFTS} drafts - delete one first.`);
+            BCSNotifyPlayer(`You already have ${MAX_DRAFTS} drafts - delete one first.`);
             return null;
         }
         const draft: ContractDraft = {
@@ -158,23 +158,23 @@ export default class Contracts extends ModuleInstance {
     offerTo(draft: ContractDraft, member: number): boolean {
         const character = FindCharacterInRoom(member, { MemberNumber: true, Nickname: false, Name: false });
         if (!character) {
-            BCPNotifyPlayer("They are not in this room.");
+            BCSNotifyPlayer("They are not in this room.");
             return false;
         }
-        SendBCPMessage({ message: "ContractOffer", payload: this.draftPayload(draft) }, member);
-        SendAction(`BC+: ${Player.Nickname || Player.Name} offers you the contract "${draft.title}" - review it on your BC+ Contracts page.`, character);
-        BCPNotifyPlayer(`Contract "${draft.title}" offered to ${character.Name} (#${member}).`);
+        SendBCSMessage({ message: "ContractOffer", payload: this.draftPayload(draft) }, member);
+        SendAction(`BCS: ${Player.Nickname || Player.Name} offers you the contract "${draft.title}" - review it on your BCS Contracts page.`, character);
+        BCSNotifyPlayer(`Contract "${draft.title}" offered to ${character.Name} (#${member}).`);
         return true;
     }
 
     /** Asks another member for the contracts THIS player authored on them. */
     queryAuthored(member: number): void {
-        SendBCPMessage({ message: "ContractQuery" }, member);
+        SendBCSMessage({ message: "ContractQuery" }, member);
     }
 
     /** Asks the signer to release a contract this player authored. */
     requestRelease(member: number, contractId: string): void {
-        SendBCPMessage({ message: "ContractCommand", action: "release", id: contractId }, member);
+        SendBCSMessage({ message: "ContractCommand", action: "release", id: contractId }, member);
     }
 
     /** Contracts on another member authored by the player (from their reply). */
@@ -207,7 +207,7 @@ export default class Contracts extends ModuleInstance {
         }
         for (const [id] of active) {
             if (!rules.getDefinition(id)) {
-                return `it contains a rule this BC+ version does not know (${id})`;
+                return `it contains a rule this BCS version does not know (${id})`;
             }
             if (rules.isRuleOwnerLocked(id)) {
                 return `your owner has locked the rule "${rules.getDefinition(id)!.name}"`;
@@ -255,7 +255,7 @@ export default class Contracts extends ModuleInstance {
                 + `(${active.length} rule${active.length === 1 ? "" : "s"}, ${describeContractDuration(payload.durationMin)}).`);
         }
         this.notifyAuthor(payload.author, `${name} has signed your contract "${payload.title}".`);
-        BCPNotifyPlayer(`You signed "${payload.title}" - its rules are now bound until the contract ends.`);
+        BCSNotifyPlayer(`You signed "${payload.title}" - its rules are now bound until the contract ends.`);
         this.log(`Signed the contract "${payload.title}" by ${payload.authorName} (#${payload.author})`);
         return true;
     }
@@ -266,7 +266,7 @@ export default class Contracts extends ModuleInstance {
         this.pendingOffer = null;
         if (offer) {
             this.notifyAuthor(offer.author, `${Player.Nickname || Player.Name} declined the contract "${offer.title}".`);
-            BCPNotifyPlayer(`Declined "${offer.title}".`);
+            BCSNotifyPlayer(`Declined "${offer.title}".`);
         }
     }
 
@@ -310,7 +310,7 @@ export default class Contracts extends ModuleInstance {
         const message = how === "expired"
             ? `The contract "${contract.title}" has expired - its rules returned to how they were.`
             : `${byName ?? contract.authorName} released the contract "${contract.title}" - its rules returned to how they were.`;
-        BCPNotifyPlayer(message);
+        BCSNotifyPlayer(message);
         this.log(how === "expired"
             ? `Contract "${contract.title}" expired`
             : `Contract "${contract.title}" released by ${byName ?? "?"}`);
@@ -323,7 +323,7 @@ export default class Contracts extends ModuleInstance {
     private notifyAuthor(member: number, text: string): void {
         const character = FindCharacterInRoom(member, { MemberNumber: true, Nickname: false, Name: false });
         if (character) {
-            SendAction(`BC+: ${text}`, character);
+            SendAction(`BCS: ${text}`, character);
         }
     }
 
@@ -344,8 +344,8 @@ export default class Contracts extends ModuleInstance {
             payload.author = sender.MemberNumber;
             payload.authorName = sender.Name;
             this.pendingOffer = { payload, receivedAt: Date.now() };
-            BCPNotifyPlayer(`${sender.Name} (#${sender.MemberNumber}) offers you the contract "${payload.title}" - `
-                + "review it on the BC+ Contracts page.");
+            BCSNotifyPlayer(`${sender.Name} (#${sender.MemberNumber}) offers you the contract "${payload.title}" - `
+                + "review it on the BCS Contracts page.");
         });
 
         // The author asks which of their contracts bind us - identity-based,
@@ -355,7 +355,7 @@ export default class Contracts extends ModuleInstance {
                 return;
             }
             const authored = Object.values(this.Signed).filter((c) => c.author === sender.MemberNumber);
-            SendBCPMessage({
+            SendBCSMessage({
                 message: "ContractList",
                 contracts: jsonClone(authored.map((c) => ({ ...c, prior: {} }))),
             }, sender.MemberNumber);
@@ -373,14 +373,14 @@ export default class Contracts extends ModuleInstance {
     }
 
     /** Release requests - only the recorded author, or the player's owner, may release remotely. */
-    private onContractCommand(sender: Character, content: BCPMessageContent): void {
+    private onContractCommand(sender: Character, content: BCSMessageContent): void {
         const senderNumber = sender.MemberNumber;
         if (typeof senderNumber !== "number" || content.action !== "release" || typeof content.id !== "string") {
             return;
         }
         const contract = this.Signed[content.id];
         if (!contract) {
-            SendAction("BC+: That contract no longer exists.", FindCharacterInRoom(senderNumber, { MemberNumber: true, Nickname: false, Name: false }) ?? undefined);
+            SendAction("BCS: That contract no longer exists.", FindCharacterInRoom(senderNumber, { MemberNumber: true, Nickname: false, Name: false }) ?? undefined);
             return;
         }
         if (contract.author !== senderNumber
@@ -391,7 +391,7 @@ export default class Contracts extends ModuleInstance {
         this.endContract(content.id, "released", sender.Name);
         // Refresh their authored view
         const authored = Object.values(this.Signed).filter((c) => c.author === senderNumber);
-        SendBCPMessage({
+        SendBCSMessage({
             message: "ContractList",
             contracts: jsonClone(authored.map((c) => ({ ...c, prior: {} }))),
         }, senderNumber);

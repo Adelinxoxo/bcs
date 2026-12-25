@@ -1,6 +1,6 @@
 import { markRaw, reactive } from "vue";
 import type { Component, InjectionKey } from "vue";
-import type { BCPlus } from "@/index";
+import type { BCS } from "@/index";
 import type { UIWindow } from "@/ui/Shell";
 
 /** One entry on the window's navigation stack. */
@@ -10,7 +10,7 @@ export interface NavEntry {
     props?: Record<string, unknown>;
 }
 
-/** Minimal navigation stack for the BC+ window (no router needed). */
+/** Minimal navigation stack for the BCS window (no router needed). */
 export class Navigator {
 
     readonly stack: NavEntry[] = reactive([]);
@@ -37,6 +37,6 @@ export class Navigator {
     }
 }
 
-export const BCPLUS_KEY: InjectionKey<BCPlus> = Symbol("bcplus");
-export const NAV_KEY: InjectionKey<Navigator> = Symbol("bcp-nav");
-export const WINDOW_KEY: InjectionKey<UIWindow> = Symbol("bcp-window");
+export const BCS_KEY: InjectionKey<BCS> = Symbol("bcs");
+export const NAV_KEY: InjectionKey<Navigator> = Symbol("bcs-nav");
+export const WINDOW_KEY: InjectionKey<UIWindow> = Symbol("bcs-window");

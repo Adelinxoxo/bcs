@@ -1,13 +1,15 @@
 import { RuleDefinition, RuleStateData, defaultRuleState } from "@/system/rules/RuleTypes";
 import { WELD_LOCKED_RULES } from "@/modules/Welding";
-import { SendBCPMessage } from "@/utils/Messaging";
+import { SendBCSMessage } from "@/utils/Messaging";
 import { jsonClone } from "@/utils/BCUtils";
 import type { ConditionData } from "@/system/conditions/Conditions";
+import { presetPayload, resolvePreset } from "@/system/rules/RulePresets";
+import type { RulePreset } from "@/system/rules/RulePresets";
 import type { RulePunishConfig } from "@/system/punishments/PunishmentTypes";
 import type Rules from "@/modules/Rules";
 import type { BCXEquivalentStatus } from "@/modules/Rules";
 import type Authority from "@/modules/Authority";
-import type { BCPlusCharacter } from "@/utils/BCPlusCharacter";
+import type { BCSCharacter } from "@/utils/BCSCharacter";
 
 /**
  * Uniform interface the rules screens use, regardless of whose rules
@@ -38,6 +40,10 @@ export interface RuleAccess {
     /** Whether the viewer is that owner, who alone may lock, unlock and change locked rules. */
     isOwner(): boolean;
     setOwnerLock(id: string, value: boolean): void;
+    /** The rule preset in use, or null. */
+    preset(): RulePreset | null;
+    /** Applies a rule preset right away (null switches the current one off). */
+    applyPreset(preset: RulePreset | null): void;
     /** Sets the rule's punishment attachment; an empty list clears it. */
     setPunish(id: string, config: RulePunishConfig): void;
     /**
@@ -130,6 +136,15 @@ export class LocalRuleAccess implements RuleAccess {
         // Nobody locks their own rules
     }
 
+    preset(): RulePreset | null {
+        return this.rules.ActivePreset;
+    }
+
+    applyPreset(preset: RulePreset | null): void {
+        this.rules.applyRulePreset(preset === null ? null : presetPayload(preset),
+            { member: Player.MemberNumber ?? -1, name: Player.Name });
+    }
+
     setPunish(id: string, config: RulePunishConfig): void {
         this.rules.setRulePunish(id, config);
     }
@@ -216,7 +231,7 @@ export class RemoteRuleAccess implements RuleAccess {
     constructor(
         private readonly rules: Rules,
         private readonly authority: Authority | undefined,
-        private readonly character: BCPlusCharacter,
+        private readonly character: BCSCharacter,
     ) {}
 
     definitions(): RuleDefinition[] {
@@ -242,12 +257,12 @@ export class RemoteRuleAccess implements RuleAccess {
     }
 
     order(): string[] {
-        const raw = this.character.BCPData?.["rules"]?.["ruleOrder"];
+        const raw = this.character.BCSData?.["rules"]?.["ruleOrder"];
         return Array.isArray(raw) ? raw.filter((id): id is string => typeof id === "string") : [];
     }
 
     sortMode(): "custom" | "category" {
-        return this.character.BCPData?.["rules"]?.["ruleSort"] === "custom" ? "custom" : "category";
+        return this.character.BCSData?.["rules"]?.["ruleSort"] === "custom" ? "custom" : "category";
     }
 
     /** Best-effort preview using the target's synced authority/roles data; the target enforces for real. */
@@ -284,7 +299,7 @@ export class RemoteRuleAccess implements RuleAccess {
         if (pendingGlobal) {
             return pendingGlobal.value as ConditionData;
         }
-        const raw = this.character.BCPData?.["rules"]?.["globalConditions"];
+        const raw = this.character.BCSData?.["rules"]?.["globalConditions"];
         return (typeof raw === "object" && raw !== null ? raw : {}) as ConditionData;
     }
 
@@ -297,7 +312,7 @@ export class RemoteRuleAccess implements RuleAccess {
     }
 
     weldLocked(id: string): boolean {
-        return this.character.BCPData?.["welding"]?.["welded"] === true && WELD_LOCKED_RULES.includes(id);
+        return this.character.BCSData?.["welding"]?.["welded"] === true && WELD_LOCKED_RULES.includes(id);
     }
 
     ownerLocked(id: string): boolean {
@@ -316,8 +331,18 @@ export class RemoteRuleAccess implements RuleAccess {
         this.queue("setOwnerLock", id, undefined, value);
     }
 
+    preset(): RulePreset | null {
+        return resolvePreset(this.character.BCSData?.["rules"]?.["preset"], (id) => this.rules.getDefinition(id) !== undefined);
+    }
+
+    /** Sent at once and not shown until their client answers: a preset touches too much to guess the outcome. */
+    applyPreset(preset: RulePreset | null): void {
+        this.discard();
+        this.send("applyPreset", "", undefined, preset === null ? null : presetPayload(preset));
+    }
+
     private mirroredLocks(): unknown[] {
-        const raw = this.character.BCPData?.["rules"]?.["ownerLocks"];
+        const raw = this.character.BCSData?.["rules"]?.["ownerLocks"];
         return Array.isArray(raw) ? raw : [];
     }
 
@@ -327,7 +352,7 @@ export class RemoteRuleAccess implements RuleAccess {
 
     /** The target's synced BCX coverage map (published by their client; older versions lack it). */
     bcxStatus(id: string): BCXEquivalentStatus {
-        const raw = this.character.BCPData?.["rules"]?.["bcxRules"];
+        const raw = this.character.BCSData?.["rules"]?.["bcxRules"];
         const value = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>)[id] : undefined;
         return value === "inEffect" || value === "active" ? value : "none";
     }
@@ -353,7 +378,7 @@ export class RemoteRuleAccess implements RuleAccess {
             this.applyToMirror(edit);
         }
         if (this.supportsBatch()) {
-            SendBCPMessage({ message: "RuleCommandBatch", commands: edits }, this.character.MemberNumber);
+            SendBCSMessage({ message: "RuleCommandBatch", commands: edits }, this.character.MemberNumber);
         } else {
             for (const edit of edits) {
                 this.send(edit.action, edit.rule, edit.name, edit.value);
@@ -386,20 +411,20 @@ export class RemoteRuleAccess implements RuleAccess {
      * exists, possibly empty, on every client of that version).
      */
     private supportsBatch(): boolean {
-        return this.character.BCPData?.["rules"]?.["bcxRules"] !== undefined;
+        return this.character.BCSData?.["rules"]?.["bcxRules"] !== undefined;
     }
 
     private applyToMirror(edit: PendingRuleEdit): void {
         if (edit.action === "setGlobalConditions") {
-            this.character.BCPData ??= {};
-            const moduleData = (this.character.BCPData["rules"] ??= { rules: {} });
+            this.character.BCSData ??= {};
+            const moduleData = (this.character.BCSData["rules"] ??= { rules: {} });
             moduleData["globalConditions"] = edit.value;
             return;
         }
         if (edit.action === "setOwnerLock") {
             const others = this.mirroredLocks().filter((id) => id !== edit.rule);
-            this.character.BCPData ??= {};
-            const moduleData = (this.character.BCPData["rules"] ??= { rules: {} });
+            this.character.BCSData ??= {};
+            const moduleData = (this.character.BCSData["rules"] ??= { rules: {} });
             moduleData["ownerLocks"] = edit.value === true ? [...others, edit.rule] : others;
             return;
         }
@@ -407,20 +432,20 @@ export class RemoteRuleAccess implements RuleAccess {
     }
 
     private mirror(): Record<string, RuleStateData> | undefined {
-        const moduleData = this.character.BCPData?.["rules"];
+        const moduleData = this.character.BCSData?.["rules"];
         return moduleData?.["rules"] as Record<string, RuleStateData> | undefined;
     }
 
     private ensureMirror(id: string): RuleStateData {
-        this.character.BCPData ??= {};
-        const moduleData = (this.character.BCPData["rules"] ??= { rules: {} });
+        this.character.BCSData ??= {};
+        const moduleData = (this.character.BCSData["rules"] ??= { rules: {} });
         const store = (moduleData["rules"] ??= {}) as Record<string, RuleStateData>;
         store[id] ??= this.state(id);
         return store[id];
     }
 
     private send(action: string, rule: string, name: string | undefined, value: unknown): void {
-        SendBCPMessage({
+        SendBCSMessage({
             message: "RuleCommand",
             action,
             rule,

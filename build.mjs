@@ -54,7 +54,7 @@ buildTailwind();
 /** @type {esbuild.BuildOptions} */
 const options = {
     entryPoints: ["src/index.ts"],
-    outfile: "dist/bcplus.js",
+    outfile: "dist/bcs.js",
     bundle: true,
     format: "iife",
     platform: "browser",
@@ -63,13 +63,14 @@ const options = {
     sourcemap: dev ? "inline" : false,
     loader: {
         ".png": "dataurl",
+        ".svg": "dataurl",
         // Stylesheets ship as strings and are injected into the UI shadow root
         ".css": "text",
     },
     plugins: [
         Vue({ isProduction: !dev }),
         {
-            name: "bcp-tailwind",
+            name: "bcs-tailwind",
             setup(build) {
                 let first = true;
                 build.onStart(() => {
@@ -85,10 +86,10 @@ const options = {
         },
     ],
     define: {
-        BCP_VERSION: JSON.stringify(dev ? pkg.displayVersion : pkg.version),
-        BCP_DEV_ENV: JSON.stringify(dev),
-        BCP_STABLE: JSON.stringify(!dev),
-        BCP_SAVE_KEY: JSON.stringify(process.env.BCP_SAVE_KEY ?? ""),
+        BCS_BUILD: JSON.stringify(dev ? pkg.displayVersion : pkg.version),
+        BCS_DEV_ENV: JSON.stringify(dev),
+        BCS_STABLE: JSON.stringify(!dev),
+        BCS_SAVE_KEY: JSON.stringify(process.env.BCS_SAVE_KEY ?? ""),
         "process.env.NODE_ENV": JSON.stringify(dev ? "development" : "production"),
         __VUE_OPTIONS_API__: "false",
         __VUE_PROD_DEVTOOLS__: "false",
@@ -97,89 +98,10 @@ const options = {
     logLevel: "info",
 };
 
-// Ship the matching loader userscript next to the bundle: in dev/serve it can be
-// installed straight from http://localhost:3045/bcplusLoader.user.js (Tampermonkey
-// offers installation when a .user.js URL is opened); in stable builds it lands in
-// dist/ ready for the Pages deployment.
+// The loader userscript next to the bundle: install it from
+// http://localhost:3045/bcsLoader.user.js while `npm run serve` runs
 mkdirSync("dist", { recursive: true });
-copyFileSync(
-    dev ? "static-dev/bcplusLoader.user.js" : "static-stable/bcplusLoader.user.js",
-    "dist/bcplusLoader.user.js",
-);
-
-// BC+ logo at a stable URL - referenced by the FUSAM manifest entry and the
-// landing page favicon
-copyFileSync("src/images/icon90.png", "dist/icon.png");
-
-// Version manifest - clients fetch this from the Pages deploy to learn the
-// latest released version (always pkg.version; displayVersion is dev-only)
-writeFileSync("dist/version.json", JSON.stringify({ version: pkg.version }) + "\n");
-
-// One-click launcher for the landing page: injects the bundle into the club
-// tab on demand, same as the loader userscript but without an extension.
-// Single-quoted strings only - it is interpolated into an HTML attribute.
-const bookmarklet = "javascript:(()=>{if(window.BCPlus===undefined)"
-    + "{var n=document.createElement('script');"
-    + "n.setAttribute('crossorigin','anonymous');"
-    + "n.src='https://seles84.github.io/bc-plus/bcplus.js?_='+Date.now();"
-    + "n.onload=()=>n.remove();document.head.appendChild(n);}})();";
-
-// Landing page for GitHub Pages (the deploy serves dist/ as the site root)
-writeFileSync("dist/index.html", `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="icon.png">
-<title>BC+ (Bondage Club Plus)</title>
-<style>
-    body { background: #1a1520; color: #e8e2f0; font-family: system-ui, sans-serif;
-           max-width: 720px; margin: 3rem auto; padding: 0 1.5rem; line-height: 1.6; }
-    h1 { color: #b794e6; }
-    a { color: #b794e6; }
-    code { background: #2a2135; padding: 2px 6px; border-radius: 4px; }
-    code.wrap { display: block; padding: 8px 10px; word-break: break-all;
-                font-size: 0.8rem; user-select: all; }
-    .card { background: #241c2e; border-left: 4px solid #8469b6; border-radius: 6px;
-            padding: 1rem 1.25rem; margin: 1.5rem 0; }
-    .version { color: #9a8fb0; font-size: 0.9rem; }
-</style>
-</head>
-<body>
-<h1>BC+ (Bondage Club Plus)</h1>
-<p class="version">Version ${pkg.version}</p>
-<p>An extension for the web game <em>Bondage Club</em>: rules, curses, custom roles with
-fine-grained permissions, conditions and timers, one-shot commands, presets, and a behavior log.
-Runs standalone or in tandem with BCX.</p>
-<div class="card">
-    <strong>Install via FUSAM</strong>
-    <p>If you use <a href="https://sidiousious.gitlab.io/bc-addon-loader/">FUSAM</a> (the BC
-    Addon Manager), just enable <em>BC+ (Bondage Club Plus)</em> in its addon list &mdash;
-    no separate install needed.</p>
-</div>
-<div class="card">
-    <strong>Install with a userscript</strong>
-    <ol>
-        <li>Install a userscript manager such as <a href="https://www.tampermonkey.net/">Tampermonkey</a>.</li>
-        <li>Open <a href="bcplusLoader.user.js">the BC+ loader</a> and confirm the installation.</li>
-        <li>Open the club &mdash; BC+ loads automatically and updates itself on every visit.</li>
-    </ol>
-</div>
-<div class="card">
-    <strong>Or launch via bookmark</strong>
-    <p>No extension needed: drag this link onto your bookmarks bar &mdash;
-    <a href="${bookmarklet}">Launch BC+</a> &mdash; then click the bookmark in the
-    club tab whenever you want BC+ (before or after logging in). It loads the
-    current version each time, but only for that session &mdash; the userscript
-    above is the set-and-forget option.</p>
-    <p>If dragging does not work, create a bookmark by hand and paste this as its address:</p>
-    <p><code class="wrap">${bookmarklet}</code></p>
-</div>
-<p><a href="https://github.com/Seles84/bc-plus">Source on GitHub</a> &middot;
-<a href="https://github.com/Seles84/bc-plus/blob/main/CHANGE-LOG.md">Changelog</a></p>
-</body>
-</html>
-`);
+copyFileSync("static-dev/bcsLoader.user.js", "dist/bcsLoader.user.js");
 
 if (serve) {
     const ctx = await esbuild.context(options);
@@ -188,12 +110,12 @@ if (serve) {
         servedir: "dist",
         port: SERVE_PORT,
         host: "127.0.0.1",
-        // Lets the dev loader use crossorigin="anonymous", so BC+ errors
+        // Lets the dev loader use crossorigin="anonymous", so BCS errors
         // surface with full stack traces instead of opaque "Script error."
         cors: { origin: "*" },
     });
-    console.log(`BC+ dev server running: http://localhost:${port}/bcplus.js`);
+    console.log(`BCS dev server running: http://localhost:${port}/bcs.js`);
 } else {
     await esbuild.build(options);
-    console.log(`BC+ ${dev ? pkg.displayVersion : pkg.version} built -> dist/bcplus.js`);
+    console.log(`BCS ${dev ? pkg.displayVersion : pkg.version} built -> dist/bcs.js`);
 }

@@ -1,9 +1,9 @@
 import menuIcon from "@/assets/icons/relationships.png";
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig, PermissionDefinition } from "@/system/module/ModuleTypes";
-import { BCPLUS_AUTHOR, BCPLUS_VERSION } from "@/system/Constants";
+import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
 import { Role } from "@/system/Roles";
-import { BCPNotifyPlayer, MemberNumberToName, SafeReasonSuffix, SendBCPMessage } from "@/utils/Messaging";
+import { BCSNotifyPlayer, MemberNumberToName, SafeReasonSuffix, SendBCSMessage } from "@/utils/Messaging";
 import { containsWord, spokenPayload, spokenText } from "@/rules/speechUtils";
 import { decodeExport, encodeExport } from "@/utils/ExportImport";
 import { jsonClone } from "@/utils/BCUtils";
@@ -46,8 +46,8 @@ export default class Relationships extends ModuleInstance {
 
     protected readonly SystemConfig: ModuleConfig = {
         Name: "Relationships",
-        Version: BCPLUS_VERSION,
-        Author: BCPLUS_AUTHOR,
+        Version: BCS_VERSION,
+        Author: BCS_AUTHOR,
         Description: "Custom names for other people, optionally enforced in chat",
         Active: true,
         Icon: menuIcon,
@@ -165,7 +165,7 @@ export default class Relationships extends ModuleInstance {
     /** Requests another character's list; the result arrives via getRemoteEntries. */
     requestEntries(memberNumber: number): void {
         this.remoteEntries.set(memberNumber, "pending");
-        SendBCPMessage({ message: "RelationshipsRequest" }, memberNumber);
+        SendBCSMessage({ message: "RelationshipsRequest" }, memberNumber);
         setTimeout(() => {
             if (this.remoteEntries.get(memberNumber) === "pending") {
                 debug(`Relationships request to #${memberNumber} timed out`);
@@ -177,12 +177,12 @@ export default class Relationships extends ModuleInstance {
 
     /** Asks another character to add/update an entry on their list. */
     requestSet(target: number, aboutMember: number, nickname: string, enforce: boolean): void {
-        SendBCPMessage({ message: "RelationshipCommand", action: "set", member: aboutMember, nickname, enforce }, target);
+        SendBCSMessage({ message: "RelationshipCommand", action: "set", member: aboutMember, nickname, enforce }, target);
     }
 
     /** Asks another character to remove an entry from their list. */
     requestRemove(target: number, aboutMember: number): void {
-        SendBCPMessage({ message: "RelationshipCommand", action: "remove", member: aboutMember }, target);
+        SendBCSMessage({ message: "RelationshipCommand", action: "remove", member: aboutMember }, target);
     }
 
     override Load(): void {
@@ -197,10 +197,10 @@ export default class Relationships extends ModuleInstance {
             }
             const authority = this.ModuleManager.getModule<Authority>("authority");
             if (!authority?.hasPermission(senderNumber, "relationships.view")) {
-                SendBCPMessage({ message: "RelationshipsResponse", denied: true }, senderNumber);
+                SendBCSMessage({ message: "RelationshipsResponse", denied: true }, senderNumber);
                 return;
             }
-            SendBCPMessage({ message: "RelationshipsResponse", entries: jsonClone(this.Entries) }, senderNumber);
+            SendBCSMessage({ message: "RelationshipsResponse", entries: jsonClone(this.Entries) }, senderNumber);
         });
 
         this.addSyncListener("RelationshipsResponse", (sender, content) => {
@@ -229,7 +229,7 @@ export default class Relationships extends ModuleInstance {
                 return;
             }
             const reject = (reason: string): void => {
-                SendBCPMessage({ message: "RelationshipCommandResult", ok: false, reason }, senderNumber);
+                SendBCSMessage({ message: "RelationshipCommandResult", ok: false, reason }, senderNumber);
             };
             const hardcore = this.ModuleManager.getModule<Core>("core")?.hardcoreSenderBlock(senderNumber);
             if (hardcore) {
@@ -255,7 +255,7 @@ export default class Relationships extends ModuleInstance {
                     return;
                 }
                 this.setEntry(member, nickname, enforce === true);
-                BCPNotifyPlayer(`${sender.Name} (#${senderNumber}) set your name for ${memberName} (#${member}) `
+                BCSNotifyPlayer(`${sender.Name} (#${senderNumber}) set your name for ${memberName} (#${member}) `
                     + `to "${nickname}"${enforce === true ? " - you must use it" : ""}.`);
                 this.ModuleManager.getModule<Logging>("logging")?.log("relationship",
                     `${sender.Name} (#${senderNumber}) set the custom name for ${memberName} (#${member}) to "${nickname}"${enforce === true ? " (enforced)" : ""}`);
@@ -265,18 +265,18 @@ export default class Relationships extends ModuleInstance {
                     return;
                 }
                 this.removeEntry(member);
-                BCPNotifyPlayer(`${sender.Name} (#${senderNumber}) removed your custom name for ${memberName} (#${member}).`);
+                BCSNotifyPlayer(`${sender.Name} (#${senderNumber}) removed your custom name for ${memberName} (#${member}).`);
                 this.ModuleManager.getModule<Logging>("logging")?.log("relationship",
                     `${sender.Name} (#${senderNumber}) removed the custom name for ${memberName} (#${member})`);
             }
-            SendBCPMessage({ message: "RelationshipCommandResult", ok: true }, senderNumber);
+            SendBCSMessage({ message: "RelationshipCommandResult", ok: true }, senderNumber);
             // Refresh the requester's view of the list
-            SendBCPMessage({ message: "RelationshipsResponse", entries: jsonClone(this.Entries) }, senderNumber);
+            SendBCSMessage({ message: "RelationshipsResponse", entries: jsonClone(this.Entries) }, senderNumber);
         });
 
         this.addSyncListener("RelationshipCommandResult", (sender, content) => {
             if (content.ok === false) {
-                BCPNotifyPlayer(`${sender.Name} rejected the change${SafeReasonSuffix(content.reason)}`);
+                BCSNotifyPlayer(`${sender.Name} rejected the change${SafeReasonSuffix(content.reason)}`);
             }
         });
     }
@@ -341,7 +341,7 @@ export default class Relationships extends ModuleInstance {
             if (violation === null) {
                 return next(args);
             }
-            BCPNotifyPlayer(`You must call ${violation.nickname} by that name - "${violation.used}" is not yours to use.`);
+            BCSNotifyPlayer(`You must call ${violation.nickname} by that name - "${violation.used}" is not yours to use.`);
             return;
         });
     }

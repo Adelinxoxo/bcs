@@ -1,11 +1,11 @@
 import menuIcon from "@/assets/icons/rules.png";
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig, PermissionDefinition } from "@/system/module/ModuleTypes";
-import { BCPLUS_AUTHOR, BCPLUS_VERSION } from "@/system/Constants";
+import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
 import { Role } from "@/system/Roles";
 import { RuleContext, RuleDefinition, RuleStateData, defaultRuleState } from "@/system/rules/RuleTypes";
 import { RULE_DEFINITIONS } from "@/rules/index";
-import { BCPMessageContent, BCPNotifyPlayer, EscapeHtml, SafeReasonSuffix, SendAction, SendBCPMessage } from "@/utils/Messaging";
+import { BCSMessageContent, BCSNotifyPlayer, EscapeHtml, SafeReasonSuffix, SendAction, SendBCSMessage } from "@/utils/Messaging";
 import { decodeExport, encodeExport } from "@/utils/ExportImport";
 import { jsonClone } from "@/utils/BCUtils";
 import { ConditionData, conditionsExpired, conditionsMet, sanitizeConditions } from "@/system/conditions/Conditions";
@@ -13,6 +13,8 @@ import { sanitizePunishConfig } from "@/system/punishments/PunishmentTypes";
 import { debug, warn } from "@/system/Console";
 import type { Originator } from "@/system/module/ModuleTypes";
 import type Roles from "@/modules/Roles";
+import { presetPayload, resolvePreset } from "@/system/rules/RulePresets";
+import type { RulePreset } from "@/system/rules/RulePresets";
 import type Core from "@/modules/Core";
 import type Authority from "@/modules/Authority";
 import type DataSync from "@/modules/DataSync";
@@ -21,7 +23,7 @@ import type Contracts from "@/modules/Contracts";
 import type Punishments from "@/modules/Punishments";
 import type Welding from "@/modules/Welding";
 
-/** Status of a BC+ rule's BCX equivalent (see {@link Rules.bcxEquivalentStatus}). */
+/** Status of a BCS rule's BCX equivalent (see {@link Rules.bcxEquivalentStatus}). */
 export type BCXEquivalentStatus = "none" | "active" | "inEffect";
 
 type RemoteCommandResult = { ok: true; notify: string; log: string; label: string } | { ok: false; reason: string };
@@ -40,8 +42,8 @@ export default class Rules extends ModuleInstance {
 
     protected readonly SystemConfig: ModuleConfig = {
         Name: "Rules",
-        Version: BCPLUS_VERSION,
-        Author: BCPLUS_AUTHOR,
+        Version: BCS_VERSION,
+        Author: BCS_AUTHOR,
         Description: "Restrictions on the player's behavior",
         Active: true,
         Icon: menuIcon,
@@ -62,7 +64,7 @@ export default class Rules extends ModuleInstance {
     }
 
     override get Defaults(): Record<string, unknown> {
-        return { rules: {}, ruleOrder: [], ruleSort: "category", globalConditions: {}, bcxRules: {}, ownerLocks: [] };
+        return { rules: {}, ruleOrder: [], ruleSort: "category", globalConditions: {}, bcxRules: {}, ownerLocks: [], preset: null };
     }
 
     /** The shared conditions set that rules with `useGlobal` follow. Never has a timer. */
@@ -265,6 +267,9 @@ export default class Rules extends ModuleInstance {
 
     /** Applies a rules code; returns how many rules were imported. */
     importCode(code: string): number {
+        if (!this.canEdit()) {
+            return 0;
+        }
         const payload = decodeExport(code, "rules");
         if (typeof payload !== "object" || payload === null) {
             return 0;
@@ -315,6 +320,48 @@ export default class Rules extends ModuleInstance {
         return applied;
     }
 
+    /** The rule preset in use, or null. */
+    get ActivePreset(): RulePreset | null {
+        return resolvePreset(this.Data.preset, (id) => this.registry.has(id));
+    }
+
+    /** Whether the change being made right now may not touch this rule at all. */
+    private presetMaySkip(id: string): boolean {
+        return this.sealedByOwner(id) || this.sealedByContract(id) || this.isRuleWeldLocked(id) || this.isRulePunishmentForced(id);
+    }
+
+    /**
+     * Switches a preset on (null = off): the rules the previous one brought
+     * along go off, the new ones on. Rules the owner, a contract, a
+     * punishment or a weld holds stay as they are.
+     * @returns how many of the preset's rules could not be touched, or null when the data is no preset
+     */
+    applyRulePreset(raw: unknown, by?: Originator): number | null {
+        const preset = resolvePreset(raw, (id) => this.registry.has(id));
+        if ((preset === null && raw !== null) || (preset !== null && this.Preset === "Dominant")) {
+            return null;
+        }
+        for (const id of Object.keys(this.ActivePreset?.rules ?? {})) {
+            if (!preset?.rules[id] && this.peekRuleState(id).active && !this.presetMaySkip(id)) {
+                this.setRuleActive(id, false);
+            }
+        }
+        let skipped = 0;
+        for (const [id, settings] of Object.entries(preset?.rules ?? {})) {
+            if (this.presetMaySkip(id)) {
+                skipped++;
+                continue;
+            }
+            for (const [name, value] of Object.entries(settings)) {
+                this.setRuleSetting(id, name, value);
+            }
+            this.setRuleEnforce(id, true);
+            this.setRuleActive(id, true, by);
+        }
+        this.Data.preset = preset === null ? null : presetPayload(preset);
+        return skipped;
+    }
+
     /** Whether an active punishment currently forces this rule on. */
     isRulePunishmentForced(id: string): boolean {
         return this.ModuleManager.getModule<Punishments>("punishments")?.isRuleForced(id) === true;
@@ -344,19 +391,19 @@ export default class Rules extends ModuleInstance {
 
     setRuleActive(id: string, active: boolean, by?: Originator): void {
         if (active && this.Preset === "Dominant") {
-            BCPNotifyPlayer("Your Dominant preset does not accept rules.");
+            BCSNotifyPlayer("Your Dominant preset does not accept rules.");
             return;
         }
         if (!active && this.isRuleWeldLocked(id)) {
-            BCPNotifyPlayer("This rule is locked by the welded collar and cannot be deactivated.");
+            BCSNotifyPlayer("This rule is locked by the welded collar and cannot be deactivated.");
             return;
         }
         if (!active && this.isRulePunishmentForced(id)) {
-            BCPNotifyPlayer(`The rule "${this.registry.get(id)?.name ?? id}" is enforced as a punishment right now and cannot be deactivated.`);
+            BCSNotifyPlayer(`The rule "${this.registry.get(id)?.name ?? id}" is enforced as a punishment right now and cannot be deactivated.`);
             return;
         }
         if (!active && this.sealedByContract(id)) {
-            BCPNotifyPlayer(`The rule "${this.registry.get(id)?.name ?? id}" is bound by a signed contract and cannot be deactivated until the contract ends.`);
+            BCSNotifyPlayer(`The rule "${this.registry.get(id)?.name ?? id}" is bound by a signed contract and cannot be deactivated until the contract ends.`);
             return;
         }
         const state = this.ruleState(id);
@@ -364,7 +411,7 @@ export default class Rules extends ModuleInstance {
             return;
         }
         if (this.sealedByOwner(id)) {
-            BCPNotifyPlayer(`Your owner has locked the rule "${this.registry.get(id)?.name ?? id}" - only they can change it.`);
+            BCSNotifyPlayer(`Your owner has locked the rule "${this.registry.get(id)?.name ?? id}" - only they can change it.`);
             return;
         }
         state.active = active;
@@ -457,9 +504,9 @@ export default class Rules extends ModuleInstance {
 
     /**
      * Live status of this rule's BCX equivalent in tandem mode:
-     * "inEffect" - BCX polices it right now (BC+ defers);
+     * "inEffect" - BCX polices it right now (BCS defers);
      * "active" - switched on in BCX but its conditions do not currently hold
-     * (BC+ does NOT defer - BCX is not policing - but the rule is listed so
+     * (BCS does NOT defer - BCX is not policing - but the rule is listed so
      * the full BCX coverage stays visible);
      * "none" - no equivalent, not added in BCX, or deferral disabled.
      */
@@ -497,7 +544,7 @@ export default class Rules extends ModuleInstance {
     /**
      * True when tandem mode hands this rule over to BCX: the equivalent is
      * currently in effect. An equivalent that is active but conditionally off
-     * does not defer - BCX is not policing, so the BC+ rule keeps running.
+     * does not defer - BCX is not policing, so the BCS rule keeps running.
      * BCX toggling its rule immediately un-pauses ours - the query is live.
      */
     ruleDeferredToBCX(id: string): boolean {
@@ -607,7 +654,7 @@ export default class Rules extends ModuleInstance {
                     }
                     // On a locked rule only the owner can have set this timer
                     this.asOwner(() => this.setRuleActive(id, false));
-                    BCPNotifyPlayer(`The rule "${name}" has expired.`);
+                    BCSNotifyPlayer(`The rule "${name}" has expired.`);
                 }
             }
             // Same beat keeps the synced BCX coverage map fresh for remote viewers
@@ -620,7 +667,7 @@ export default class Rules extends ModuleInstance {
         this.addSyncListener("RuleCommandBatch", (sender, content) => this.onRuleCommandBatch(sender, content));
         this.addSyncListener("RuleCommandResult", (sender, content) => {
             if (content.ok === false) {
-                BCPNotifyPlayer(`${sender.Name} rejected the rule change${SafeReasonSuffix(content.reason)}`);
+                BCSNotifyPlayer(`${sender.Name} rejected the rule change${SafeReasonSuffix(content.reason)}`);
                 // Our optimistic mirror is wrong - ask for a fresh sync
                 this.ModuleManager.getModule<DataSync>("data-sync")?.settingSync(true, sender.MemberNumber);
             }
@@ -629,7 +676,7 @@ export default class Rules extends ModuleInstance {
             const failures = Array.isArray(content.failures) ? content.failures : [];
             if (content.ok === false && failures.length > 0) {
                 const first = failures[0] as { reason?: string } | undefined;
-                BCPNotifyPlayer(`${sender.Name} rejected ${failures.length} of your rule change${failures.length === 1 ? "" : "s"}`
+                BCSNotifyPlayer(`${sender.Name} rejected ${failures.length} of your rule change${failures.length === 1 ? "" : "s"}`
                     + `${typeof first?.reason === "string" ? ` (${EscapeHtml(first.reason.slice(0, 200))})` : ""}.`);
                 // Some optimistic mirror edits are wrong - ask for a fresh sync
                 this.ModuleManager.getModule<DataSync>("data-sync")?.settingSync(true, sender.MemberNumber);
@@ -731,7 +778,7 @@ export default class Rules extends ModuleInstance {
                 this.reportTrigger(definition.id, "triggerAttempt", target ?? null);
                 this.announceBreach(definition, "triggerAttempt");
             },
-            notify: (message: string) => BCPNotifyPlayer(message),
+            notify: (message: string) => BCSNotifyPlayer(message),
             isOwner: (memberNumber: number) =>
                 this.ModuleManager.getModule<Authority>("authority")?.isOwner(memberNumber) === true,
             highestRoleOf: (memberNumber: number) => {
@@ -779,20 +826,39 @@ export default class Rules extends ModuleInstance {
      * checks included - WITHOUT any notification, reply or sync (the single
      * and batched entry points add their own).
      */
-    private applyRemoteCommand(sender: Character, senderNumber: number, content: BCPMessageContent): RemoteCommandResult {
+    private applyRemoteCommand(sender: Character, senderNumber: number, content: BCSMessageContent): RemoteCommandResult {
         const owner = this.ModuleManager.getModule<Authority>("authority")?.isOwner(senderNumber) === true;
         return owner
             ? this.asOwner(() => this.runRemoteCommand(sender, senderNumber, content, true))
             : this.runRemoteCommand(sender, senderNumber, content, false);
     }
 
-    private runRemoteCommand(sender: Character, senderNumber: number, content: BCPMessageContent, owner: boolean): RemoteCommandResult {
+    private runRemoteCommand(sender: Character, senderNumber: number, content: BCSMessageContent, owner: boolean): RemoteCommandResult {
         const { action, rule, name, value } = content;
         const authority = this.ModuleManager.getModule<Authority>("authority");
 
         const hardcore = this.ModuleManager.getModule<Core>("core")?.hardcoreSenderBlock(senderNumber);
         if (hardcore) {
             return { ok: false, reason: hardcore };
+        }
+
+        if (action === "applyPreset") {
+            if (!authority?.hasPermission(senderNumber, "rules.edit", "_global_")) {
+                return { ok: false, reason: "no permission for their rules" };
+            }
+            if (value !== null && this.Preset === "Dominant") {
+                return { ok: false, reason: "their Dominant setup does not accept rules" };
+            }
+            const before = this.ActivePreset?.name;
+            const skipped = this.applyRulePreset(value ?? null, { member: senderNumber, name: sender.Name });
+            if (skipped === null) {
+                return { ok: false, reason: "they do not know this preset" };
+            }
+            const active = this.ActivePreset?.name;
+            const note = skipped > 0 ? ` (${skipped} locked rule${skipped === 1 ? "" : "s"} left as they were)` : "";
+            return active === undefined
+                ? { ok: true, notify: `switched your preset ${before ?? ""} off${note}`, log: `switched the preset ${before ?? ""} off`, label: "Preset" }
+                : { ok: true, notify: `put you in the preset "${active}"${note}`, log: `applied the preset "${active}"`, label: active };
         }
 
         // Global conditions affect every following rule, so a rule-scoped
@@ -908,20 +974,20 @@ export default class Rules extends ModuleInstance {
         };
     }
 
-    private onRuleCommand(sender: Character, content: BCPMessageContent): void {
+    private onRuleCommand(sender: Character, content: BCSMessageContent): void {
         const senderNumber = sender.MemberNumber;
         if (typeof senderNumber !== "number") {
             return;
         }
         const result = this.applyRemoteCommand(sender, senderNumber, content);
         if (!result.ok) {
-            SendBCPMessage({ message: "RuleCommandResult", ok: false, rule: content.rule, reason: result.reason }, senderNumber);
+            SendBCSMessage({ message: "RuleCommandResult", ok: false, rule: content.rule, reason: result.reason }, senderNumber);
             return;
         }
-        BCPNotifyPlayer(`${sender.Name} (#${senderNumber}) ${result.notify}.`);
+        BCSNotifyPlayer(`${sender.Name} (#${senderNumber}) ${result.notify}.`);
         this.ModuleManager.getModule<Logging>("logging")
             ?.log("rule", `${sender.Name} (#${senderNumber}) ${result.log}`);
-        SendBCPMessage({ message: "RuleCommandResult", ok: true, rule: content.rule }, senderNumber);
+        SendBCSMessage({ message: "RuleCommandResult", ok: true, rule: content.rule }, senderNumber);
         this.ModuleManager.getModule<DataSync>("data-sync")?.categorySync(this, senderNumber);
     }
 
@@ -931,7 +997,7 @@ export default class Rules extends ModuleInstance {
      * notification, ONE log entry, ONE reply and ONE data sync - the
      * per-click message flood was noticeably laggy for both sides.
      */
-    private onRuleCommandBatch(sender: Character, content: BCPMessageContent): void {
+    private onRuleCommandBatch(sender: Character, content: BCSMessageContent): void {
         const senderNumber = sender.MemberNumber;
         if (typeof senderNumber !== "number" || !Array.isArray(content.commands)) {
             return;
@@ -944,7 +1010,7 @@ export default class Rules extends ModuleInstance {
             if (typeof raw !== "object" || raw === null) {
                 continue;
             }
-            const command = raw as BCPMessageContent;
+            const command = raw as BCSMessageContent;
             const result = this.applyRemoteCommand(sender, senderNumber, command);
             if (result.ok) {
                 applied++;
@@ -958,11 +1024,11 @@ export default class Rules extends ModuleInstance {
         if (applied > 0) {
             const shown = touched.slice(0, 4).join(", ");
             const more = touched.length > 4 ? ` +${touched.length - 4} more` : "";
-            BCPNotifyPlayer(`${sender.Name} (#${senderNumber}) changed your rules: ${shown}${more}.`);
+            BCSNotifyPlayer(`${sender.Name} (#${senderNumber}) changed your rules: ${shown}${more}.`);
             this.ModuleManager.getModule<Logging>("logging")
                 ?.log("rule", `${sender.Name} (#${senderNumber}) changed ${applied} rule setting${applied === 1 ? "" : "s"} (${shown}${more})`);
         }
-        SendBCPMessage({ message: "RuleCommandBatchResult", ok: failures.length === 0, applied, failures }, senderNumber);
+        SendBCSMessage({ message: "RuleCommandBatchResult", ok: failures.length === 0, applied, failures }, senderNumber);
         if (applied > 0) {
             this.ModuleManager.getModule<DataSync>("data-sync")?.categorySync(this, senderNumber);
         }

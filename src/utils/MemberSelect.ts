@@ -1,4 +1,4 @@
-import { getAllCharactersInRoom } from "@/utils/BCPlusCharacter";
+import { getAllCharactersInRoom } from "@/utils/BCSCharacter";
 
 export interface UserCandidate {
     memberNumber: number;

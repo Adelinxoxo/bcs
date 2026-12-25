@@ -1,3 +1,17 @@
+# BCS change log
+
+## 0.1.0 (in development)
+
+- New name, look and save; BC+ data can be copied over once
+- The owner is never locked out and can lock single rules
+- Setups: Dominant, Switch, Submissive, Slave, Public slut, Complete slave, or a short guide
+- Rule presets: Doll, Immersive, Owner's property, Complete Submission, and your own
+- New rules: Forbid talking openly, Forbid touching others, Forbid viewing other profiles, Forbid changing facial expression, Forbid using room buttons, Forbid walking on the map, Forbid wardrobe use while restrained, Forbid mainhall maid services, Prevent working as club slave
+
+---
+
+Everything below is the history of BC+, which BCS is based on.
+
 # BC+ Change Log
 
 All notable changes to BC+ are documented in this file.

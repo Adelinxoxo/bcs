@@ -1,8 +1,8 @@
 import { Ref, inject, onMounted, onUnmounted, ref } from "vue";
-import { BCPLUS_KEY } from "@/ui/nav";
-import { getChatroomCharacter } from "@/utils/BCPlusCharacter";
-import type { BCPlusCharacter } from "@/utils/BCPlusCharacter";
-import type { BCPlus } from "@/index";
+import { BCS_KEY } from "@/ui/nav";
+import { getChatroomCharacter } from "@/utils/BCSCharacter";
+import type { BCSCharacter } from "@/utils/BCSCharacter";
+import type { BCS } from "@/index";
 
 /**
  * A coarse reactive clock for armed-confirm buttons and countdowns -
@@ -26,19 +26,19 @@ export function useNow(intervalMs = 1000): Ref<number> {
     return now;
 }
 
-/** The BC+ wrapper for a remote member, or null for the own view. */
-export function bcpCharacter(member: number | undefined): BCPlusCharacter | null {
+/** The BCS wrapper for a remote member, or null for the own view. */
+export function bcsCharacter(member: number | undefined): BCSCharacter | null {
     return member === undefined ? null : getChatroomCharacter(member);
 }
 
 /**
- * Bridges BC+'s non-reactive module data into Vue: returns a version counter
+ * Bridges BCS's non-reactive module data into Vue: returns a version counter
  * that bumps on every save sync and remote character sync, plus a `touch` to
  * bump after local mutations. Read `version.value` inside a computed and it
  * re-evaluates whenever the underlying data may have changed.
  */
-export function useBcpVersion(): { version: ReturnType<typeof ref<number>>; touch: () => void; core: BCPlus } {
-    const core = inject(BCPLUS_KEY)!;
+export function useBcsVersion(): { version: ReturnType<typeof ref<number>>; touch: () => void; core: BCS } {
+    const core = inject(BCS_KEY)!;
     const version = ref(0);
     const touch = (): void => {
         version.value = (version.value ?? 0) + 1;

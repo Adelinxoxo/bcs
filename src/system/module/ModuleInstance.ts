@@ -1,8 +1,8 @@
 import { GetDotedPathType, PatchHook } from "bondage-club-mod-sdk";
 import { ModuleConfig, PermissionDefinition } from "@/system/module/ModuleTypes";
 import { AnySetting, settingDefaults } from "@/system/gui/Settings";
-import { AddSyncListener, BCPMessageContent, RemoveSyncListeners } from "@/utils/Messaging";
-import type { BCPlus } from "@/index";
+import { AddSyncListener, BCSMessageContent, RemoveSyncListeners } from "@/utils/Messaging";
+import type { BCS } from "@/index";
 import type SDK from "@/system/SDK";
 import type ModuleManager from "@/system/ModuleManager";
 import type StorageManager from "@/system/StorageManager";
@@ -12,7 +12,7 @@ export abstract class ModuleInstance {
 
     protected abstract readonly SystemConfig: ModuleConfig;
 
-    constructor(private readonly core: BCPlus) {}
+    constructor(private readonly core: BCS) {}
 
     /**
      * Called once by the ModuleManager after login, before any module is loaded.
@@ -40,7 +40,7 @@ export abstract class ModuleInstance {
     }
 
     /**
-     * Whether this module appears in the BC+ main menu. Settings-driven
+     * Whether this module appears in the BCS main menu. Settings-driven
      * modules qualify automatically; custom-screen modules override.
      */
     get HasGUI(): boolean {
@@ -118,7 +118,7 @@ export abstract class ModuleInstance {
         return this.SystemConfig.Reference;
     }
 
-    get Core(): BCPlus {
+    get Core(): BCS {
         return this.core;
     }
 
@@ -143,7 +143,7 @@ export abstract class ModuleInstance {
     }
 
     /**
-     * The player's play preset (Dominant/Switch/Submissive/Slave) as it applies
+     * The player's setup (Dominant, Switch, Slave, ...) as it applies
      * right now. Dominant refuses every rule - which must not shut out an owner,
      * so for an owned player it counts as Switch: its permissions already keep
      * everyone but the BC Owner out.
@@ -167,8 +167,8 @@ export abstract class ModuleInstance {
         this.SDK.patchFunction(target, patches);
     }
 
-    /** Listens for an incoming BC+ message type; removed automatically on Unload. */
-    protected addSyncListener(message: string, action: (sender: Character, content: BCPMessageContent) => void): void {
+    /** Listens for an incoming BCS message type; removed automatically on Unload. */
+    protected addSyncListener(message: string, action: (sender: Character, content: BCSMessageContent) => void): void {
         AddSyncListener(this.Slug, message, action);
     }
 

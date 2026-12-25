@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import BcpModal from "@/ui/components/BcpModal.vue";
+import BcsModal from "@/ui/components/BcsModal.vue";
 import { collectMemberCandidates } from "@/utils/MemberSelect";
 import { MemberNumberToName } from "@/utils/Messaging";
 import type { PickerRequest } from "@/ui/picker";
@@ -54,7 +54,7 @@ function chooseManual(): void {
 </script>
 
 <template>
-    <BcpModal :title="request.title" @close="emit('finish', null)">
+    <BcsModal :title="request.title" @close="emit('finish', null)">
         <div class="flex flex-col gap-2">
             <input
                 v-model="search"
@@ -70,7 +70,7 @@ function chooseManual(): void {
                         class="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-1.5 hover:bg-surface"
                     >
                         <input
-                            type="checkbox" class="h-5 w-5" style="accent-color: var(--bcp-accent);"
+                            type="checkbox" class="h-5 w-5" style="accent-color: var(--bcs-accent);"
                             :checked="selected.includes(candidate.memberNumber)"
                             @change="choose(candidate.memberNumber)"
                         >
@@ -99,7 +99,7 @@ function chooseManual(): void {
                     v-for="member in extraSelected"
                     :key="member"
                     class="inline-flex items-center gap-1 rounded-full bg-surface px-2.5 py-0.5 text-sm"
-                    style="border: 1px solid var(--bcp-border);"
+                    style="border: 1px solid var(--bcs-border);"
                 >
                     {{ MemberNumberToName(member) }} (#{{ member }})
                     <button class="text-fg-dim hover:text-accent" title="Remove" @click="choose(member)">&#10005;</button>
@@ -118,21 +118,21 @@ function chooseManual(): void {
             >
             <button
                 class="rounded-lg bg-surface px-3 py-1.5 hover:bg-surface-hover"
-                style="border: 1px solid var(--bcp-border);"
+                style="border: 1px solid var(--bcs-border);"
                 @click="chooseManual()"
             >{{ request.multi ? "Add" : "Pick" }}</button>
             <span class="flex-1"></span>
             <button
                 v-if="request.multi"
                 class="rounded-lg px-4 py-1.5 font-semibold"
-                style="background: var(--bcp-accent); color: var(--bcp-on-accent);"
+                style="background: var(--bcs-accent); color: var(--bcs-on-accent);"
                 @click="emit('finish', [...selected])"
             >Done ({{ selected.length }})</button>
             <button
                 class="rounded-lg bg-surface px-3 py-1.5 hover:bg-surface-hover"
-                style="border: 1px solid var(--bcp-border);"
+                style="border: 1px solid var(--bcs-border);"
                 @click="emit('finish', null)"
             >Cancel</button>
         </template>
-    </BcpModal>
+    </BcsModal>
 </template>

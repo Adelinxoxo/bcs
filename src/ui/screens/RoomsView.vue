@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, inject, ref } from "vue";
 import { WINDOW_KEY } from "@/ui/nav";
-import { useBcpVersion, useNow } from "@/ui/composables";
+import { useBcsVersion, useNow } from "@/ui/composables";
 import type RoomTemplates from "@/modules/RoomTemplates";
 import { MAX_TEMPLATES } from "@/modules/RoomTemplates";
 
-const { version, touch, core } = useBcpVersion();
+const { version, touch, core } = useBcsVersion();
 const now = useNow();
 const uiWindow = inject(WINDOW_KEY)!;
 
@@ -103,7 +103,7 @@ function metaLine(entry: (typeof templates.value)[number]): string {
         <p class="px-3 text-sm text-fg-dim">
             Templates snapshot a room's full setup. <strong>Go</strong> joins the room when it
             exists and recreates it from the snapshot when it does not - also available as
-            <code>/bcp room &lt;name&gt;</code>. On BC's room creation screen, the BC+ button
+            <code>/bcs room &lt;name&gt;</code>. On BC's room creation screen, the BCS button
             on the background preview opens this page and <strong>Fill form</strong> loads a
             template into the form instead.
         </p>
@@ -111,7 +111,7 @@ function metaLine(entry: (typeof templates.value)[number]): string {
         <div class="flex items-center gap-3 px-3">
             <button
                 class="rounded-lg bg-surface px-4 py-2 hover:bg-surface-hover disabled:opacity-50"
-                style="border: 1px solid var(--bcp-border);"
+                style="border: 1px solid var(--bcs-border);"
                 :disabled="!inRoom || templates.length >= MAX_TEMPLATES"
                 :title="inRoom ? 'Snapshot the room you are in as a new template' : 'Enter a chat room first'"
                 @click="saveCurrent()"
@@ -149,7 +149,7 @@ function metaLine(entry: (typeof templates.value)[number]): string {
                 </div>
                 <button
                     class="rounded-lg bg-surface px-3 py-1.5 hover:bg-surface-hover disabled:opacity-50"
-                    style="border: 1px solid var(--bcp-border);"
+                    style="border: 1px solid var(--bcs-border);"
                     :disabled="!inRoom"
                     :title="inRoom ? 'Overwrite this template with the room you are in' : 'Enter a chat room first'"
                     @click="updateFromRoom(entry.index)"
@@ -157,15 +157,15 @@ function metaLine(entry: (typeof templates.value)[number]): string {
                 <button
                     v-if="adminOpen"
                     class="rounded-lg px-3 py-1.5"
-                    style="border: 1px solid var(--bcp-accent); color: var(--bcp-accent-fg, var(--bcp-accent));"
+                    style="border: 1px solid var(--bcs-accent); color: var(--bcs-accent-fg, var(--bcs-accent));"
                     title="Fill the room form behind this window from this template"
                     @click="fillForm(entry.index)"
                 >Fill form</button>
                 <button
                     class="rounded-lg px-4 py-1.5"
                     :style="adminOpen
-                        ? 'border: 1px solid var(--bcp-border); color: var(--bcp-text);'
-                        : 'border: 1px solid var(--bcp-accent); color: var(--bcp-accent-fg, var(--bcp-accent));'"
+                        ? 'border: 1px solid var(--bcs-border); color: var(--bcs-text);'
+                        : 'border: 1px solid var(--bcs-accent); color: var(--bcs-accent-fg, var(--bcs-accent));'"
                     title="Join this room, or recreate it if it does not exist"
                     @click="visit(entry.index)"
                 >Go</button>
@@ -173,7 +173,7 @@ function metaLine(entry: (typeof templates.value)[number]): string {
                     class="rounded px-2 py-1"
                     :style="isArmed('delete', entry.index)
                         ? 'color: #e05252; border: 1px solid #e05252; border-radius: 6px;'
-                        : 'color: var(--bcp-text-dim);'"
+                        : 'color: var(--bcs-text-dim);'"
                     :title="isArmed('delete', entry.index) ? 'Click again to delete' : 'Delete this template'"
                     @click="remove(entry.index)"
                 >&#10005;</button>

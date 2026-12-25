@@ -4,7 +4,7 @@ import { RuleStateData } from "@/system/rules/RuleTypes";
 /**
  * Contracts are dom-side authored bundles of rule state that only take
  * effect after the target countersigns. Drafts live in the author's own
- * BC+ (private data); a signed contract lives on the signer's client,
+ * BCS (private data); a signed contract lives on the signer's client,
  * which is - as always - the sole validator.
  */
 

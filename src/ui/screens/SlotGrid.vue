@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, ref } from "vue";
-import { BCPLUS_KEY } from "@/ui/nav";
+import { BCS_KEY } from "@/ui/nav";
 import { isBodyGroup } from "@/modules/Curses";
 import type Curses from "@/modules/Curses";
 
@@ -17,15 +17,15 @@ const props = defineProps<{
 function slotStyle(tint: "cursed" | "worn" | "empty" | undefined): string {
     switch (tint) {
         case "cursed":
-            return "border: 1px solid var(--bcp-accent); background: color-mix(in srgb, var(--bcp-accent) 14%, var(--bcp-surface));";
+            return "border: 1px solid var(--bcs-accent); background: color-mix(in srgb, var(--bcs-accent) 14%, var(--bcs-surface));";
         case "worn":
-            return "border: 1px solid #58a360; background: color-mix(in srgb, #58a360 12%, var(--bcp-surface));";
+            return "border: 1px solid #58a360; background: color-mix(in srgb, #58a360 12%, var(--bcs-surface));";
         default:
-            return "border: 1px solid var(--bcp-border);";
+            return "border: 1px solid var(--bcs-border);";
     }
 }
 
-const core = inject(BCPLUS_KEY)!;
+const core = inject(BCS_KEY)!;
 const category = ref<"Item" | "Clothing" | "Body">("Item");
 
 const groups = computed(() => {
@@ -46,8 +46,8 @@ const groups = computed(() => {
                 :key="tab[0]"
                 class="rounded-full px-4 py-1"
                 :style="category === tab[0]
-                    ? 'background: var(--bcp-accent); color: var(--bcp-on-accent);'
-                    : 'background: var(--bcp-surface); border: 1px solid var(--bcp-border);'"
+                    ? 'background: var(--bcs-accent); color: var(--bcs-on-accent);'
+                    : 'background: var(--bcs-surface); border: 1px solid var(--bcs-border);'"
                 @click="category = tab[0]"
             >{{ tab[1] }}</button>
         </div>

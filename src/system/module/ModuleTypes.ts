@@ -37,7 +37,7 @@ export interface ModuleConfig {
     Icon: string;
     HoverText: string;
 
-    /** Whether this module's data is shared with other BC+ users */
+    /** Whether this module's data is shared with other BCS users */
     PublicData: boolean;
 
     /** Unique slug used as storage key, hook owner id, and lookup reference */

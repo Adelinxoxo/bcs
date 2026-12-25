@@ -1,6 +1,6 @@
 const VERSION_PATTERN = /^(\d+)\.(\d+)\.(\d+)(?:-(.+))?$/;
 
-export function parseBCPVersion(version: string): BCPVersion | null {
+export function parseBCSVersion(version: string): BCSVersion | null {
     const match = VERSION_PATTERN.exec(version);
     if (!match) {
         return null;
@@ -14,12 +14,12 @@ export function parseBCPVersion(version: string): BCPVersion | null {
     };
 }
 
-export function BCPVersionToString(version: BCPVersion): string {
+export function BCSVersionToString(version: BCSVersion): string {
     const base = `${version.major}.${version.minor}.${version.patch}`;
     return version.extra ? `${base}-${version.extra}` : base;
 }
 
 /** Returns a negative number if a < b, positive if a > b, 0 if equal. Ignores `extra`. */
-export function BCPVersionCompare(a: BCPVersion, b: BCPVersion): number {
+export function BCSVersionCompare(a: BCSVersion, b: BCSVersion): number {
     return (a.major - b.major) || (a.minor - b.minor) || (a.patch - b.patch);
 }

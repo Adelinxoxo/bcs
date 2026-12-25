@@ -40,7 +40,7 @@ export async function MovePlayerToRoom(roomName: string, space?: ServerChatRoomS
 /**
  * Deep-clones JSON-safe data. Unlike structuredClone this works on the
  * storage auto-sync Proxy objects (structuredClone throws DataCloneError
- * on proxies); BC+ save data is JSON-safe by construction.
+ * on proxies); BCS save data is JSON-safe by construction.
  */
 export function jsonClone<T>(value: T): T {
     if (value === undefined || value === null) {

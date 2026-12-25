@@ -1,45 +1,45 @@
 import { debug, err } from "@/system/Console";
 import { knownMember } from "@/utils/MemberCache";
 
-export interface BCPMessageContent {
+export interface BCSMessageContent {
     message: string;
     [key: string]: unknown;
 }
 
 /**
- * BC+ payloads ride in `Dictionary` as a plain OBJECT, not an array.
+ * BCS payloads ride in `Dictionary` as a plain OBJECT, not an array.
  * The BC server validates array dictionary entries against its known
  * schemas and strips custom ones, but passes object dictionaries through
  * untouched on Hidden messages (the same mechanism BCX uses).
  */
-export function ContentIsBCPMessage(content: ServerChatRoomMessage): boolean {
+export function ContentIsBCSMessage(content: ServerChatRoomMessage): boolean {
     const dictionary = content.Dictionary as unknown;
     return content.Type === "Hidden"
-        && content.Content === "BCP"
+        && content.Content === "BCS"
         && typeof dictionary === "object"
         && dictionary !== null
         && !Array.isArray(dictionary)
-        && typeof (dictionary as BCPMessageContent).message === "string";
+        && typeof (dictionary as BCSMessageContent).message === "string";
 }
 
-export function GetBCPMessageFromChat(message: ServerChatRoomMessage): BCPMessageContent | null {
-    return ContentIsBCPMessage(message)
-        ? message.Dictionary as unknown as BCPMessageContent
+export function GetBCSMessageFromChat(message: ServerChatRoomMessage): BCSMessageContent | null {
+    return ContentIsBCSMessage(message)
+        ? message.Dictionary as unknown as BCSMessageContent
         : null;
 }
 
-/** Sends a hidden BC+ message to the room, or to a single member when `target` is set. */
-export function SendBCPMessage(message: BCPMessageContent, target?: number): void {
+/** Sends a hidden BCS message to the room, or to a single member when `target` is set. */
+export function SendBCSMessage(message: BCSMessageContent, target?: number): void {
     // ChatRoomData is set before the screen switch finishes during an async
     // room join - accept either signal so announcements are not dropped.
     if (!ServerIsConnected || (!ServerPlayerIsInChatRoom() && ChatRoomData == null)) {
-        err(`Dropped BCP message "${message.message}" - not connected/in a chat room`);
+        err(`Dropped BCS message "${message.message}" - not connected/in a chat room`);
         return;
     }
-    debug(`Sending BCP "${message.message}"${target === undefined ? " to room" : ` to #${target}`}`);
+    debug(`Sending BCS "${message.message}"${target === undefined ? " to room" : ` to #${target}`}`);
     ServerSend("ChatRoomChat", {
         Type: "Hidden",
-        Content: "BCP",
+        Content: "BCS",
         Dictionary: message,
         Target: target,
     } as unknown as ServerChatRoomMessage);
@@ -47,14 +47,14 @@ export function SendBCPMessage(message: BCPMessageContent, target?: number): voi
 
 /** Sends an action-style message visible in chat, to the room or one character. */
 export function SendAction(content: string, target?: Character, dictionary: ChatMessageDictionary = []): void {
-    // The activity lookup for "BCPAction" intentionally misses; the dictionary
+    // The activity lookup for "BCSAction" intentionally misses; the dictionary
     // entry's Tag matches BC's missing-text fallback exactly, so our Text is
     // substituted in as the whole rendered message.
     ServerSend("ChatRoomChat", {
-        Content: "BCPAction",
+        Content: "BCSAction",
         Type: "Activity",
         Dictionary: [{
-            Tag: `MISSING TEXT IN "ActivityDictionary.csv": BCPAction`,
+            Tag: `MISSING TEXT IN "ActivityDictionary.csv": BCSAction`,
             Text: content,
         }, ...dictionary],
         Target: target?.MemberNumber,
@@ -78,51 +78,51 @@ export function EscapeHtml(text: string): string {
 /**
  * Formats a remote rejection reason for a notify message: ": <reason>" or a
  * bare ".". The reason is attacker-controlled, so it is length-capped here
- * and escaped by the BCPNotifyPlayer sink - use that sink (or EscapeHtml)
+ * and escaped by the BCSNotifyPlayer sink - use that sink (or EscapeHtml)
  * rather than interpolating `content.reason` into raw HTML.
  */
 export function SafeReasonSuffix(reason: unknown): string {
     return typeof reason === "string" ? `: ${reason.slice(0, 200)}` : ".";
 }
 
-/** Displays text to the local player only, in BC+'s muted purple style. */
+/** Displays text to the local player only, in BCS's muted purple style. */
 export function NotifyPlayer(content: string, timeout?: number): void {
     const darkTheme = Player.ChatSettings?.ColorTheme === "Dark" || Player.ChatSettings?.ColorTheme === "Dark2";
-    const background = darkTheme ? "#3b2e52" : "#e9e2f6";
-    const color = darkTheme ? "#f2eefa" : "#2c2140";
+    const background = darkTheme ? "#43282d" : "#f6e4e6";
+    const color = darkTheme ? "#faf0f1" : "#3a1f24";
     ChatRoomSendLocal(
-        `<p style='background-color:${background};color:${color};border-left:3px solid #8469b6;`
+        `<p style='background-color:${background};color:${color};border-left:3px solid #a83a48;`
         + `padding:2px 6px;margin-bottom:0.25em;margin-top:0'>${content}</p>`,
         timeout,
     );
 }
 
 /**
- * Displays plain text to the local player, marked as coming from BC+.
+ * Displays plain text to the local player, marked as coming from BCS.
  * The content is HTML-escaped here: NotifyPlayer renders innerHTML and most
  * callers interpolate attacker-controlled strings (names, titles, reasons).
- * Use NotifyPlayer or BCPNotifyLines directly for intentional markup.
+ * Use NotifyPlayer or BCSNotifyLines directly for intentional markup.
  */
-export function BCPNotifyPlayer(content: string, timeout?: number): void {
-    NotifyPlayer(`BC+: ${EscapeHtml(content)}`, timeout);
+export function BCSNotifyPlayer(content: string, timeout?: number): void {
+    NotifyPlayer(`BCS: ${EscapeHtml(content)}`, timeout);
 }
 
 /**
  * Multi-line local notice in the boxed style update messages use: every line
- * is its own chat row with a bold [BC+] prefix and italic text, in BC+'s
+ * is its own chat row with a bold [BCS] prefix and italic text, in BCS's
  * purple scheme. Lines may contain HTML (links). Room-only - ChatRoomSendLocal
  * no-ops elsewhere, so callers must handle the out-of-room case themselves.
  */
-export function BCPNotifyLines(lines: string[], timeout?: number): void {
+export function BCSNotifyLines(lines: string[], timeout?: number): void {
     const darkTheme = Player.ChatSettings?.ColorTheme === "Dark" || Player.ChatSettings?.ColorTheme === "Dark2";
-    const background = darkTheme ? "#2a2038" : "#efe9f8";
-    const color = darkTheme ? "#e8e2f0" : "#2c2140";
+    const background = darkTheme ? "#2a1c1f" : "#f8ecee";
+    const color = darkTheme ? "#f0e8e9" : "#3a1f24";
     for (const line of lines) {
         ChatRoomSendLocal(
             `<p style='background-color:${background};color:${color};`
-            + "border:1px solid #8469b6;border-left:4px solid #8469b6;"
+            + "border:1px solid #a83a48;border-left:4px solid #a83a48;"
             + "padding:3px 8px;margin-top:0.15em;margin-bottom:0.15em;font-style:italic'>"
-            + `<span style='color:#b794e6;font-weight:bold;font-style:normal'>[BC+]</span> ${line}</p>`,
+            + `<span style='color:#e0606e;font-weight:bold;font-style:normal'>[BCS]</span> ${line}</p>`,
             timeout,
         );
     }
@@ -173,7 +173,7 @@ export function ArrayToReadableString(arr: string[]): string {
     return `${arr.slice(0, -1).join(", ")}, and ${arr[arr.length - 1]}`;
 }
 
-type MessageAction = (sender: Character, content: BCPMessageContent) => void;
+type MessageAction = (sender: Character, content: BCSMessageContent) => void;
 
 interface SyncListener {
     /** Slug of the owning module (listeners are removed when it unloads) */
@@ -184,7 +184,7 @@ interface SyncListener {
 
 const syncListeners: SyncListener[] = [];
 
-/** Registers a handler for an incoming BC+ message type. */
+/** Registers a handler for an incoming BCS message type. */
 export function AddSyncListener(owner: string, message: string, action: MessageAction): void {
     syncListeners.push({ owner, message, action });
 }
@@ -198,13 +198,13 @@ export function RemoveSyncListeners(owner: string): void {
     }
 }
 
-/** Registered listener descriptions, for diagnostics (/bcp debug). */
+/** Registered listener descriptions, for diagnostics (/bcs debug). */
 export function ListSyncListeners(): string[] {
     return syncListeners.map((l) => `${l.owner}: ${l.message}`);
 }
 
-/** @internal Dispatches an incoming BC+ message to all matching listeners. */
-export function DispatchBCPMessage(sender: Character, content: BCPMessageContent): void {
+/** @internal Dispatches an incoming BCS message to all matching listeners. */
+export function DispatchBCSMessage(sender: Character, content: BCSMessageContent): void {
     for (const listener of [...syncListeners]) {
         if (listener.message === content.message) {
             try {

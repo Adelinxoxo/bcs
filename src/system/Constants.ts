@@ -1,15 +1,16 @@
-export const BCPLUS_NAME = "BCPlus";
-export const BCPLUS_SHORT_NAME = "BC+";
-export const BCPLUS_APP_NAME = "Bondage Club Plus";
-export const BCPLUS_AUTHOR = "Seles";
-export const BCPLUS_REPO = "https://github.com/Seles84/bc-plus";
-export const BCPLUS_WEBSITE = "https://seles84.github.io/bc-plus";
-/**
- * Version-manifest endpoint. Empty = no update checks: the original address
- * belongs to BC+ and counts its users, so this fork must never call it.
- */
-export const BCPLUS_VERSION_ENDPOINT: string = "";
-export const BCPLUS_VERSION = BCP_VERSION;
+export const BCS_NAME = "BCS";
+export const BCS_SHORT_NAME = "BCS";
+export const BCS_APP_NAME = "Bondage Club Submission";
+/** BCS grew out of BC+ by Seles84 (MIT) - the credit stays wherever the author is shown. */
+export const BCS_AUTHOR = "the BCS team, based on BC+ by Seles84";
+/** Our own page; empty until BCS has a public home (links to it stay hidden). */
+export const BCS_REPO: string = "";
+/** Version-manifest addresses; empty = no update checks. Never point these at BC+'s, which count its users. */
+export const BCS_WEBSITE: string = "";
+export const BCS_VERSION_ENDPOINT: string = "";
+export const BCS_VERSION = BCS_BUILD;
 
+export const BCS_STORAGE = "BCS";
+/** The save of BC+ itself: only ever read, to bring someone's setup over. */
 export const BCPLUS_STORAGE = "BCP";
-export const BCPLUS_PREFIX = "BCP_";
+export const BCS_PREFIX = "BCS_";

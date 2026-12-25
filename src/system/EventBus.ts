@@ -1,7 +1,7 @@
 import { err } from "@/system/Console";
 
-/** All events BC+ can emit internally. Extend this map as new systems are added. */
-export interface BCPlusEvents {
+/** All events BCS can emit internally. Extend this map as new systems are added. */
+export interface BCSEvents {
     /** Fired once after login when the run mode has been determined. */
     modeChanged: { mode: BCMode };
     /** Fired after every module has finished loading. */
@@ -9,7 +9,7 @@ export interface BCPlusEvents {
     /** Fired when a single module finishes loading or unloading. */
     moduleLoaded: { slug: string };
     moduleUnloaded: { slug: string };
-    /** Fired when BC+ presence/data arrives from another character in the room. */
+    /** Fired when BCS presence/data arrives from another character in the room. */
     characterSyncReceived: { memberNumber: number };
     /** Fired when a rule is violated (trigger) or an action was blocked (triggerAttempt). */
     ruleTriggered: { rule: string; type: "trigger" | "triggerAttempt"; target: number | null };
@@ -38,7 +38,7 @@ export interface BCPlusEvents {
 type Listener<T> = (data: T) => void;
 
 /** Minimal typed event emitter — avoids an external dependency for a few dozen lines. */
-export class EventBus<Events extends object = BCPlusEvents> {
+export class EventBus<Events extends object = BCSEvents> {
     private readonly listeners = new Map<keyof Events, Set<Listener<never>>>();
 
     on<K extends keyof Events>(event: K, listener: Listener<Events[K]>): () => void {

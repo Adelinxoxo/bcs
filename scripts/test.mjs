@@ -15,14 +15,14 @@ await esbuild.build({
     format: "esm",
     platform: "node",
     target: "es2022",
-    loader: { ".png": "dataurl", ".css": "text" },
+    loader: { ".png": "dataurl", ".svg": "dataurl", ".css": "text" },
     plugins: [Vue({ isProduction: true })],
     banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
     define: {
-        BCP_VERSION: '"test"',
-        BCP_DEV_ENV: "false",
-        BCP_STABLE: "true",
-        BCP_SAVE_KEY: '""',
+        BCS_BUILD: '"test"',
+        BCS_DEV_ENV: "false",
+        BCS_STABLE: "true",
+        BCS_SAVE_KEY: '""',
         "process.env.NODE_ENV": '"production"',
         __VUE_OPTIONS_API__: "false",
         __VUE_PROD_DEVTOOLS__: "false",
@@ -30,6 +30,6 @@ await esbuild.build({
     },
     logLevel: "warning",
 });
-const result = spawnSync(process.execPath, ["--test", `${out}/*.test.mjs`], { stdio: "inherit" });
+const result = spawnSync(process.execPath, ["--test", "--test-force-exit", "--test-timeout=20000", `${out}/*.test.mjs`], { stdio: "inherit" });
 rmSync(out, { recursive: true, force: true });
 process.exit(result.status ?? 1);

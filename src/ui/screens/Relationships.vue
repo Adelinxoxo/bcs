@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, onMounted, ref } from "vue";
-import { bcpCharacter, useBcpVersion } from "@/ui/composables";
+import { bcsCharacter, useBcsVersion } from "@/ui/composables";
 import CommitInput from "@/ui/components/CommitInput.vue";
 import { PICKER_KEY } from "@/ui/picker";
 import { MemberNumberToName } from "@/utils/Messaging";
@@ -10,14 +10,14 @@ import type Relationships from "@/modules/Relationships";
 
 const props = defineProps<{ member?: number }>();
 const picker = inject(PICKER_KEY)!;
-const { version, touch, core } = useBcpVersion();
+const { version, touch, core } = useBcsVersion();
 
 const relationships = core.ModuleManager.getModule<Relationships>("relationships")!;
 const local = props.member === undefined;
-const character = bcpCharacter(props.member);
+const character = bcsCharacter(props.member);
 const dead = computed(() => {
     version.value;
-    return !local && (character === null || bcpCharacter(props.member) === null);
+    return !local && (character === null || bcsCharacter(props.member) === null);
 });
 
 onMounted(() => {
@@ -145,11 +145,11 @@ function browse(): void {
         <p class="text-fg-dim">
             {{ remoteState === 'denied'
                 ? `${character!.Nickname} does not permit you to view their relationships.`
-                : "No response - they may be busy, disconnected, or running an older BC+." }}
+                : "No response - they may be busy, disconnected, or running an older BCS." }}
         </p>
         <button
             class="rounded-lg bg-surface px-3 py-1.5 hover:bg-surface-hover"
-            style="border: 1px solid var(--bcp-border);"
+            style="border: 1px solid var(--bcs-border);"
             @click="relationships.requestEntries(character!.MemberNumber); touch()"
         >Try again</button>
     </div>
@@ -176,7 +176,7 @@ function browse(): void {
                 />
                 <span class="flex w-24 justify-center">
                     <input
-                        type="checkbox" class="h-5 w-5" style="accent-color: var(--bcp-accent);"
+                        type="checkbox" class="h-5 w-5" style="accent-color: var(--bcs-accent);"
                         :checked="row.entry.enforce" :disabled="!canEdit"
                         @change="toggleEnforce(row.member)"
                     >
@@ -193,7 +193,7 @@ function browse(): void {
             That is not a usable name (1-{{ NICKNAME_MAX }} characters, like a BC nickname).
         </p>
 
-        <div v-if="canEdit" class="flex items-center gap-2 border-t pt-3" style="border-color: var(--bcp-border);">
+        <div v-if="canEdit" class="flex items-center gap-2 border-t pt-3" style="border-color: var(--bcs-border);">
             <input
                 v-model="addDraft"
                 type="text" inputmode="numeric" class="w-44"
@@ -202,12 +202,12 @@ function browse(): void {
             >
             <button
                 class="rounded-lg bg-surface px-3 py-1.5 hover:bg-surface-hover"
-                style="border: 1px solid var(--bcp-border);"
+                style="border: 1px solid var(--bcs-border);"
                 @click="addByNumber()"
             >Add</button>
             <button
                 class="rounded-lg bg-surface px-3 py-1.5 hover:bg-surface-hover"
-                style="border: 1px solid var(--bcp-border);"
+                style="border: 1px solid var(--bcs-border);"
                 title="Pick from room, friends and relationships"
                 @click="browse()"
             >Browse...</button>

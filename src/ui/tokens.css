@@ -1,9 +1,9 @@
 /*
- * Design tokens for the BC+ window. Themed's CSS custom properties
+ * Design tokens for the BCS window. Themed's CSS custom properties
  * (--tmd-*) are set on the page root and inherit into the shadow tree,
  * so every token resolves to Themed's live palette when it runs and to
  * our own fallback otherwise. The fallback set is switchable (dark is
- * the default; the host gets .bcp-light for the light preference).
+ * the default; the host gets .bcs-light for the light preference).
  *
  * Everything here lives in the `base` cascade layer: unlayered rules
  * would beat Tailwind's layered utilities, so an unlayered reset would
@@ -15,47 +15,47 @@
 
 :host {
     /* Dark fallback palette */
-    --bcp-fb-bg: #16121c;
-    --bcp-fb-surface: #241c2e;
-    --bcp-fb-surface-hover: #2f2540;
-    --bcp-fb-text: #e8e2f0;
-    --bcp-fb-text-dim: #9a8fb0;
-    --bcp-fb-accent: #b794e6;
-    --bcp-fb-accent-hover: #c9aef0;
-    --bcp-fb-border: #8469b6;
+    --bcs-fb-bg: #141213;
+    --bcs-fb-surface: #211c1e;
+    --bcs-fb-surface-hover: #332729;
+    --bcs-fb-text: #f0e8e9;
+    --bcs-fb-text-dim: #a8999c;
+    --bcs-fb-accent: #e0606e;
+    --bcs-fb-accent-hover: #ee8590;
+    --bcs-fb-border: #a83a48;
 
-    --bcp-bg: var(--tmd-main, var(--bcp-fb-bg));
-    --bcp-surface: var(--tmd-element, var(--bcp-fb-surface));
-    --bcp-surface-hover: var(--tmd-element-hover, var(--bcp-fb-surface-hover));
-    --bcp-text: var(--tmd-text, var(--bcp-fb-text));
+    --bcs-bg: var(--tmd-main, var(--bcs-fb-bg));
+    --bcs-surface: var(--tmd-element, var(--bcs-fb-surface));
+    --bcs-surface-hover: var(--tmd-element-hover, var(--bcs-fb-surface-hover));
+    --bcs-text: var(--tmd-text, var(--bcs-fb-text));
     /* Dim text derives from the real text color, so it can never vanish on
        a theme whose disabled color is unreadable */
-    --bcp-text-dim: color-mix(in srgb, var(--bcp-text) 62%, transparent);
-    --bcp-accent: var(--tmd-accent, var(--bcp-fb-accent));
-    --bcp-accent-hover: var(--tmd-accent-hover, var(--bcp-fb-accent-hover));
-    --bcp-border: var(--tmd-accent, var(--bcp-fb-border));
+    --bcs-text-dim: color-mix(in srgb, var(--bcs-text) 62%, transparent);
+    --bcs-accent: var(--tmd-accent, var(--bcs-fb-accent));
+    --bcs-accent-hover: var(--tmd-accent-hover, var(--bcs-fb-accent-hover));
+    --bcs-border: var(--tmd-accent, var(--bcs-fb-border));
     /* Contrast-assured variants, recomputed at runtime against the actual
        theme (Themed accents are often button-fill colors, far too dark to
        read as text): accent-fg for accent-colored TEXT, on-accent for text
        ON accent-filled buttons. The shell overrides these inline. */
-    --bcp-accent-fg: var(--bcp-accent);
-    --bcp-on-accent: #16121c;
+    --bcs-accent-fg: var(--bcs-accent);
+    --bcs-on-accent: #141213;
 
     font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
     font-size: 15px;
     line-height: 1.45;
-    color: var(--bcp-text);
+    color: var(--bcs-text);
 }
 
-:host(.bcp-light) {
-    --bcp-fb-bg: #f3eff8;
-    --bcp-fb-surface: #ffffff;
-    --bcp-fb-surface-hover: #ece4f6;
-    --bcp-fb-text: #241c2e;
-    --bcp-fb-text-dim: #6d6580;
-    --bcp-fb-accent: #7d5bb0;
-    --bcp-fb-accent-hover: #66459a;
-    --bcp-fb-border: #8469b6;
+:host(.bcs-light) {
+    --bcs-fb-bg: #f8f2f3;
+    --bcs-fb-surface: #ffffff;
+    --bcs-fb-surface-hover: #f6e6e8;
+    --bcs-fb-text: #211c1e;
+    --bcs-fb-text-dim: #7a676b;
+    --bcs-fb-accent: #a83244;
+    --bcs-fb-accent-hover: #8a2636;
+    --bcs-fb-border: #a83a48;
 }
 
 /* Minimal reset inside the shadow root only (preflight stays off globally) */
@@ -73,29 +73,29 @@ button {
 }
 input, select {
     font: inherit;
-    color: var(--bcp-text);
-    background: var(--bcp-bg);
-    border: 1px solid var(--bcp-border);
+    color: var(--bcs-text);
+    background: var(--bcs-bg);
+    border: 1px solid var(--bcs-border);
     border-radius: 6px;
     padding: 4px 8px;
 }
 input:focus, select:focus {
-    outline: 2px solid var(--bcp-accent);
+    outline: 2px solid var(--bcs-accent);
     outline-offset: -1px;
 }
 input::placeholder {
-    color: color-mix(in srgb, var(--bcp-text) 45%, transparent);
+    color: color-mix(in srgb, var(--bcs-text) 45%, transparent);
     opacity: 1;
 }
 textarea::placeholder {
-    color: color-mix(in srgb, var(--bcp-text) 45%, transparent);
+    color: color-mix(in srgb, var(--bcs-text) 45%, transparent);
     opacity: 1;
 }
 
 /* Scrollbars matching the theme */
 * {
     scrollbar-width: thin;
-    scrollbar-color: var(--bcp-border) transparent;
+    scrollbar-color: var(--bcs-border) transparent;
 }
 
 }

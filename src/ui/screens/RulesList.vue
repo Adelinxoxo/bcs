@@ -1,27 +1,29 @@
 <script setup lang="ts">
 import { computed, inject } from "vue";
 import { NAV_KEY } from "@/ui/nav";
-import { useBcpVersion } from "@/ui/composables";
+import { useBcsVersion } from "@/ui/composables";
 import RuleCatalog from "@/ui/screens/RuleCatalog.vue";
 import RuleConfig from "@/ui/screens/RuleConfig.vue";
 import Conditions from "@/ui/screens/Conditions.vue";
+import RulePresets from "@/ui/screens/RulePresets.vue";
+import { presetChanges } from "@/system/rules/RulePresets";
 import { LocalRuleAccess, RemoteRuleAccess } from "@/system/rules/RuleAccess";
-import { bcpCharacter } from "@/ui/composables";
+import { bcsCharacter } from "@/ui/composables";
 import type { RuleDefinition } from "@/system/rules/RuleTypes";
 import type Authority from "@/modules/Authority";
 import type Rules from "@/modules/Rules";
 
 const props = defineProps<{ member?: number }>();
 const nav = inject(NAV_KEY)!;
-const { version, touch, core } = useBcpVersion();
+const { version, touch, core } = useBcsVersion();
 
 const rules = core.ModuleManager.getModule<Rules>("rules")!;
 const local = props.member === undefined;
-const character = bcpCharacter(props.member);
+const character = bcsCharacter(props.member);
 /** Remote target left the room before this screen opened. */
 const dead = computed(() => {
     version.value;
-    return !local && (character === null || bcpCharacter(props.member) === null);
+    return !local && (character === null || bcsCharacter(props.member) === null);
 });
 const access = character
     ? new RemoteRuleAccess(rules, core.ModuleManager.getModule<Authority>("authority"), character)
@@ -104,7 +106,7 @@ function chipFor(definition: RuleDefinition): Chip {
     if (waiting) {
         return { text: "Waiting", color: "#b0a068" };
     }
-    return state.enforce ? { text: "Enforced", color: "#4caf6d" } : { text: "Paused", color: "var(--bcp-text-dim)" };
+    return state.enforce ? { text: "Enforced", color: "#4caf6d" } : { text: "Paused", color: "var(--bcs-text-dim)" };
 }
 
 function hasConditions(definition: RuleDefinition): boolean {
@@ -115,6 +117,26 @@ function hasConditions(definition: RuleDefinition): boolean {
 
 function openRule(definition: RuleDefinition): void {
     nav.push({ component: RuleConfig, title: definition.name, props: { ruleId: definition.id, member: props.member } });
+}
+
+// --- Preset in use ---
+const preset = computed(() => {
+    version.value;
+    return access.preset();
+});
+const changed = computed(() => {
+    version.value;
+    return preset.value ? presetChanges(preset.value, (id) => access.state(id)).length : 0;
+});
+const presetNote = computed(() => (changed.value === 0 ? "" : `, ${changed.value} change${changed.value === 1 ? "" : "s"}`));
+
+function putBack(): void {
+    access.applyPreset(preset.value);
+    touch();
+}
+
+function openPresets(): void {
+    nav.push({ component: RulePresets, title: "Presets", props: { member: props.member } });
 }
 
 function openCatalog(): void {
@@ -173,20 +195,26 @@ function openGlobalConditions(): void {
         <div class="flex flex-wrap items-center gap-2">
             <button
                 class="rounded-lg px-4 py-2 font-semibold disabled:opacity-50"
-                style="background: var(--bcp-accent); color: var(--bcp-on-accent);"
+                style="background: var(--bcs-accent); color: var(--bcs-on-accent);"
                 :disabled="!canEdit"
                 @click="openCatalog()"
             >Add rule</button>
             <button
+                class="rounded-lg bg-surface px-3 py-2 hover:bg-surface-hover"
+                style="border: 1px solid var(--bcs-border);"
+                title="Ready-made sets of rules"
+                @click="openPresets()"
+            >Presets</button>
+            <button
                 class="rounded-lg bg-surface px-3 py-2 hover:bg-surface-hover disabled:opacity-50"
-                style="border: 1px solid var(--bcp-border);"
+                style="border: 1px solid var(--bcs-border);"
                 :disabled="!canEdit || displayedIds.length === 0"
                 title="Enforce every active rule"
                 @click="setAll(true)"
             >Enable all</button>
             <button
                 class="rounded-lg bg-surface px-3 py-2 hover:bg-surface-hover disabled:opacity-50"
-                style="border: 1px solid var(--bcp-border);"
+                style="border: 1px solid var(--bcs-border);"
                 :disabled="!canEdit || displayedIds.length === 0"
                 title="Pause enforcement of every active rule (they stay configured)"
                 @click="setAll(false)"
@@ -195,9 +223,21 @@ function openGlobalConditions(): void {
             <button
                 v-if="local"
                 class="rounded-lg bg-surface px-3 py-2 hover:bg-surface-hover"
-                style="border: 1px solid var(--bcp-border);"
+                style="border: 1px solid var(--bcs-border);"
                 @click="toggleSort()"
             >Sort: {{ sortMode === "custom" ? "Custom" : "Category" }}</button>
+        </div>
+
+        <div v-if="preset" class="flex items-center gap-3 rounded-lg bg-surface px-3 py-2" style="border: 1px solid var(--bcs-border);">
+            <span class="min-w-0 flex-1 truncate"><strong>{{ preset.name }}</strong><span class="text-fg-dim">{{ presetNote }}</span></span>
+            <button
+                v-if="changed > 0"
+                class="rounded-lg px-3 py-1 text-sm font-semibold disabled:opacity-50"
+                style="background: var(--bcs-accent); color: var(--bcs-on-accent);"
+                :disabled="!canEdit"
+                title="Set every rule of this preset the way it belongs"
+                @click="putBack()"
+            >Put back</button>
         </div>
 
         <p v-if="listRows.length === 0" class="px-2 text-fg-dim">
@@ -230,14 +270,14 @@ function openGlobalConditions(): void {
                     >
                         <button
                             class="rounded bg-surface px-1.5 text-sm disabled:opacity-30"
-                            style="border: 1px solid var(--bcp-border);"
+                            style="border: 1px solid var(--bcs-border);"
                             :disabled="displayedIds.indexOf(row.definition!.id) <= 0"
                             title="Move up"
                             @click="move(row.definition!, -1)"
                         >&#9650;</button>
                         <button
                             class="rounded bg-surface px-1.5 text-sm disabled:opacity-30"
-                            style="border: 1px solid var(--bcp-border);"
+                            style="border: 1px solid var(--bcs-border);"
                             :disabled="displayedIds.indexOf(row.definition!.id) >= displayedIds.length - 1"
                             title="Move down"
                             @click="move(row.definition!, 1)"
@@ -248,10 +288,10 @@ function openGlobalConditions(): void {
             </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-3 border-t pt-2" style="border-color: var(--bcp-border);">
+        <div class="flex flex-wrap items-center gap-3 border-t pt-2" style="border-color: var(--bcs-border);">
             <button
                 class="rounded-lg bg-surface px-3 py-2 hover:bg-surface-hover disabled:opacity-50"
-                style="border: 1px solid var(--bcp-border);"
+                style="border: 1px solid var(--bcs-border);"
                 :disabled="!canEdit"
                 title="The shared conditions set that rules with 'Follow global conditions' obey"
                 @click="openGlobalConditions()"
@@ -262,13 +302,13 @@ function openGlobalConditions(): void {
                 <span class="text-sm font-semibold" style="color: #d09030;">{{ pendingCount }} unsaved</span>
                 <button
                     class="rounded-lg px-4 py-2 font-semibold"
-                    style="background: var(--bcp-accent); color: var(--bcp-on-accent);"
+                    style="background: var(--bcs-accent); color: var(--bcs-on-accent);"
                     title="Send every pending change in one batch"
                     @click="saveEdits()"
                 >Save</button>
                 <button
                     class="rounded-lg bg-surface px-3 py-2 hover:bg-surface-hover"
-                    style="border: 1px solid var(--bcp-border);"
+                    style="border: 1px solid var(--bcs-border);"
                     title="Drop the pending changes without sending them"
                     @click="discardEdits()"
                 >Discard</button>

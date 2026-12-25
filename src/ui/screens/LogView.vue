@@ -1,25 +1,25 @@
 <script setup lang="ts">
 import { computed, inject, onMounted, ref } from "vue";
 import { NAV_KEY } from "@/ui/nav";
-import { bcpCharacter, useBcpVersion, useNow } from "@/ui/composables";
+import { bcsCharacter, useBcsVersion, useNow } from "@/ui/composables";
 import ModuleSettings from "@/ui/screens/ModuleSettings.vue";
 import { formatLogTime } from "@/system/logging/LogTypes";
-import { MemberNumberToName, SendBCPMessage } from "@/utils/Messaging";
+import { MemberNumberToName, SendBCSMessage } from "@/utils/Messaging";
 import type Authority from "@/modules/Authority";
 import type Logging from "@/modules/Logging";
 
 const props = defineProps<{ member?: number }>();
 const nav = inject(NAV_KEY)!;
-const { version, touch, core } = useBcpVersion();
+const { version, touch, core } = useBcsVersion();
 const now = useNow();
 
 const logging = core.ModuleManager.getModule<Logging>("logging")!;
 const authority = core.ModuleManager.getModule<Authority>("authority");
 const local = props.member === undefined;
-const character = bcpCharacter(props.member);
+const character = bcsCharacter(props.member);
 const dead = computed(() => {
     version.value;
-    return !local && (character === null || bcpCharacter(props.member) === null);
+    return !local && (character === null || bcsCharacter(props.member) === null);
 });
 
 onMounted(() => {
@@ -106,7 +106,7 @@ function sendEntry(): void {
     if (!kind || !character || (kind === "note" && text.length === 0)) {
         return;
     }
-    SendBCPMessage({ message: "LogAdd", kind, text }, character.MemberNumber);
+    SendBCSMessage({ message: "LogAdd", kind, text }, character.MemberNumber);
     entryKind.value = null;
     entryDraft.value = "";
     // Their fresh log is pushed after the add; re-request to be sure
@@ -123,11 +123,11 @@ function sendEntry(): void {
             <p class="text-fg-dim">
                 {{ remoteState === 'denied'
                     ? `${character!.Nickname} does not permit you to view their log.`
-                    : "No response - they may be busy, disconnected, or running an older BC+." }}
+                    : "No response - they may be busy, disconnected, or running an older BCS." }}
             </p>
             <button
                 class="rounded-lg bg-surface px-3 py-1.5 hover:bg-surface-hover"
-                style="border: 1px solid var(--bcp-border);"
+                style="border: 1px solid var(--bcs-border);"
                 @click="logging.requestLog(character!.MemberNumber); touch()"
             >Try again</button>
         </div>
@@ -156,25 +156,25 @@ function sendEntry(): void {
             >
             <button
                 class="rounded-lg px-4 py-1.5 font-semibold"
-                style="background: var(--bcp-accent); color: var(--bcp-on-accent);"
+                style="background: var(--bcs-accent); color: var(--bcs-on-accent);"
                 @click="sendEntry()"
             >Send</button>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2 border-t pt-3" style="border-color: var(--bcp-border);">
+        <div class="flex flex-wrap items-center gap-2 border-t pt-3" style="border-color: var(--bcs-border);">
             <template v-if="local">
                 <button
                     v-if="canClear && entries.length > 0"
                     class="rounded-lg px-4 py-2"
                     :style="now < clearArmedUntil
                         ? 'background: rgba(224,82,82,0.25); border: 1px solid #e05252; color: #e05252;'
-                        : 'background: var(--bcp-surface); border: 1px solid var(--bcp-border);'"
+                        : 'background: var(--bcs-surface); border: 1px solid var(--bcs-border);'"
                     title="Removes all entries"
                     @click="clearLog()"
                 >{{ now < clearArmedUntil ? "Confirm clear" : "Clear log" }}</button>
                 <button
                     class="rounded-lg bg-surface px-4 py-2 hover:bg-surface-hover"
-                    style="border: 1px solid var(--bcp-border);"
+                    style="border: 1px solid var(--bcs-border);"
                     title="Choose which categories your log records (needs log.configure)"
                     @click="openConfigure()"
                 >Configure...</button>
@@ -182,21 +182,21 @@ function sendEntry(): void {
             <template v-else>
                 <button
                     class="rounded-lg bg-surface px-3 py-2 hover:bg-surface-hover disabled:opacity-50"
-                    style="border: 1px solid var(--bcp-border);"
+                    style="border: 1px solid var(--bcs-border);"
                     :disabled="!canPraise"
                     title="Add a praise entry to their log"
                     @click="startEntry('praise')"
                 >Praise</button>
                 <button
                     class="rounded-lg bg-surface px-3 py-2 hover:bg-surface-hover disabled:opacity-50"
-                    style="border: 1px solid var(--bcp-border);"
+                    style="border: 1px solid var(--bcs-border);"
                     :disabled="!canPraise"
                     title="Add a scold entry to their log"
                     @click="startEntry('scold')"
                 >Scold</button>
                 <button
                     class="rounded-lg bg-surface px-3 py-2 hover:bg-surface-hover disabled:opacity-50"
-                    style="border: 1px solid var(--bcp-border);"
+                    style="border: 1px solid var(--bcs-border);"
                     :disabled="!canNote"
                     title="Attach a note to their log"
                     @click="startEntry('note')"
@@ -206,7 +206,7 @@ function sendEntry(): void {
                     class="rounded-lg px-4 py-2 disabled:opacity-50"
                     :style="now < clearArmedUntil
                         ? 'background: rgba(224,82,82,0.25); border: 1px solid #e05252; color: #e05252;'
-                        : 'background: var(--bcp-surface); border: 1px solid var(--bcp-border);'"
+                        : 'background: var(--bcs-surface); border: 1px solid var(--bcs-border);'"
                     :disabled="!canClear"
                     :title="`Removes all entries from ${MemberNumberToName(props.member!)}'s log (their client validates)`"
                     @click="clearLog()"

@@ -9,11 +9,11 @@
  * Activity) -> appendFallbackText, ElementButton.CreateForActivity -> imageFor.
  */
 
-/** Prefix of every BC+ custom activity name. */
-export const BCP_ACTIVITY_PREFIX = "BCP_";
+/** Prefix of every BCS custom activity name. */
+export const BCS_ACTIVITY_PREFIX = "BCS_";
 
 export interface CustomActivityDef {
-    /** Full activity name, must start with BCP_ */
+    /** Full activity name, must start with BCS_ */
     name: string;
     /** Button label */
     label: string;
@@ -108,7 +108,7 @@ export class CustomActivityRegistry {
 
     /**
      * Appends the rendered text as a missing-text fallback entry to an
-     * outgoing activity message, so clients without BC+ still see a proper
+     * outgoing activity message, so clients without BCS still see a proper
      * line instead of a raw dictionary key.
      */
     appendFallbackText(data: { Content?: string; Dictionary?: unknown[] }): void {

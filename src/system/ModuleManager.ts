@@ -1,6 +1,6 @@
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { debug, err } from "@/system/Console";
-import type { BCPlus } from "@/index";
+import type { BCS } from "@/index";
 import Authority from "@/modules/Authority";
 import Commands from "@/modules/Commands";
 import Contracts from "@/modules/Contracts";
@@ -25,7 +25,7 @@ export default class ModuleManager {
     private readonly modules: ModuleInstance[];
     private loaded = false;
 
-    constructor(private readonly parent: BCPlus) {
+    constructor(private readonly parent: BCS) {
         this.modules = [
             new DataSync(parent),
             new Roles(parent),

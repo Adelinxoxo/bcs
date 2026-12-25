@@ -73,13 +73,25 @@ import {
     LockProfileDescription,
     RestrictLeashing,
 } from "@/rules/ControlRules";
+import {
+    ForbidClubSlaveWork,
+    ForbidMaidRescue,
+    ForbidMapMovement,
+    ForbidRoomButtons,
+    ForbidTalking,
+    ForbidTouchingOthers,
+    ForbidViewingProfiles,
+    ForbidWardrobeRestrained,
+    FrozenFace,
+} from "@/rules/HelplessRules";
 import { ForbidBeeps, ForbidFriendListChanges } from "@/rules/SocialRules";
 import { ForcedAfkBehavior } from "@/rules/ForcedAfk";
 import { PetHearing, PetSpeech } from "@/rules/PetRules";
 import { SETTING_RULES } from "@/rules/SettingRules";
 
-/** Every rule BC+ ships, in display order. */
+/** Every rule BCS ships, in display order. */
 export const RULE_DEFINITIONS: readonly RuleDefinition[] = [
+    ForbidTalking,
     ForbidWhisper,
     ForbidOOC,
     GaggedOOC,
@@ -99,6 +111,9 @@ export const RULE_DEFINITIONS: readonly RuleDefinition[] = [
     ForbidCreatingRooms,
     RestrictRoomEntry,
     ForbidRoomAdminUI,
+    ForbidMapMovement,
+    ForbidMaidRescue,
+    ForbidClubSlaveWork,
     GreetRoom,
     FarewellOnLeave,
     ListenToMyVoice,
@@ -116,6 +131,7 @@ export const RULE_DEFINITIONS: readonly RuleDefinition[] = [
     ForbidFreeingSelf,
     ForbidFreeingOthers,
     ForbidWardrobeSelf,
+    ForbidWardrobeRestrained,
     ForbidWardrobeOthers,
     ForbidRemotesSelf,
     ForbidRemotesOthers,
@@ -131,6 +147,7 @@ export const RULE_DEFINITIONS: readonly RuleDefinition[] = [
     SeeingWhitelist,
     ForbidPoseChanges,
     ForbiddenPoses,
+    FrozenFace,
     ForceKneeling,
     ForcedPosition,
     ForcedAfkBehavior,
@@ -140,7 +157,10 @@ export const RULE_DEFINITIONS: readonly RuleDefinition[] = [
     SecretOrgasms,
     ForbidDifficultyChange,
     ForbidActivities,
+    ForbidTouchingOthers,
+    ForbidRoomButtons,
     ForbidCommands,
+    ForbidViewingProfiles,
     ForbidEmoticonChange,
     RestrictLeashing,
     ControlNickname,

@@ -1,13 +1,13 @@
 import menuIcon from "@/assets/icons/pet.png";
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig, PermissionDefinition } from "@/system/module/ModuleTypes";
-import { BCPLUS_AUTHOR, BCPLUS_STORAGE, BCPLUS_VERSION } from "@/system/Constants";
+import { BCS_AUTHOR, BCS_STORAGE, BCS_VERSION } from "@/system/Constants";
 import { Role } from "@/system/Roles";
 import { AnySetting } from "@/system/gui/Settings";
 import {
     AFFECTION_LIKE_ACTIVITIES, AFFECTION_LIKE_GAIN, AFFECTION_LOVE_ACTIVITIES, AFFECTION_LOVE_GAIN,
     AFFECTION_ROUGH_ACTIVITIES, AFFECTION_ROUGH_LOSS, AFFECTION_SKILLS, AFFECTION_ZONE_WEIGHT,
-    BCP_BOWL_DRINK, BCP_BOWL_EAT, BCP_JINGLE_BELL, BELL_JINGLE_CHANCE, BELL_JINGLE_OPTIONS,
+    BCS_BOWL_DRINK, BCS_BOWL_EAT, BCS_JINGLE_BELL, BELL_JINGLE_CHANCE, BELL_JINGLE_OPTIONS,
     BOWL_RECOVERY, DRAIN_CHOICES, FOOD_ACTIVITY_NAMES,
     HUNGER_THRESHOLD_CHOICES, ITEM_RECOVERY, MOVEMENT_VERBS,
     OFFLINE_FLOOR_CHOICES, OFFLINE_MODES, OFFLINE_MODE_DRAIN, ORGASM_SLEEP_COST, ORGASM_WATER_COST,
@@ -22,7 +22,7 @@ import { playClicks, playJingle } from "@/system/pet/PetSounds";
 import { containsWord, spokenText, transformSpoken } from "@/rules/speechUtils";
 import { stringListValue } from "@/system/gui/Settings";
 import { drawPetRings } from "@/system/pet/PetHud";
-import { BCP_ACTIVITY_PREFIX, CustomActivityRegistry } from "@/utils/CustomActivities";
+import { BCS_ACTIVITY_PREFIX, CustomActivityRegistry } from "@/utils/CustomActivities";
 import { SendAction } from "@/utils/Messaging";
 import { debug } from "@/system/Console";
 import type Authority from "@/modules/Authority";
@@ -73,8 +73,8 @@ export default class Pet extends ModuleInstance {
 
     protected readonly SystemConfig: ModuleConfig = {
         Name: "Pet",
-        Version: BCPLUS_VERSION,
-        Author: BCPLUS_AUTHOR,
+        Version: BCS_VERSION,
+        Author: BCS_AUTHOR,
         Description: "Virtual pet needs: food, water, sleep and affection",
         Active: true,
         Icon: menuIcon,
@@ -157,7 +157,7 @@ export default class Pet extends ModuleInstance {
                 name: "shareStats",
                 category: "Being a pet",
                 label: "Share your pet stats with the room",
-                hoverText: "Broadcasts your levels (rounded, a few times an hour) to BC+ users "
+                hoverText: "Broadcasts your levels (rounded, a few times an hour) to BCS users "
                     + "in the room so they can see your rings. Off, your stats stay entirely "
                     + "on your side.",
                 default: true,
@@ -255,7 +255,7 @@ export default class Pet extends ModuleInstance {
                 hoverText: "Sleep hitting empty knocks you out: eyes forced closed, kneeling, "
                     + "unable to talk, walk or interact, deaf and mostly blind - chat comes out "
                     + "as sleepy mumbles. The forced nap recovers sleep on its own; you wake at "
-                    + "10%. /bcp commands keep working throughout.",
+                    + "10%. /bcs commands keep working throughout.",
                 default: true,
             },
             {
@@ -388,7 +388,7 @@ export default class Pet extends ModuleInstance {
                     + "any worn bell items ringing (collar bells, nipple bells, ...). The "
                     + "chance scales with how many you wear. There is also a \"Jingle Bell\" "
                     + "activity on your neck while wearing one - its ring is heard by every "
-                    + "BC+ user in the room.",
+                    + "BCS user in the room.",
                 options: [...BELL_JINGLE_OPTIONS],
                 default: "Off",
             },
@@ -719,7 +719,7 @@ export default class Pet extends ModuleInstance {
         // Eating and drinking: anything used on this pet's mouth (fed by
         // someone, self-fed, or one of the bowl activities)
         if (target === me && focusGroup === "ItemMouth") {
-            const bowl = activity === BCP_BOWL_EAT || activity === BCP_BOWL_DRINK || activity.startsWith("MPA_Bowl");
+            const bowl = activity === BCS_BOWL_EAT || activity === BCS_BOWL_DRINK || activity.startsWith("MPA_Bowl");
             const amount = bowl ? BOWL_RECOVERY : ITEM_RECOVERY;
             if (this.isFoodActivity(activity)) {
                 this.gainStat("food", amount, sourceChar);
@@ -757,12 +757,12 @@ export default class Pet extends ModuleInstance {
     }
 
     private isFoodActivity(name: string): boolean {
-        return name === BCP_BOWL_EAT || FOOD_ACTIVITY_NAMES.includes(name)
+        return name === BCS_BOWL_EAT || FOOD_ACTIVITY_NAMES.includes(name)
             || this.activityHasPrerequisite(name, "Needs-EatItem");
     }
 
     private isWaterActivity(name: string): boolean {
-        return name === BCP_BOWL_DRINK || WATER_ACTIVITY_NAMES.includes(name)
+        return name === BCS_BOWL_DRINK || WATER_ACTIVITY_NAMES.includes(name)
             || this.activityHasPrerequisite(name, "Needs-SipItem");
     }
 
@@ -808,32 +808,32 @@ export default class Pet extends ModuleInstance {
         if (!this.mpaPresent) {
             this.activities.register([
                 {
-                    name: BCP_BOWL_EAT,
+                    name: BCS_BOWL_EAT,
                     label: "Eat From Bowl",
                     selfGroups: ["ItemMouth"],
                     actionSelf: "SourceCharacter eats from PronounPossessive pet bowl.",
                     image: "Assets/Female3DCG/ItemDevices/Preview/PetBowl.png",
-                    customPrerequisite: { name: "BCPHasPetBowl", check: hasBowl },
+                    customPrerequisite: { name: "BCSHasPetBowl", check: hasBowl },
                 },
                 {
-                    name: BCP_BOWL_DRINK,
+                    name: BCS_BOWL_DRINK,
                     label: "Drink From Bowl",
                     selfGroups: ["ItemMouth"],
                     actionSelf: "SourceCharacter drinks from PronounPossessive pet bowl.",
                     image: "Assets/Female3DCG/ItemDevices/Preview/PetBowl.png",
-                    customPrerequisite: { name: "BCPHasPetBowl", check: hasBowl },
+                    customPrerequisite: { name: "BCSHasPetBowl", check: hasBowl },
                 },
             ]);
         } else {
             debug("MPA detected - using its pet bowl activities instead of registering our own");
         }
         this.activities.register([{
-            name: BCP_JINGLE_BELL,
+            name: BCS_JINGLE_BELL,
             label: "Jingle Bell",
             selfGroups: ["ItemNeck"],
             actionSelf: "SourceCharacter shakes PronounPossessive bell with a bright jingle.",
             image: "Assets/Female3DCG/ItemNeckAccessories/Preview/CollarBell.png",
-            customPrerequisite: { name: "BCPHasBell", check: (acting) => wornBellCount(acting) > 0 },
+            customPrerequisite: { name: "BCSHasBell", check: (acting) => wornBellCount(acting) > 0 },
         }]);
 
         this.addHook("ActivityCheckPrerequisite", 1, (args, next) => {
@@ -843,11 +843,11 @@ export default class Pet extends ModuleInstance {
         });
 
         // Outgoing custom-activity messages carry their rendered text as a
-        // fallback, so people without BC+ still see a proper action line
+        // fallback, so people without BCS still see a proper action line
         this.addHook("ServerSend", 1, (args, next) => {
             const [message, data] = args as [string, ServerChatRoomMessage | undefined];
             if (message === "ChatRoomChat" && data?.Type === "Activity"
-                && String(chatDictAttr(data, "ActivityName") ?? "").startsWith(BCP_ACTIVITY_PREFIX)) {
+                && String(chatDictAttr(data, "ActivityName") ?? "").startsWith(BCS_ACTIVITY_PREFIX)) {
                 this.activities.appendFallbackText(data as { Content?: string; Dictionary?: unknown[] });
             }
             return next(args);
@@ -900,8 +900,8 @@ export default class Pet extends ModuleInstance {
     }
 
     private onTrainingMessage(data: ServerChatRoomMessage): void {
-        // The Jingle Bell activity rings for every BC+ user in the room
-        if (data?.Type === "Activity" && String(chatDictAttr(data, "ActivityName") ?? "") === BCP_JINGLE_BELL) {
+        // The Jingle Bell activity rings for every BCS user in the room
+        if (data?.Type === "Activity" && String(chatDictAttr(data, "ActivityName") ?? "") === BCS_JINGLE_BELL) {
             playJingle(2);
             return;
         }
@@ -1256,7 +1256,7 @@ export default class Pet extends ModuleInstance {
 
     /** localStorage, not Data: refreshing this every few seconds must never sync a save. */
     private onlineStampKey(): string {
-        return `${BCPLUS_STORAGE}_${Player.MemberNumber}_PetOnline`;
+        return `${BCS_STORAGE}_${Player.MemberNumber}_PetOnline`;
     }
 
     private stampOnline(): void {
