@@ -1,6 +1,6 @@
 import { RuleDefinition } from "@/system/rules/RuleTypes";
 import { stringListValue } from "@/system/gui/Settings";
-import { isRuleSend, spokenText } from "@/rules/speechUtils";
+import { isRuleSend, meantText, spokenText } from "@/rules/speechUtils";
 
 function findForbiddenWord(content: string, words: string[]): string | null {
     const lower = content.toLocaleLowerCase();
@@ -50,8 +50,8 @@ export const ForbiddenWords: RuleDefinition = {
             }
             // OOC segments are exempt unless configured otherwise
             const checked = ctx.setting<boolean>("includeOOC") === true
-                ? data.Content
-                : spokenText(data.Content);
+                ? meantText(data)
+                : spokenText(meantText(data));
             const match = findForbiddenWord(checked, words);
             if (match === null) {
                 return next(args);

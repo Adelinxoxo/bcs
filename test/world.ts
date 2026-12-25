@@ -87,6 +87,8 @@ beforeEach(async () => {
     g.LZString = { compressToBase64: (s: string) => s, decompressFromBase64: (s: string) => s };
     g.ServerSend = (event: string, d: { Dictionary?: unknown }) => { sent.push({ event, data: d }); };
     g.ChatRoomSendLocal = () => {};
+    // The game hides data of its own behind a beep's text and has this to read it
+    g.FriendListBeepParseMessage = (raw: string) => ({ text: raw.split("\n")[0], metadata: null });
     const parent = {
         Storage: {
             getModuleData: (slug: string, defaults: Record<string, unknown>) => (data[slug] ??= structuredClone(defaults)),

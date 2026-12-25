@@ -3,6 +3,7 @@ import { ModuleConfig } from "@/system/module/ModuleTypes";
 import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
 import { debug } from "@/system/Console";
 import type { AnySetting } from "@/system/gui/Settings";
+import type Rules from "@/modules/Rules";
 
 type StatusType = "Typing" | "Whisper" | "Emote" | "None";
 
@@ -195,7 +196,8 @@ export default class TypingIndicator extends ModuleInstance {
         const value = this.trackedInput?.value ?? "";
         let status: StatusType = "None";
         let target: number | null = null;
-        if (value.length > 1) {
+        // "Unheard": nobody notices that they are trying
+        if (value.length > 1 && this.ModuleManager.getModule<Rules>("rules")?.Unheard !== true) {
             status = "Typing";
             if (value.startsWith("*") || value.startsWith("/me ") || value.startsWith("/emote ") || value.startsWith("/action ")) {
                 status = "Emote";

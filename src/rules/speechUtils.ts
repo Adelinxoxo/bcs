@@ -51,6 +51,18 @@ export function lettersOfWords(text: string): string[] {
         .filter((w) => w.length > 0);
 }
 
+/** What was typed, by the message that goes out: the game garbles before it sends (gags, stutter). */
+const typed = new WeakMap<object, string>();
+
+export function rememberTyped(message: object, text: string): void {
+    typed.set(message, text);
+}
+
+/** The words the player meant to say. Rules about words judge these: nobody can say "Miss" clearly through a gag. */
+export function meantText(message: { Content?: string }): string {
+    return typed.get(message) ?? message.Content ?? "";
+}
+
 let ruleSendDepth = 0;
 
 /**

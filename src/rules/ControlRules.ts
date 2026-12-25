@@ -216,8 +216,13 @@ export const ControlNickname: RuleDefinition = {
                 return;
             }
             if ((Player.Nickname ?? "") !== desired) {
-                Player.Nickname = desired;
-                ServerAccountUpdate.QueueData({ Nickname: desired }, true);
+                if (desired === "") {
+                    delete Player.Nickname;
+                } else {
+                    Player.Nickname = desired;
+                }
+                // The server clears a nickname only for null, which the game's types leave out
+                ServerAccountUpdate.QueueData({ Nickname: (desired || null) as string }, true);
                 ctx.notify("A rule keeps your nickname in place.");
             }
         }, NICKNAME_CHECK_MS);

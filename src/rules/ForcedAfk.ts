@@ -121,7 +121,7 @@ export const ForcedAfkBehavior: RuleDefinition = {
                     if (!PoseCanChangeUnaided(Player, "Kneel")) {
                         return false;
                     }
-                    PoseSetActive(Player, "Kneel", true);
+                    PoseSetActive(Player, "Kneel");
                     return true;
                 });
                 if (kneeled && ServerPlayerIsInChatRoom()) {

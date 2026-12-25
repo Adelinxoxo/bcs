@@ -15,6 +15,7 @@
 - Contracts and punishments are gone
 - Statistics and Logs (was Record) are tabs of their own, and a new About tab shows the version, what is new and who made BCS
 - The pet part of BC+ (needs, stat rings, pet rules, `/bcs pet`) is switched off until BCS has its own
+- Fixed from BC+: summoning with the short word "summon" works again; "Forced say" works on someone who may not talk, and a gag muffles it; rules about words can be followed while gagged; "Forced position" holds arms and legs together; "Control nickname" can keep someone without a nickname
 - New rules: Forbid talking openly, Forbid touching others, Forbid viewing other profiles, Forbid changing facial expression, Forbid using room buttons, Forbid walking on the map, Forbid wardrobe use while restrained, Forbid mainhall maid services, Prevent working as club slave
 
 ---

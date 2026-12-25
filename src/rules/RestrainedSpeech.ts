@@ -1,6 +1,6 @@
 import { RuleDefinition } from "@/system/rules/RuleTypes";
 import { stringListValue } from "@/system/gui/Settings";
-import { spokenPayload, spokenText } from "@/rules/speechUtils";
+import { meantText, spokenPayload, spokenText } from "@/rules/speechUtils";
 
 function normalize(text: string): string {
     return text.toLocaleLowerCase().replace(/\s+/g, " ").replace(/[.!?]+$/, "").trim();
@@ -31,7 +31,7 @@ export const RestrainedSpeech: RuleDefinition = {
                 return next(args);
             }
             const phrases = stringListValue(ctx.setting<unknown>("phrases")).map(normalize);
-            const spoken = normalize(spokenText(data.Content));
+            const spoken = normalize(spokenText(meantText(data)));
             if (phrases.length === 0 || spoken.length === 0 || phrases.includes(spoken)) {
                 return next(args);
             }

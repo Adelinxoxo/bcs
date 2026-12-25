@@ -26,6 +26,12 @@ export const OWNER_ABSENT = 30 * DAY;
 const TICK_MS = 30_000;
 const COMMANDS = ["on", "off", "permanent", "denyReset"] as const;
 export type StrictCommand = typeof COMMANDS[number];
+const DONE: Record<StrictCommand, string> = {
+    on: "strict mode is on",
+    off: "strict mode is off",
+    permanent: "strict mode is permanent now",
+    denyReset: "their reset is refused",
+};
 
 export interface StrictState {
     since: number;
@@ -350,7 +356,7 @@ export default class Strict extends ModuleInstance {
         const owner = Player.Ownership?.MemberNumber;
         const seen = this.Data.ownerSeen as { member: number; at: number } | null;
         // Once an hour is precise enough, and saves writing all the time
-        if (typeof owner === "number" && (seen?.member !== owner || clubTime() - seen.at > HOUR)) {
+        if (typeof owner === "number" && (seen?.member !== owner || Math.abs(clubTime() - seen.at) > HOUR)) {
             this.Data.ownerSeen = { member: owner, at: clubTime() };
         }
     }
@@ -385,12 +391,14 @@ export default class Strict extends ModuleInstance {
             if (typeof member === "number" && COMMANDS.includes(action)) {
                 void this.onCommand(sender, member, action).then((reason) => {
                     this.tick();
-                    SendBCSMessage({ message: "StrictAnswer", ok: reason === null, reason }, member);
+                    SendBCSMessage({ message: "StrictAnswer", ok: reason === null, reason, action }, member);
                 });
             }
         });
         this.addSyncListener("StrictAnswer", (sender, content) => {
-            BCSNotifyPlayer(content.ok === true ? `${sender.Name}: done.` : `${sender.Name}: not possible${SafeReasonSuffix(content.reason)}`);
+            BCSNotifyPlayer(content.ok === true
+                ? `${sender.Name}: ${DONE[content.action as StrictCommand] ?? "done"}.`
+                : `${sender.Name}: not possible${SafeReasonSuffix(content.reason)}`);
         });
         this.addHook("ServerAccountBeep", 0, (args, next) => {
             if (args[0]?.MemberNumber === Player.Ownership?.MemberNumber) {

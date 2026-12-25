@@ -46,7 +46,9 @@ const canEdit = computed(() => {
 // --- Presets ---
 const preset = computed(() => {
     version.value;
-    return access.preset();
+    const current = access.preset();
+    // With all of its rules off there is no preset left to speak of
+    return current && Object.keys(current.rules).some((id) => access.state(id).active) ? current : null;
 });
 const presets = computed<RulePreset[]>(() => {
     version.value;
@@ -171,9 +173,15 @@ const removable = computed(() => {
 });
 async function allOff(): Promise<void> {
     const ids = removable.value.map((d) => d.id);
-    if (await modalConfirm(`Switch ${ids.length === 1 ? "the one rule" : `all ${ids.length} rules`} off? How they are set up is kept.`)) {
+    const text = ids.length === 1 ? "Switch the one active rule off? Its settings are kept." : `Switch all ${ids.length} rules off? Their settings are kept.`;
+    if (await modalConfirm(text)) {
+        const alone = pendingCount.value === 0;
         linger.value = new Set([...linger.value, ...ids]);
         ids.forEach((id) => access.setActive(id, false));
+        // They said yes already; only changes they were still working on wait for "Send"
+        if (alone) {
+            send();
+        }
         touch();
     }
 }

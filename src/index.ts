@@ -105,8 +105,8 @@ function launch(): void {
         const app = new BCS();
         app.start().catch((e) => err("Failed to start:", e));
         if (BCS_DEV_ENV) {
-            // Test builds only: lets the next build replace this one without a new login
-            Object.assign(window.BCS, { stop: () => app.stop() });
+            // Test builds only: the next build can replace this one without a new login, and tests reach the modules
+            Object.assign(window.BCS, { stop: () => app.stop(), app });
         }
     }
 }

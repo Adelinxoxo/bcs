@@ -138,7 +138,7 @@ export const ForceKneeling: RuleDefinition = {
         + "blocked, and if they end up standing they are put back down. Poses that need aid "
         + "(restraints forcing them upright) are left alone rather than fought.",
     category: "Body",
-    announceViolation: "{Name} is put back down onto her knees.",
+    announceViolation: "{Name} is put back down on their knees.",
     load(ctx) {
         const standing = (poseName: string): boolean =>
             ["BaseLower", "LegsClosed", "Spread"].includes(poseName);
@@ -167,7 +167,8 @@ export const ForceKneeling: RuleDefinition = {
                 if (!PoseCanChangeUnaided(Player, "Kneel")) {
                     return false;
                 }
-                PoseSetActive(Player, "Kneel", true);
+                // Not forced: that would let go of the arms
+                PoseSetActive(Player, "Kneel");
                 return true;
             });
             if (!corrected) {
@@ -320,7 +321,8 @@ export const ForcedPosition: RuleDefinition = {
                     if (!PoseCanChangeUnaided(Player, pose)) {
                         return false;
                     }
-                    PoseSetActive(Player, pose, true);
+                    // Not forced: legs and arms would undo each other
+                    PoseSetActive(Player, pose);
                     return true;
                 });
                 if (done) {

@@ -61,8 +61,9 @@ export const ReadyToBeSummoned: RuleDefinition = {
                 if (!ctx.isOwner(data.MemberNumber) && !membersValue(ctx.setting<unknown>("allowedMembers")).includes(data.MemberNumber)) {
                     return disqualified("sender is not on the allowed members list");
                 }
-                if (data.Message.trim().toLocaleLowerCase() !== "summon"
-                    && !(summonText.length > 0 && data.Message.toLocaleLowerCase().startsWith(summonText))) {
+                // The game hangs its own hidden data on the message
+                const message = FriendListBeepParseMessage(data.Message).text.trim().toLocaleLowerCase();
+                if (message !== "summon" && !(summonText.length > 0 && message.startsWith(summonText))) {
                     return disqualified("message does not match the summon text");
                 }
                 // The server strips room info when the sender turned off

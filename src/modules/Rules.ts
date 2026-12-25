@@ -1,3 +1,4 @@
+import { rememberTyped } from "@/rules/speechUtils";
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig, PermissionDefinition } from "@/system/module/ModuleTypes";
 import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
@@ -649,6 +650,12 @@ export default class Rules extends ModuleInstance {
                 }
             }
         }
+
+        this.addHook("ChatRoomGenerateChatRoomChatMessage", 0, (args, next) => {
+            const message = next(args);
+            rememberTyped(message, args[1]);
+            return message;
+        });
 
         // Timer expiry: an expired rule deactivates itself
         this.timerCheck = setInterval(() => {

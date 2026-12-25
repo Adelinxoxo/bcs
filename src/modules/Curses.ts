@@ -572,7 +572,7 @@ export default class Curses extends ModuleInstance {
         this.lastAnnounce = Date.now();
 
         const name = Player.Nickname || Player.Name;
-        const possessive = Player.GetPronouns() === "HeHim" ? "his" : "her";
+        const possessive = ({ HeHim: "his", SheHer: "her" } as Record<string, string>)[Player.GetPronouns()] ?? "their";
         const slotName = (group: string): string =>
             (this.curseableGroups().find((g) => g.Name === group)?.Description ?? group).toLocaleLowerCase();
 

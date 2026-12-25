@@ -5,6 +5,7 @@ import { Role } from "@/system/Roles";
 import { COMMAND_DEFINITIONS, CommandDefinition } from "@/system/commands/CommandTypes";
 import { BindLineTaskStore, GetLineTask, LineTask, NormalizeLineText, SetLineTask } from "@/system/commands/LineTask";
 import { err } from "@/system/Console";
+import { meantText } from "@/rules/speechUtils";
 import { AnySetting } from "@/system/gui/Settings";
 import { BCSMessageContent, BCSNotifyPlayer, FindCharacterInRoom, SafeReasonSuffix, SendAction, SendBCSMessage } from "@/utils/Messaging";
 import type { BCSCharacter } from "@/utils/BCSCharacter";
@@ -129,7 +130,7 @@ export default class Commands extends ModuleInstance {
         this.addHook("ServerSend", 1, (args, next) => {
             const [message, data] = args as unknown as [string, { Type?: string; Content?: string }];
             if (message === "ChatRoomChat" && data?.Type === "Chat" && typeof data.Content === "string") {
-                this.onLineTyped(data.Content);
+                this.onLineTyped(meantText(data));
             }
             return next(args);
         });

@@ -1,5 +1,5 @@
 import { RuleDefinition } from "@/system/rules/RuleTypes";
-import { spokenPayload, spokenText } from "@/rules/speechUtils";
+import { meantText, spokenPayload, spokenText } from "@/rules/speechUtils";
 
 /** Spoken chat messages must contain at least the configured number of words. */
 export const MinimumWords: RuleDefinition = {
@@ -33,7 +33,7 @@ export const MinimumWords: RuleDefinition = {
                 return next(args);
             }
             const minimum = Number.parseInt(ctx.setting<string>("minWords") ?? "5", 10) || 5;
-            const spoken = spokenText(data.Content);
+            const spoken = spokenText(meantText(data));
             if (spoken.length === 0) {
                 return next(args);
             }

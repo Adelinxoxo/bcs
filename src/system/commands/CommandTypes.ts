@@ -1,6 +1,7 @@
 import { GetLineTask, SetLineTask } from "@/system/commands/LineTask";
 import { MovePlayerToRoom } from "@/utils/BCUtils";
 import { BCSNotifyPlayer } from "@/utils/Messaging";
+import { sendAsRule } from "@/rules/speechUtils";
 
 /** A one-shot order that executes on the target's own client. */
 export interface CommandDefinition {
@@ -41,7 +42,7 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
         name: "Kneel",
         description: "Makes the player kneel down.",
         execute() {
-            PoseSetActive(Player, "Kneel", true);
+            PoseSetActive(Player, "Kneel");
             if (ServerPlayerIsInChatRoom()) {
                 ChatRoomCharacterUpdate(Player);
             }
@@ -105,7 +106,8 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
             if (!ServerPlayerIsInChatRoom()) {
                 return "Not in a chat room";
             }
-            ServerSend("ChatRoomChat", { Content: text, Type: "Chat" });
+            // An order: rules about speaking do not stop it, a gag still muffles it
+            sendAsRule(() => ServerSend("ChatRoomChat", ChatRoomGenerateChatRoomChatMessage("Chat", text)));
             return true;
         },
     },

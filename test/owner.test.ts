@@ -133,10 +133,10 @@ test("the owner's summons always count", () => {
     g.ServerPlayerIsInChatRoom = () => { summoned = true; return false; };
     g.ServerBeep = {};
     g.ChatSelectGendersAllowed = () => true;
-    const beep = (member: number) => {
+    const beep = (member: number, text = "summon") => {
         summoned = false;
         try {
-            runHook("ServerAccountBeep", [{ MemberNumber: member, MemberName: "x", Message: "summon", ChatRoomName: "R", ChatRoomSpace: "" }]);
+            runHook("ServerAccountBeep", [{ MemberNumber: member, MemberName: "x", Message: `${text}\n{"messageId":"x"}`, ChatRoomName: "R", ChatRoomSpace: "" }]);
         } catch {
             // showing the summons needs the real game; reaching it is what counts
         }
@@ -144,6 +144,7 @@ test("the owner's summons always count", () => {
     };
     (Player as unknown as { GetGenders: () => string[] }).GetGenders = () => ["F"];
     assert.equal(beep(OWNER), true, "no list entry needed");
+    assert.equal(beep(OWNER, "how are you"), false);
     assert.equal(beep(STRANGER), false);
 });
 

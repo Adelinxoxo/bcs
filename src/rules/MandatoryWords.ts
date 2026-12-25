@@ -1,6 +1,6 @@
 import { RuleDefinition } from "@/system/rules/RuleTypes";
 import { stringListValue } from "@/system/gui/Settings";
-import { containsWord, spokenPayload, spokenText } from "@/rules/speechUtils";
+import { containsWord, meantText, spokenPayload, spokenText } from "@/rules/speechUtils";
 
 /** Every spoken chat message must contain one of the configured words. */
 export const MandatoryWords: RuleDefinition = {
@@ -35,7 +35,7 @@ export const MandatoryWords: RuleDefinition = {
                 return next(args);
             }
             const words = stringListValue(ctx.setting<unknown>("words")).map((w) => w.toLocaleLowerCase());
-            const spoken = spokenText(data.Content);
+            const spoken = spokenText(meantText(data));
             if (words.length === 0 || spoken.length === 0 || words.some((w) => containsWord(spoken, w))) {
                 return next(args);
             }

@@ -1,5 +1,5 @@
 import { RuleDefinition } from "@/system/rules/RuleTypes";
-import { lettersOfWords, spokenPayload, spokenText } from "@/rules/speechUtils";
+import { lettersOfWords, meantText, spokenPayload, spokenText } from "@/rules/speechUtils";
 
 /** Restricts speech to short, simple doll-like phrases. OOC text is exempt. */
 export const DollTalk: RuleDefinition = {
@@ -32,7 +32,7 @@ export const DollTalk: RuleDefinition = {
             if (!data) {
                 return next(args);
             }
-            const words = lettersOfWords(spokenText(data.Content));
+            const words = lettersOfWords(spokenText(meantText(data)));
             const maxWords = Number.parseInt(ctx.setting<string>("maxWords"), 10);
             const maxLength = Number.parseInt(ctx.setting<string>("maxWordLength"), 10);
             if (words.length <= maxWords && words.every((w) => w.length <= maxLength)) {
