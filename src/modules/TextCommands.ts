@@ -327,7 +327,7 @@ export default class TextCommands extends ModuleInstance {
                     return;
                 }
                 this.reply("Factory reset requested - confirm in the popup. This wipes every BCS "
-                    + "setting, rule, curse, role and log entry, then reloads the club.");
+                    + "setting, rule, curse, role and log entry, and starts over.");
                 setTimeout(() => {
                     void this.ModuleManager.getModule<Core>("core")?.factoryReset(true).then((wiped) => {
                         if (!wiped) {

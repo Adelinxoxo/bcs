@@ -60,11 +60,17 @@ export class BCS {
         }, 10_000);
     }
 
-    /** Takes everything out of the game again; only test builds can be told to. */
+    /** Takes everything out of the game again. */
     stop(): void {
         this.moduleManager.unload();
         this.sdk.API.unload();
         delete window.BCS;
+    }
+
+    /** Starts over with what is saved now. A page reload would ask for the password again. */
+    restart(): void {
+        this.stop();
+        launch();
     }
 
     /**
@@ -87,9 +93,7 @@ export class BCS {
     }
 }
 
-if (window.BCS !== undefined) {
-    warn("BCS is already loaded, skipping duplicate initialization.");
-} else {
+function launch(): void {
     const version = parseBCSVersion(BCS_VERSION);
     if (version === null) {
         err(`Invalid build version: ${BCS_VERSION}`);
@@ -105,4 +109,10 @@ if (window.BCS !== undefined) {
             Object.assign(window.BCS, { stop: () => app.stop() });
         }
     }
+}
+
+if (window.BCS !== undefined) {
+    warn("BCS is already loaded, skipping duplicate initialization.");
+} else {
+    launch();
 }

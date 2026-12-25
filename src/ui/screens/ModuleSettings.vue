@@ -194,7 +194,7 @@ function factoryReset(): void {
                     : 'background: rgba(224,82,82,0.12); border: 1px solid #e05252; color: #e05252;'"
                 :disabled="!canFactoryReset"
                 :title="canFactoryReset
-                    ? 'Factory reset - wipes every BCS setting, rule, curse, role and log entry, then reloads'
+                    ? 'Factory reset - wipes every BCS setting, rule, curse, role and log entry, and starts over'
                     : 'Disabled while your collar is welded or your owner has locked rules'"
                 @click="factoryReset()"
             >{{ now < resetArmedUntil ? "Confirm reset" : "Reset BCS" }}</button>

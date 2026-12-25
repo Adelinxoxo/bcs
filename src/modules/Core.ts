@@ -398,11 +398,11 @@ export default class Core extends ModuleInstance {
         const lockedOut = this.isLockedOut();
         const wiped = await this.Storage.wipeAllData(lockedOut || ask);
         if (wiped) {
-            if (lockedOut && ServerPlayerIsInChatRoom()) {
-                SendAction(`${Player.Nickname || Player.Name} has wiped their BCS to get their control back.`);
+            if (ServerPlayerIsInChatRoom()) {
+                SendAction(`${Player.Nickname || Player.Name} has wiped their BCS${lockedOut ? " to get their control back" : ""}.`);
             }
-            BCSNotifyPlayer("BCS has been reset. Reloading...");
-            setTimeout(() => window.location.reload(), 1500);
+            BCSNotifyPlayer("BCS has been reset.");
+            this.Core.restart();
         }
         return wiped;
     }

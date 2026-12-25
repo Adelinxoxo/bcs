@@ -27,7 +27,7 @@ export default class StorageManager {
     private storageLocation: StorageType = StorageType.ExtensionSettings;
     private isApplying = false;
     private syncTimer: ReturnType<typeof setTimeout> | null = null;
-    /** After a wipe, nothing may write again until reload - a pending debounced sync would resurrect the data. */
+    /** After a wipe, nothing may write again until BCS restarts - a pending debounced sync would resurrect the data. */
     private wiped = false;
 
     /** Invoked after every successful persist (used to broadcast public data changes). */
@@ -152,7 +152,7 @@ export default class StorageManager {
         return typeof saved === "string" && saved.split(":").length === 3 ? saved : null;
     }
 
-    /** Replaces the save with a copy of the player's BC+ setup; the caller reloads the page afterwards. */
+    /** Replaces the save with a copy of the player's BC+ setup; the caller restarts BCS afterwards. */
     async importBCPlusSave(): Promise<boolean> {
         const saved = this.findBCPlusSave();
         const before = this.saveFile;
@@ -174,7 +174,7 @@ export default class StorageManager {
             }
             this.Data.version = BCS_VERSION;
             await this.sync();
-            this.wiped = true; // nothing of the old session may overwrite it before the reload
+            this.wiped = true; // nothing of the old session may overwrite it before the restart
             return true;
         } catch (e) {
             err("Could not read the BC+ save:", e);

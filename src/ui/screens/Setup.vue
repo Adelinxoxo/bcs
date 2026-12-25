@@ -118,7 +118,7 @@ function confirm(): void {
 
 async function bringOver(): Promise<void> {
     if (await core.Storage.importBCPlusSave()) {
-        window.location.reload();
+        core.restart();
     } else {
         problem.value = "Your BC+ data could not be read. Nothing was changed.";
     }
