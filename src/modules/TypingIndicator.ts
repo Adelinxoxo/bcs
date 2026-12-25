@@ -59,9 +59,8 @@ export default class TypingIndicator extends ModuleInstance {
             {
                 type: "checkbox",
                 name: "broadcast",
-                label: "Broadcast my typing status",
-                hoverText: "Others with BCS or BCX see a bubble while you type. Plain BC's "
-                    + "own coarse status is unaffected by this switch.",
+                label: "Show others that I am typing",
+                hoverText: "Everyone with BCS or BCX sees a bubble.",
                 default: true,
                 onSet: () => {
                     if (this.getSetting<boolean>("broadcast") !== true) {
@@ -72,10 +71,15 @@ export default class TypingIndicator extends ModuleInstance {
             {
                 type: "checkbox",
                 name: "showOthers",
-                label: "Show a bubble over people who are typing",
+                label: "Show me who is typing",
                 default: true,
             },
         ];
+    }
+
+    /** Nothing to set while BCX does it. */
+    override get HasGUI(): boolean {
+        return !this.standDown();
     }
 
     /** BCX owns the whole feature while it runs - every path stands down live. */

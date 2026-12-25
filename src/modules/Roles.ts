@@ -57,13 +57,13 @@ export default class Roles extends ModuleInstance {
         return [
             {
                 id: "roles.assign",
-                label: "Assign roles (and create custom roles)",
+                label: "Give people roles",
                 defaultRole: Role.Owner,
                 defaultSelf: true,
             },
             {
                 id: "roles.revoke",
-                label: "Remove roles (and delete custom roles)",
+                label: "Take roles away",
                 defaultRole: Role.Owner,
                 defaultSelf: true,
             },

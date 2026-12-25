@@ -234,7 +234,7 @@ function setAddRole(event: Event): void {
                 <span class="min-w-0 flex-1">Name</span>
                 <span class="w-8"></span>
             </div>
-            <p v-if="rows.length === 0" class="px-3 text-fg-dim">No role assignments yet.</p>
+            <p v-if="rows.length === 0" class="px-3 text-fg-dim">Nobody has a role yet.</p>
             <div
                 v-for="(row, index) in rows"
                 :key="`${String(row.role)}-${row.member}-${index}`"
@@ -244,7 +244,7 @@ function setAddRole(event: Event): void {
                     v-if="local && typeof row.role === 'string'"
                     class="w-52 truncate rounded bg-surface px-2 py-1 text-left text-accent hover:bg-surface-hover"
                     style="border: 1px solid var(--bcs-border);"
-                    title="Configure this role's permission grants"
+                    title="Choose what this role may do"
                     @click="openCustomRole(row.role)"
                 >{{ roleLabel(row.role) }}</button>
                 <span v-else class="w-52 truncate">{{ roleLabel(row.role) }}</span>
@@ -291,16 +291,16 @@ function setAddRole(event: Event): void {
                 <button
                     class="rounded-lg bg-surface px-3 py-1.5 hover:bg-surface-hover"
                     style="border: 1px solid var(--bcs-border);"
-                    title="Create a custom role: a bundle of permission grants"
+                    title="A role of your own: you choose what it may do"
                     @click="createRole()"
                 >Create role</button>
             </template>
         </div>
         <p v-else class="border-t px-3 pt-2 text-sm text-fg-dim" style="border-color: var(--bcs-border);">
-            {{ canRevoke ? "You may remove assignments but not add new ones." : "You do not have permission to manage roles; viewing only." }}
+            {{ canRevoke ? "You may take roles away, but not give them." : "You may look, but not change anything here." }}
         </p>
         <p v-if="createError" class="px-3 text-sm" style="color: #e05252;">
-            Could not create the role (empty name or too many roles).
+            That did not work: the name is empty, or there are too many roles.
         </p>
     </div>
 </template>

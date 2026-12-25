@@ -45,7 +45,7 @@ function toggleScoped(itemId: string): void {
 </script>
 
 <template>
-    <div v-if="role" class="mx-auto flex max-w-3xl flex-col gap-2">
+    <div v-if="role" class="flex max-w-3xl flex-col gap-2">
         <p class="px-3 text-sm text-fg-dim">
             Choose what this role's grant covers: everything, or only the ticked items. Members can
             then use the permission exactly on those items and nothing else.
@@ -55,7 +55,7 @@ function toggleScoped(itemId: string): void {
             :class="{ 'opacity-60': !canEdit }"
         >
             <input
-                type="checkbox" class="h-5 w-5" style="accent-color: var(--bcs-accent);"
+                type="checkbox" role="switch"
                 :checked="full" :disabled="!canEdit"
                 @change="toggleFull()"
             >
@@ -70,7 +70,7 @@ function toggleScoped(itemId: string): void {
                 :class="{ 'opacity-60': full || !canEdit }"
             >
                 <input
-                    type="checkbox" class="h-5 w-5" style="accent-color: var(--bcs-accent);"
+                    type="checkbox" role="switch"
                     :checked="full || scoped(item.id)" :disabled="full || !canEdit"
                     @change="toggleScoped(item.id)"
                 >

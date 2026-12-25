@@ -27,19 +27,17 @@ const defs = computed(() => {
     return authority.PermissionDefs;
 });
 
-/** Permissions grouped by their owning module, in registration order. */
+const WHO = props.member === undefined ? "me" : "them";
+/** By what a permission is about, told by the part of BCS it belongs to; whatever is new lands in the last one. */
+const TOPICS: { title: string; parts: string[] }[] = [
+    { title: `Playing with ${WHO}`, parts: ["rules", "curses", "commands", "bets"] },
+    { title: "Who is in control", parts: ["authority", "roles", "core"] },
+    { title: `Looking at ${WHO}`, parts: [] },
+];
 const groups = computed(() => {
-    const byModule = new Map<string, typeof defs.value>();
-    for (const def of defs.value) {
-        const title = def.module ?? "Other";
-        const list = byModule.get(title);
-        if (list) {
-            list.push(def);
-        } else {
-            byModule.set(title, [def]);
-        }
-    }
-    return [...byModule.entries()].map(([title, items]) => ({ title, items }));
+    const topicOf = (id: string) => TOPICS.find((t) => t.parts.includes(id.split(".")[0]!)) ?? TOPICS[TOPICS.length - 1]!;
+    return TOPICS.map((topic) => ({ title: topic.title, items: defs.value.filter((def) => topicOf(def.id) === topic) }))
+        .filter((group) => group.items.length > 0);
 });
 
 function get(name: string): unknown {
@@ -82,32 +80,35 @@ function toggleSelf(id: string): void {
 </script>
 
 <template>
-    <div class="@container mx-auto flex max-w-6xl flex-col gap-1">
-        <div class="gap-5 @3xl:columns-2">
+    <div class="@container flex flex-col gap-4">
+        <p class="max-w-3xl text-fg-dim">
+            Whoever has the role on the right, or a higher one, may do it. The switch says whether {{ remote ? "they" : "you" }} may do it {{ remote ? "themselves" : "yourself" }}. The owner always may.
+        </p>
+        <div class="gap-x-11 @3xl:columns-2">
             <section
                 v-for="group in groups"
                 :key="group.title"
-                class="mb-5 break-inside-avoid rounded-lg p-2"
-                style="border: 1px solid var(--bcs-border);"
+                class="mb-6 break-inside-avoid"
             >
-                <div class="flex items-center gap-4 px-3 pb-1 pt-1">
-                    <h3 class="min-w-0 flex-1 font-semibold text-accent">{{ group.title }}</h3>
-                    <span class="w-40 text-sm text-fg-dim">Lowest role allowed</span>
-                    <span class="w-12 text-center text-sm text-fg-dim">Self</span>
+                <div class="flex items-baseline gap-4 px-1 pb-1.5">
+                    <h2 class="min-w-0 flex-1 text-lg font-semibold">{{ group.title }}</h2>
+                    <span class="w-40 text-sm text-fg-dim">From this role up</span>
+                    <span class="w-12 text-center text-sm text-fg-dim">{{ remote ? "Them" : "Me" }}</span>
                 </div>
                 <div
                     v-for="def in group.items"
                     :key="def.id"
-                    class="flex items-center gap-4 rounded-lg px-3 py-2 hover:bg-surface"
+                    class="flex items-center gap-4 px-1 py-2 hover:bg-surface"
                     :class="{ 'opacity-60': !canEdit }"
+                    style="border-top: 1px solid var(--bcs-border);"
                 >
-                    <span class="min-w-0 flex-1 truncate" :title="def.label">{{ def.label }}</span>
-                    <select class="w-40" :disabled="!canEdit" :value="roleOf(def.id)" @change="setRole(def.id, $event)">
+                    <span class="min-w-0 flex-1">{{ def.label }}</span>
+                    <select class="w-40" :aria-label="def.label" :disabled="!canEdit" :value="roleOf(def.id)" @change="setRole(def.id, $event)">
                         <option v-for="name in RoleNames" :key="name" :value="name">{{ name }}</option>
                     </select>
                     <span class="flex w-12 justify-center">
                         <input
-                            type="checkbox" class="h-5 w-5" style="accent-color: var(--bcs-accent);"
+                            type="checkbox" role="switch" :aria-label="`${def.label}, ${remote ? 'themselves' : 'myself'}`"
                             :checked="selfOf(def.id)" :disabled="!canEdit"
                             @change="toggleSelf(def.id)"
                         >
@@ -116,7 +117,7 @@ function toggleSelf(id: string): void {
             </section>
         </div>
         <p v-if="!canEdit" class="px-3 text-sm text-fg-dim">
-            You do not have permission to change these settings; viewing only.
+            You may look, but not change anything here.
         </p>
     </div>
 </template>

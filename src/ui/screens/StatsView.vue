@@ -138,7 +138,7 @@ function refresh(): void {
 
             <div v-if="tab === 'overview'" class="grid min-h-0 flex-1 grid-cols-1 content-start gap-x-8 gap-y-0.5 overflow-y-auto md:grid-cols-2">
                 <div>
-                    <h3 class="px-3 pb-1 font-semibold text-accent">Time spent</h3>
+                    <h3 class="px-3 pb-1 text-lg font-semibold">Time spent</h3>
                     <div
                         v-for="state in STATE_LABELS"
                         :key="state.id"
@@ -149,7 +149,7 @@ function refresh(): void {
                     </div>
                 </div>
                 <div>
-                    <h3 class="px-3 pb-1 font-semibold text-accent">Events</h3>
+                    <h3 class="px-3 pb-1 text-lg font-semibold">Events</h3>
                     <div
                         v-for="counter in COUNTER_LABELS"
                         :key="counter.id"

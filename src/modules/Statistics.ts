@@ -63,7 +63,7 @@ export default class Statistics extends ModuleInstance {
         return [
             {
                 id: "stats.view",
-                label: "View my statistics",
+                label: "See my statistics",
                 defaultRole: Role.Mistress,
                 defaultSelf: true,
             },

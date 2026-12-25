@@ -93,11 +93,10 @@ function deleteRole(): void {
 </script>
 
 <template>
-    <div v-if="role" class="mx-auto flex max-w-3xl flex-col gap-3">
+    <div v-if="role" class="flex max-w-3xl flex-col gap-3">
         <p class="px-3 text-sm text-fg-dim">
-            Members: {{ role.members.length }} (assign on the Roles table). A custom role grants exactly
-            the ticked permissions to its members, on top of whatever their rank already allows -
-            grants are additive only.
+            {{ role.members.length === 1 ? "One person has" : `${role.members.length} people have` }} this role. They may do what is on here,
+            as well as everything they may do anyway.
         </p>
         <div class="flex flex-col gap-0.5">
             <template v-for="def in defs" :key="def.id">
@@ -111,7 +110,7 @@ function deleteRole(): void {
                         class="w-36 rounded-lg bg-surface px-3 py-1.5 hover:bg-surface-hover disabled:cursor-default"
                         style="border: 1px solid var(--bcs-border);"
                         :disabled="!canEditGrants"
-                        title="Choose what this grant covers"
+                        title="Choose which ones"
                         @click="openScope(def.id, def.label)"
                     >{{ scopeStatus(def.id) }}</button>
                 </div>
@@ -121,7 +120,7 @@ function deleteRole(): void {
                     :class="{ 'opacity-60': !canEditGrants }"
                 >
                     <input
-                        type="checkbox" class="h-5 w-5" style="accent-color: var(--bcs-accent);"
+                        type="checkbox" role="switch"
                         :checked="role.grants.includes(def.id)" :disabled="!canEditGrants"
                         @change="toggleGrant(def.id)"
                     >
@@ -135,7 +134,7 @@ function deleteRole(): void {
                 :style="now < deleteArmedUntil
                     ? 'background: rgba(224,82,82,0.3); border: 1px solid #e05252; color: #e05252;'
                     : 'background: rgba(224,82,82,0.15); border: 1px solid #e05252; color: #e05252;'"
-                title="Removes the role and all its assignments"
+                title="Everyone who has it loses it"
                 @click="deleteRole()"
             >{{ now < deleteArmedUntil ? "Confirm delete" : "Delete this role" }}</button>
         </div>

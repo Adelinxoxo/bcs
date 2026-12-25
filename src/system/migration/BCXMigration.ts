@@ -9,10 +9,7 @@ import type Curses from "@/modules/Curses";
 /**
  * BCX -> BCS migration: reads the player's own BCX configuration through the
  * BCX mod API (read-only - BCX state is never touched) and builds the
- * matching BCS configuration. Thanks to tandem deferral the migrated BCS
- * rules stay paused while BCX still enforces its own, so the hand-over is
- * seamless: switch BCX's rules off (or BCX entirely) whenever ready and BCS
- * takes over instantly.
+ * matching BCS configuration.
  */
 
 export interface RuleMigrationItem {
@@ -121,12 +118,32 @@ function bcxRoleToOurs(level: unknown): Role | null {
     return typeof level === "number" && level >= 1 && level <= 7 ? (level - 1) as Role : null;
 }
 
+const text = (v: unknown, max: number): string | null =>
+    (typeof v === "string" && v.trim().length > 0 ? v.slice(0, max) : null);
+
+/** A "this role and up" setting; "everyone" has no counterpart in ours. */
+function minimumRole(value: unknown): string | null {
+    const role = bcxRoleToOurs(value);
+    return role !== null && role < Role.Public ? RoleNames[role]! : null;
+}
+
+const STRENGTHS: Record<string, string> = { light: "Light", medium: "Medium", heavy: "Heavy" };
+const strength = (value: unknown): Record<string, unknown> | null => {
+    const ours = typeof value === "string" ? STRENGTHS[value] : undefined;
+    return ours ? { strength: ours } : null;
+};
+const ORGASMS: Record<string, string> = { edge: "Edged", ruined: "Ruined", noResist: "Unresistable" };
+/** BCX names these choices where the game, and so ours, has numbers. */
+const ITEM_PERMISSIONS: Record<string, number> = { everyone: 0, everyoneBlacklist: 1, dominants: 2, whitelist: 3 };
+
 type Translator = (data: Record<string, unknown>) => Record<string, unknown> | null;
 
 /** Per-BCX-rule settings translation; null = untranslatable (review flag). */
 const TRANSLATORS: Record<string, Translator> = {
     speech_ban_words: (d) => (isStringArray(d.bannedWords) ? { words: d.bannedWords } : null),
-    speech_mandatory_words: (d) => (isStringArray(d.mandatoryWords) ? { words: d.mandatoryWords } : null),
+    speech_mandatory_words: (d) => (isStringArray(d.mandatoryWords)
+        ? { words: d.mandatoryWords, includeWhispers: d.affectWhispers === true }
+        : null),
     speech_restrained_speech: (d) =>
         (isStringArray(d.listOfAllowedSentences) ? { phrases: d.listOfAllowedSentences } : null),
     speech_replace_spoken_words: (d) => (typeof d.stringWithReplacingSyntax === "string"
@@ -177,10 +194,39 @@ const TRANSLATORS: Record<string, Translator> = {
     greet_room_order: (d) => (typeof d.greetingSentence === "string" && d.greetingSentence.trim().length > 0
         ? { greeting: d.greetingSentence.slice(0, 200) }
         : null),
-    block_blacklisting: (d) => {
-        const role = bcxRoleToOurs(d.minimumRole);
-        return role !== null ? { minRole: RoleNames[role] } : null;
+    farewell_on_slow_leave: (d) => {
+        const farewell = text(d.greetingSentence, 200);
+        return farewell ? { farewell } : null;
     },
+    block_blacklisting: (d) => {
+        const minRole = minimumRole(d.minimumRole);
+        return minRole ? { minRole } : null;
+    },
+    alt_restrict_leashability: (d) => {
+        const role = minimumRole(d.minimumRole);
+        return role ? { minimumRole: role } : null;
+    },
+    // Ours knows lovers and up, or nobody; anything looser has to be looked at
+    speech_restrict_whisper_send: (d) => {
+        const role = bcxRoleToOurs(d.minimumPermittedRole);
+        return role !== null && role <= Role.Lover ? { allowLover: role === Role.Lover } : null;
+    },
+    alt_restrict_hearing: (d) => strength(d.deafeningStrength),
+    alt_restrict_sight: (d) => strength(d.blindnessStrength),
+    alt_control_orgasms: (d) => {
+        const mode = typeof d.orgasmHandling === "string" ? ORGASMS[d.orgasmHandling] : undefined;
+        return mode ? { mode } : null;
+    },
+    alt_set_nickname: (d) => {
+        const nickname = text(d.nickname, 20);
+        return nickname ? { nickname } : null;
+    },
+    block_restrict_allowed_poses: (d) => (isStringArray(d.poseButtons) ? { poses: d.poseButtons } : null),
+    block_entering_rooms: (d) => (isStringArray(d.roomList) ? { allowedRooms: d.roomList } : null),
+    // BCX can also forbid swapping; ours cannot, so that has to be looked at
+    block_freeing_self: (d) => (d.blockSwappingToggle === true ? null : { allowEasy: d.allowEasyItemsToggle === true }),
+    block_freeing_others: (d) => (d.blockSwappingToggle === true ? null : { allowEasy: d.allowEasyItemsToggle === true }),
+    block_tying_others: (d) => ({ onlyDominants: d.onlyMoreDominantsToggle !== false }),
 };
 
 /** Generic translator for the forced-setting rules: BCX value -> our choice label. */
@@ -191,7 +237,10 @@ function settingRuleTranslator(bcsId: string, data: Record<string, unknown>): Re
     }
     // Toggle/list rules store the pinned value as `value`; the arousal meter
     // rule calls it `active`
-    const bcxValue = data.value !== undefined ? data.value : data.active;
+    let bcxValue = data.value !== undefined ? data.value : data.active;
+    if (bcsId === "settings.itemPermission" && typeof bcxValue === "string") {
+        bcxValue = ITEM_PERMISSIONS[bcxValue];
+    }
     const choice = choices.find((c) => c.value === bcxValue);
     if (!choice) {
         return null;
@@ -291,7 +340,8 @@ export function scanBCXMigration(rules: Rules, curses: Curses | undefined, api: 
             settings: settings ?? undefined,
             // Review: BCX carries configuration but the BCS side would run on
             // defaults (untranslated), and the rule actually has settings
-            review: settings === null && customData !== undefined && (definition.settings?.length ?? 0) > 0,
+            review: (settings === null && customData !== undefined && (definition.settings?.length ?? 0) > 0)
+                || (condition.requirements as { orLogic?: true } | undefined)?.orLogic === true,
             alreadyActive: rules.peekRuleState(bcsId).active,
             locked: rules.isRuleCollarLocked(bcsId) || rules.isRuleBetHeld(bcsId),
         });

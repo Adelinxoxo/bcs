@@ -152,7 +152,7 @@ const SECONDARY = "rounded-lg bg-surface px-4 py-2 hover:bg-surface-hover";
         </p>
 
         <template v-else-if="page === 'intro'">
-            <h2 class="text-lg font-semibold text-accent">Welcome to Bondage Club Submission</h2>
+            <h2 class="text-lg font-semibold">Welcome to Bondage Club Submission</h2>
             <p>
                 BCS lets others put rules and curses on you, and lets you do the same to them.
                 First decide who gets to control you.
@@ -171,7 +171,7 @@ const SECONDARY = "rounded-lg bg-surface px-4 py-2 hover:bg-surface-hover";
         </template>
 
         <template v-else-if="page === 'choose'">
-            <h2 class="text-lg font-semibold text-accent">How do you want to play?</h2>
+            <h2 class="text-lg font-semibold">How do you want to play?</h2>
             <button :class="CARD" style="border: 2px solid var(--bcs-accent);" @click="startGuide()">
                 <span class="font-semibold">Help me decide</span>
                 <span class="text-sm text-fg-dim">A few short questions, and BCS sets it up for you.</span>
@@ -193,7 +193,7 @@ const SECONDARY = "rounded-lg bg-surface px-4 py-2 hover:bg-surface-hover";
 
         <template v-else-if="page === 'guide' && guide.question">
             <p class="text-sm text-fg-dim">Question {{ guide.step }}</p>
-            <h2 class="text-lg font-semibold text-accent">{{ guide.question.ask }}</h2>
+            <h2 class="text-lg font-semibold">{{ guide.question.ask }}</h2>
             <button
                 v-for="(option, index) in guide.question.answers"
                 :key="option.label"
@@ -208,7 +208,7 @@ const SECONDARY = "rounded-lg bg-surface px-4 py-2 hover:bg-surface-hover";
         </template>
 
         <template v-else-if="page === 'check' && chosen">
-            <h2 class="text-lg font-semibold text-accent">{{ chosen.name }}</h2>
+            <h2 class="text-lg font-semibold">{{ chosen.name }}</h2>
             <ul class="flex list-disc flex-col gap-1.5 pl-5">
                 <li v-for="line in lines" :key="line">{{ line }}</li>
             </ul>

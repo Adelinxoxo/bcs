@@ -52,8 +52,7 @@ export const HearingWhitelist: RuleDefinition = {
             type: "checkbox",
             name: "includeGagged",
             label: "Understand them even while they are gagged",
-            hoverText: "Gag garbling happens on the speaker's client, so this only works "
-                + "when their message carries the ungarbled original alongside it.",
+            hoverText: "Only works when their game sends what they meant along with it.",
             default: false,
         },
     ],

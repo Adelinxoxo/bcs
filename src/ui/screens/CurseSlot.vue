@@ -102,26 +102,26 @@ function removeCurse(): void {
 
 <template>
     <p v-if="dead" class="text-fg-dim">They are no longer in this room.</p>
-    <div v-else-if="slot" class="mx-auto flex max-w-3xl flex-col gap-4">
+    <div v-else-if="slot" class="flex max-w-3xl flex-col gap-4">
         <section class="flex flex-col gap-1">
             <label class="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 hover:bg-surface" :class="{ 'opacity-50': !canEdit }">
                 <input
-                    type="checkbox" class="h-5 w-5" style="accent-color: var(--bcs-accent);"
+                    type="checkbox" role="switch"
                     :checked="slot.active" :disabled="!canEdit"
                     @change="set(() => access.setActive(props.group, !slot!.active))"
                 >
-                <span>Curse is active</span>
+                <span>The curse is on</span>
             </label>
             <label v-if="mayBeEmpty" class="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 hover:bg-surface" :class="{ 'opacity-50': !canEdit }">
                 <input
-                    type="checkbox" class="h-5 w-5" style="accent-color: var(--bcs-accent);"
+                    type="checkbox" role="switch"
                     :checked="slot.allowEmpty" :disabled="!canEdit"
                     @change="set(() => access.setAllowEmpty(props.group, !slot!.allowEmpty))"
                 >
-                <span>Slot may also be empty</span>
+                <span>May also be empty</span>
             </label>
             <div v-if="!isBody" class="flex items-center gap-3 rounded-lg px-3 py-2">
-                <span>Lock:</span>
+                <span>Lock</span>
                 <select
                     :disabled="!canEdit"
                     :value="slot.lock ?? ''"
@@ -139,16 +139,16 @@ function removeCurse(): void {
             <button
                 class="rounded-lg bg-bg px-3 py-1.5 hover:bg-surface-hover"
                 style="border: 1px solid var(--bcs-border);"
-                title="When this curse is in effect"
+                title="Place, time and company"
                 @click="openConditions()"
-            >Conditions...</button>
+            >When it counts</button>
             <span class="min-w-0 flex-1 truncate text-sm text-fg-dim">{{ describeConditions(slot.conditions) }}</span>
         </section>
 
         <section class="flex flex-col gap-1">
-            <h3 class="px-3 font-semibold text-accent">Allowed items (each with its own rules)</h3>
+            <h3 class="px-3 text-lg font-semibold">What may be worn here</h3>
             <p v-if="slot.items.length === 0" class="px-3 text-fg-dim">
-                {{ mayBeEmpty ? "None - the slot is cursed empty." : "None - nothing is enforced until an item is allowed (this body part cannot be bare)." }}
+                {{ mayBeEmpty ? "Nothing. It has to stay empty." : "Nothing chosen yet, so nothing happens." }}
             </p>
             <div
                 v-for="(spec, index) in slot.items"
@@ -158,16 +158,16 @@ function removeCurse(): void {
                 <span class="min-w-0 flex-1 truncate">{{ spec.name }}</span>
                 <label class="flex cursor-pointer items-center gap-2 text-sm" :class="{ 'opacity-50': !canEdit }">
                     <input
-                        type="checkbox" class="h-4 w-4" style="accent-color: var(--bcs-accent);"
+                        type="checkbox" role="switch"
                         :checked="spec.strict" :disabled="!canEdit"
                         @change="set(() => access.setStrict(props.group, index, !spec.strict))"
                     >
-                    <span title="Strict restores the captured color/properties/craft exactly; loose only requires the same asset">Strict</span>
+                    <span title="Color and settings have to stay exactly the same too">Exactly like this</span>
                 </label>
                 <button
                     v-if="canEdit"
                     class="rounded px-2 py-1 text-fg-dim hover:text-accent"
-                    title="Remove from allowed items"
+                    title="No longer allowed here"
                     @click="set(() => access.removeItem(props.group, index))"
                 >&#10005;</button>
             </div>
@@ -177,24 +177,21 @@ function removeCurse(): void {
             <button
                 class="rounded-lg bg-surface px-4 py-2 hover:bg-surface-hover"
                 style="border: 1px solid var(--bcs-border);"
-                title="Adds what is worn in this slot to the allowed list"
-                @click="set(() => access.addCurrentItem(props.group))"
-            >Allow currently worn item</button>
+                                @click="set(() => access.addCurrentItem(props.group))"
+            >Allow what is worn now</button>
             <button
                 v-if="!isBody"
                 class="rounded-lg bg-surface px-4 py-2 hover:bg-surface-hover"
                 style="border: 1px solid var(--bcs-border);"
-                title="Browse every item for this slot - nothing has to be worn"
-                @click="addFromCatalog()"
-            >Add from catalog...</button>
+                                @click="addFromCatalog()"
+            >Choose from all items</button>
             <span class="flex-1"></span>
             <button
                 class="rounded-lg px-4 py-2"
                 style="background: rgba(224,82,82,0.15); border: 1px solid #e05252; color: #e05252;"
-                title="Lifts the curse from this slot entirely"
-                @click="removeCurse()"
+                                @click="removeCurse()"
             >Remove this curse</button>
         </section>
     </div>
-    <p v-else class="text-fg-dim">Waiting for curse data...</p>
+    <p v-else class="text-fg-dim">One moment...</p>
 </template>

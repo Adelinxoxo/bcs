@@ -49,7 +49,7 @@ export default class Commands extends ModuleInstance {
         return [{
             type: "checkbox",
             name: "whisperCommands",
-            label: "Allow whisper commands (!bcs ...)",
+            label: "Allow whispered commands (!bcs ...)",
             default: true,
         }];
     }

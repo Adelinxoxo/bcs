@@ -99,7 +99,7 @@ function metaLine(entry: (typeof templates.value)[number]): string {
 </script>
 
 <template>
-    <div class="mx-auto flex max-w-3xl flex-col gap-3">
+    <div class="flex max-w-3xl flex-col gap-3">
         <p class="px-3 text-sm text-fg-dim">
             Save a room with all its settings. <strong>Go</strong> takes you there, and opens the room
             again if it is gone (also as <code>/bcs room &lt;name&gt;</code>). On the game's own room page, the BCS
@@ -111,7 +111,7 @@ function metaLine(entry: (typeof templates.value)[number]): string {
                 class="rounded-lg bg-surface px-4 py-2 hover:bg-surface-hover disabled:opacity-50"
                 style="border: 1px solid var(--bcs-border);"
                 :disabled="!inRoom || templates.length >= MAX_TEMPLATES"
-                :title="inRoom ? 'Snapshot the room you are in as a new template' : 'Enter a chat room first'"
+                :title="inRoom ? 'Saves the room you are in' : 'Go into a chat room first'"
                 @click="saveCurrent()"
             >Save current room</button>
             <span class="text-sm text-fg-dim">{{ templates.length }} / {{ MAX_TEMPLATES }}</span>
@@ -119,7 +119,7 @@ function metaLine(entry: (typeof templates.value)[number]): string {
         <p v-if="error" class="px-3 text-sm" style="color: #e05252;">{{ error }}</p>
 
         <p v-if="templates.length === 0" class="px-3 text-fg-dim">
-            No templates yet - enter one of your rooms and save it.
+            No rooms saved yet. Go into one of yours and save it.
         </p>
         <div v-else class="flex flex-col gap-0.5">
             <div
@@ -149,14 +149,14 @@ function metaLine(entry: (typeof templates.value)[number]): string {
                     class="rounded-lg bg-surface px-3 py-1.5 hover:bg-surface-hover disabled:opacity-50"
                     style="border: 1px solid var(--bcs-border);"
                     :disabled="!inRoom"
-                    :title="inRoom ? 'Overwrite this template with the room you are in' : 'Enter a chat room first'"
+                    :title="inRoom ? 'Replaces it with the room you are in' : 'Go into a chat room first'"
                     @click="updateFromRoom(entry.index)"
                 >{{ isArmed("update", entry.index) ? "Overwrite?" : "Update" }}</button>
                 <button
                     v-if="adminOpen"
                     class="rounded-lg px-3 py-1.5"
                     style="border: 1px solid var(--bcs-accent); color: var(--bcs-accent-fg, var(--bcs-accent));"
-                    title="Fill the room form behind this window from this template"
+                    title="Fills in the room page behind this window"
                     @click="fillForm(entry.index)"
                 >Fill form</button>
                 <button
@@ -164,7 +164,7 @@ function metaLine(entry: (typeof templates.value)[number]): string {
                     :style="adminOpen
                         ? 'border: 1px solid var(--bcs-border); color: var(--bcs-text);'
                         : 'border: 1px solid var(--bcs-accent); color: var(--bcs-accent-fg, var(--bcs-accent));'"
-                    title="Join this room, or recreate it if it does not exist"
+                    title="Goes there, and opens it again if it is gone"
                     @click="visit(entry.index)"
                 >Go</button>
                 <button
@@ -172,7 +172,7 @@ function metaLine(entry: (typeof templates.value)[number]): string {
                     :style="isArmed('delete', entry.index)
                         ? 'color: #e05252; border: 1px solid #e05252; border-radius: 6px;'
                         : 'color: var(--bcs-text-dim);'"
-                    :title="isArmed('delete', entry.index) ? 'Click again to delete' : 'Delete this template'"
+                    :title="isArmed('delete', entry.index) ? 'Click again to delete' : 'Delete this room'"
                     @click="remove(entry.index)"
                 >&#10005;</button>
             </div>

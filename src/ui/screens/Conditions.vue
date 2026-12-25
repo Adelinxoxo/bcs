@@ -158,14 +158,14 @@ function removePreset(name: string): void {
 </script>
 
 <template>
-    <div class="mx-auto flex max-w-3xl flex-col gap-4">
+    <div class="flex max-w-3xl flex-col gap-4">
         <p class="rounded-lg bg-surface px-3 py-2 text-sm text-fg-dim" style="border: 1px solid var(--bcs-border);">
             {{ summary }}
         </p>
 
         <!-- Timer -->
         <section v-if="!props.hideTimer" class="flex flex-col gap-2">
-            <h3 class="font-semibold text-accent">Timer</h3>
+            <h3 class="text-lg font-semibold">Timer</h3>
             <div class="flex flex-wrap items-center gap-1.5">
                 <button
                     class="rounded-lg bg-surface px-2.5 py-1.5 text-sm hover:bg-surface-hover disabled:opacity-50"
@@ -190,7 +190,7 @@ function removePreset(name: string): void {
                     :value="conditions.timerAction ?? 'deactivate'"
                     @change="update((c) => { c.timerAction = ($event.target as HTMLSelectElement).value as 'deactivate' | 'remove'; })"
                 >
-                    <option value="deactivate">Deactivate</option>
+                    <option value="deactivate">Switch off</option>
                     <option value="remove">{{ props.removeLabel }}</option>
                 </select>
             </div>
@@ -198,9 +198,9 @@ function removePreset(name: string): void {
 
         <!-- Room -->
         <section class="flex flex-col gap-2">
-            <h3 class="font-semibold text-accent">Room</h3>
+            <h3 class="text-lg font-semibold">Room</h3>
             <div class="flex items-center gap-2">
-                <span class="w-40">Room privacy:</span>
+                <span class="w-40">Kind of room</span>
                 <select
                     :disabled="!editable"
                     :value="conditions.roomType ?? ''"
@@ -215,11 +215,11 @@ function removePreset(name: string): void {
                 </select>
             </div>
             <div class="flex items-center gap-2">
-                <span class="w-40">Room names:</span>
+                <span class="w-40">Room names</span>
                 <CommitInput
                     class="flex-1"
                     maxlength="300"
-                    placeholder="Comma-separated name fragments (empty = any)"
+                    placeholder="Part of the name; several with commas"
                     :disabled="!editable"
                     :value="conditions.roomNames ?? ''"
                     @commit="update((c) => {
@@ -241,9 +241,9 @@ function removePreset(name: string): void {
 
         <!-- People -->
         <section class="flex flex-col gap-2">
-            <h3 class="font-semibold text-accent">People</h3>
+            <h3 class="text-lg font-semibold">People</h3>
             <div class="flex items-center gap-2">
-                <span class="w-40">Role:</span>
+                <span class="w-40">Someone with the role</span>
                 <select
                     :disabled="!editable"
                     :value="conditions.role ?? ''"
@@ -252,7 +252,7 @@ function removePreset(name: string): void {
                         if (v === '') { delete c.role; delete c.roleMode; } else { c.role = Number(v) as Role; c.roleMode ??= 'present'; }
                     })"
                 >
-                    <option value="">No role requirement</option>
+                    <option value="">Does not matter</option>
                     <option v-for="choice in roleChoices" :key="choice.role" :value="choice.role">{{ choice.name }} or higher</option>
                 </select>
                 <select
@@ -262,11 +262,11 @@ function removePreset(name: string): void {
                     @change="update((c) => { c.roleMode = ($event.target as HTMLSelectElement).value as 'present' | 'absent'; })"
                 >
                     <option value="present">Must be in the room</option>
-                    <option value="absent">Must NOT be in the room</option>
+                    <option value="absent">Must not be in the room</option>
                 </select>
             </div>
             <div class="flex items-center gap-2">
-                <span class="w-40">Members:</span>
+                <span class="w-40">These people</span>
                 <button
                     class="rounded-lg bg-surface px-3 py-1.5 hover:bg-surface-hover disabled:opacity-50"
                     style="border: 1px solid var(--bcs-border);"
@@ -287,7 +287,7 @@ function removePreset(name: string): void {
 
         <!-- Time of day -->
         <section class="flex flex-col gap-2">
-            <h3 class="font-semibold text-accent">Time of day</h3>
+            <h3 class="text-lg font-semibold">Time of day</h3>
             <div class="flex flex-wrap items-center gap-2">
                 <template v-if="conditions.timeStart === undefined || conditions.timeEnd === undefined">
                     <button
@@ -319,7 +319,7 @@ function removePreset(name: string): void {
 
         <!-- Presets -->
         <section class="flex flex-col gap-2">
-            <h3 class="font-semibold text-accent">Presets</h3>
+            <h3 class="text-lg font-semibold">Saved for later</h3>
             <div class="flex flex-col gap-1">
                 <div
                     v-for="preset in presets"
@@ -336,7 +336,7 @@ function removePreset(name: string): void {
                     >Apply</button>
                     <button
                         class="rounded px-2 py-1 text-sm text-fg-dim hover:text-accent"
-                        title="Delete preset"
+                        title="Delete"
                         @click="removePreset(preset.name)"
                     >&#10005;</button>
                 </div>
@@ -347,14 +347,14 @@ function removePreset(name: string): void {
                     type="text"
                     class="w-56"
                     :maxlength="PRESET_NAME_MAX"
-                    placeholder="Save current as..."
+                    placeholder="Name for these settings"
                     @keydown.enter.prevent="savePreset()"
                 >
                 <button
                     class="rounded-lg bg-surface px-3 py-1.5 hover:bg-surface-hover"
                     style="border: 1px solid var(--bcs-border);"
                     @click="savePreset()"
-                >Save preset</button>
+                >Save</button>
             </div>
         </section>
     </div>

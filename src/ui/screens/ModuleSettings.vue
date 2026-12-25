@@ -121,19 +121,19 @@ function refillPet(): void {
 </script>
 
 <template>
-    <div v-if="module" :class="grouped ? '@container mx-auto flex max-w-6xl flex-col gap-1' : 'mx-auto flex max-w-3xl flex-col gap-1'">
-        <!-- Categorized modules: section cards flowing into columns as the window grows -->
-        <div v-if="grouped" class="gap-5 @3xl:columns-2">
+    <div v-if="module" :class="grouped ? '@container flex flex-col gap-1' : 'flex max-w-3xl flex-col gap-1'">
+        <div v-if="grouped" class="gap-x-11 @3xl:columns-2">
             <section
                 v-for="group in groups"
                 :key="group.title"
-                class="mb-5 break-inside-avoid rounded-lg p-2"
-                style="border: 1px solid var(--bcs-border);"
+                class="mb-6 break-inside-avoid"
             >
-                <h3 v-if="group.title" class="px-3 pb-1 pt-1 font-semibold text-accent">{{ group.title }}</h3>
+                <h2 v-if="group.title" class="pb-1.5 text-lg font-semibold">{{ group.title }}</h2>
                 <SettingRow
                     v-for="setting in group.items"
                     :key="setting.name"
+                    class="rounded-none!"
+                    style="border-top: 1px solid var(--bcs-border);"
                     :setting="setting"
                     :value="value(setting)"
                     :disabled="!isActive(setting)"
@@ -165,8 +165,8 @@ function refillPet(): void {
         </div>
         <p v-if="remote && !canEdit" class="mt-3 px-3 text-sm text-fg-dim">
             {{ module.Config.PublicData
-                ? "You do not have permission to change these settings; viewing only."
-                : "These settings are only shared with people permitted to change them - values shown are defaults." }}
+                ? "You may look, but not change anything here."
+                : "Only people who may change this see how it is set. What you see here is how it is at the start." }}
         </p>
     </div>
 </template>

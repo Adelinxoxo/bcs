@@ -71,7 +71,7 @@ const sections = computed<Section[]>(() => {
         },
         {
             key: "relationships",
-            label: "Relationships",
+            label: "Names",
             unit: "custom name",
             info: `${Object.keys(relationships?.Entries ?? {}).length} custom names`,
             canExport: relationships !== undefined,
@@ -83,7 +83,7 @@ const sections = computed<Section[]>(() => {
             key: "all",
             label: "Everything",
             unit: "item",
-            info: "rules + curses + relationships in one code",
+            info: "All of the above in one code",
             canExport: rules !== undefined && curses !== undefined && relationships !== undefined,
             canImport: (rules?.canEdit() ?? false) && (curses?.canEdit() ?? false) && (relationships?.canEdit() ?? false),
             doExport: () => copyExportCode(encodeExport("all", {
@@ -128,21 +128,20 @@ function runExport(section: Section): void {
 
 const bcxInstalled = computed(() => core.SDK.bcxInstalled());
 function openMigration(): void {
-    nav.push({ component: Migration, title: "Migrate from BCX" });
+    nav.push({ component: Migration, title: "Bring over from BCX" });
 }
 </script>
 
 <template>
-    <div class="mx-auto flex max-w-3xl flex-col gap-3">
-        <p class="px-3 text-sm text-fg-dim">
-            Export copies a code to your clipboard that you can share. Import reads such a code, also one from BC+.
-            Importing requires the matching edit permission.
+    <div class="flex max-w-3xl flex-col">
+        <p class="pb-3 text-fg-dim">
+            Export copies a code you can keep or give to someone. Import takes such a code, also one from BC+.
         </p>
         <div
             v-for="section in sections"
             :key="section.key"
-            class="rounded-lg bg-surface p-3"
-            style="border: 1px solid var(--bcs-border);"
+            class="px-1 py-3"
+            style="border-top: 1px solid var(--bcs-border);"
         >
             <div class="flex items-center gap-3">
                 <span class="min-w-0 flex-1">
@@ -160,7 +159,7 @@ function openMigration(): void {
                     class="rounded-lg bg-bg px-4 py-1.5 hover:bg-surface-hover disabled:opacity-50"
                     style="border: 1px solid var(--bcs-border);"
                     :disabled="!section.canImport"
-                    :title="section.canImport ? 'Apply a pasted code' : 'Requires the matching edit permission'"
+                    :title="section.canImport ? 'Apply a pasted code' : 'You may not change these'"
                     @click="toggleImport(section.key)"
                 >Import</button>
             </div>
@@ -180,16 +179,16 @@ function openMigration(): void {
             <p v-if="importOpen === section.key && importResult" class="pt-1 text-sm text-fg-dim">{{ importResult }}</p>
         </div>
 
-        <div v-if="bcxInstalled" class="flex items-center gap-3 rounded-lg bg-surface p-3" style="border: 1px solid var(--bcs-border);">
+        <div v-if="bcxInstalled" class="flex items-center gap-3 px-1 py-3" style="border-top: 1px solid var(--bcs-border);">
             <span class="min-w-0 flex-1">
-                <span class="block font-semibold">Migrate from BCX</span>
-                <span class="block text-sm text-fg-dim">copy your BCX rules and curses into BCS</span>
+                <span class="block font-semibold">Bring over from BCX</span>
+                <span class="block text-sm text-fg-dim">Copies your rules and curses. BCX keeps its own.</span>
             </span>
             <button
                 class="rounded-lg bg-bg px-4 py-1.5 hover:bg-surface-hover"
                 style="border: 1px solid var(--bcs-border);"
                 @click="openMigration()"
-            >Open...</button>
+            >Choose</button>
         </div>
     </div>
 </template>

@@ -43,7 +43,7 @@ export class GUI extends ModuleInstance {
     override get Permissions(): PermissionDefinition[] {
         return [{
             id: "gui.view",
-            label: "View my BCS settings",
+            label: "Look into my BCS",
             defaultRole: Role.Friend,
             defaultSelf: true,
         }];

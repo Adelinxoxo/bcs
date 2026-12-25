@@ -54,20 +54,20 @@ export default class Relationships extends ModuleInstance {
             + "person's real name in chat or whispers.",
         PublicData: false,
         Reference: "relationships",
-        MenuString: "Relationships",
+        MenuString: "Names",
     };
 
     override get Permissions(): PermissionDefinition[] {
         return [
             {
                 id: "relationships.view",
-                label: "View my relationship list",
+                label: "See the names I use",
                 defaultRole: Role.Mistress,
                 defaultSelf: true,
             },
             {
                 id: "relationships.edit",
-                label: "Manage my relationships (custom names)",
+                label: "Change the names I use",
                 defaultRole: Role.Owner,
                 defaultSelf: true,
             },

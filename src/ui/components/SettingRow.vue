@@ -55,19 +55,16 @@ const memberCount = computed(() =>
         :class="{ 'opacity-50': disabled }"
     >
         <div class="min-w-0 flex-1">
-            <span>{{ setting.label }}</span>
-            <span
-                v-if="setting.hoverText"
-                class="ml-2 inline-block h-5 w-5 cursor-help rounded-full text-center text-sm leading-5 text-accent"
-                style="border: 1px solid var(--bcs-border);"
-                :title="setting.hoverText"
-            >?</span>
+            <span class="block">{{ setting.label }}</span>
+            <small v-if="setting.hoverText" class="block text-fg-dim" style="font-size: 13px;">{{ setting.hoverText }}</small>
         </div>
 
         <!-- Checkbox -->
         <input
             v-if="setting.type === 'checkbox'"
             type="checkbox"
+            role="switch"
+            :aria-label="setting.label"
             class="h-5 w-5 shrink-0"
             style="accent-color: var(--bcs-accent);"
             :checked="value === true"
@@ -95,6 +92,7 @@ const memberCount = computed(() =>
         <select
             v-else-if="setting.type === 'option'"
             class="max-w-56 shrink-0"
+            :aria-label="setting.label"
             :disabled="disabled"
             :value="String(value ?? setting.default)"
             @change="emit('update', ($event.target as HTMLSelectElement).value)"

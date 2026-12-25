@@ -49,15 +49,15 @@ function toggleWhisper(): void {
 <template>
     <p v-if="dead" class="text-fg-dim">They are no longer in this room.</p>
     <div v-else class="flex h-full flex-col gap-3">
-        <label v-if="local" class="flex cursor-pointer items-center gap-2 self-end" title="Turns the whisper interface ('!bcs <command>') on or off">
+        <label v-if="local" class="flex cursor-pointer items-center gap-2 self-end" title="Works for people without BCS too, if you allow them to command you">
             <input
-                type="checkbox" class="h-5 w-5" style="accent-color: var(--bcs-accent);"
+                type="checkbox" role="switch"
                 :checked="whisperOn"
                 @change="toggleWhisper()"
             >
-            <span>Whisper commands</span>
+            <span>Others may whisper these (!bcs kneel)</span>
         </label>
-        <p v-if="!canUse" class="px-2 text-fg-dim">You do not have permission to use commands here.</p>
+        <p v-if="!canUse" class="px-2 text-fg-dim">You may not use commands here.</p>
 
         <div class="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
             <div
@@ -72,14 +72,14 @@ function toggleWhisper(): void {
                     @click="invoke(definition)"
                 >{{ definition.name }}</button>
                 <span class="min-w-0 flex-1 text-sm text-fg-dim">
-                    {{ definition.description }}{{ definition.argument ? " (uses the argument field)" : "" }}
+                    {{ definition.description }}{{ definition.argument ? " Uses the text below." : "" }}
                 </span>
             </div>
         </div>
 
         <div class="flex items-center gap-3 border-t pt-3" style="border-color: var(--bcs-border);">
-            <span>Argument:</span>
-            <input v-model="argument" type="text" class="flex-1" maxlength="200" :disabled="!canUse">
+            <span>Text for the command</span>
+            <input v-model="argument" type="text" class="flex-1" maxlength="200" aria-label="Text for the command" :disabled="!canUse">
         </div>
     </div>
 </template>

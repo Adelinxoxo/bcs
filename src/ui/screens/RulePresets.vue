@@ -83,7 +83,7 @@ function remove(preset: RulePreset): void {
 
 <template>
     <p v-if="dead" class="text-fg-dim">They are no longer in this room.</p>
-    <div v-else class="mx-auto flex max-w-3xl flex-col gap-3">
+    <div v-else class="flex max-w-3xl flex-col gap-3">
         <p class="text-fg-dim">
             One click switches a whole set of rules on{{ props.member === undefined ? "" : ` for ${MemberNumberToName(props.member)}` }}.
             Every rule can still be changed afterwards.

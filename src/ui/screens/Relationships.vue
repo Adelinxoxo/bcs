@@ -140,12 +140,12 @@ function browse(): void {
 
 <template>
     <p v-if="dead" class="text-fg-dim">They are no longer in this room.</p>
-    <div v-else-if="remoteState === 'pending'" class="px-2 text-fg-dim">Requesting their relationship list...</div>
+    <div v-else-if="remoteState === 'pending'" class="px-2 text-fg-dim">Asking for their names...</div>
     <div v-else-if="remoteState === 'denied' || remoteState === 'timeout'" class="flex flex-wrap items-center gap-3 px-2">
         <p class="text-fg-dim">
             {{ remoteState === 'denied'
-                ? `${character!.Nickname} does not permit you to view their relationships.`
-                : "No response - they may be busy, disconnected, or running an older BCS." }}
+                ? `${character!.Nickname} does not let you see their names.`
+                : "No answer. They may be busy or offline." }}
         </p>
         <button
             class="rounded-lg bg-surface px-3 py-1.5 hover:bg-surface-hover"
@@ -154,11 +154,11 @@ function browse(): void {
         >Try again</button>
     </div>
     <div v-else class="flex h-full flex-col gap-3">
-        <p v-if="rows.length === 0" class="px-2 text-fg-dim">No custom names set.</p>
+        <p v-if="rows.length === 0" class="px-2 text-fg-dim">Nobody has a name of your choosing yet.</p>
         <div v-else class="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
             <div class="flex items-center gap-3 px-3 pb-1 text-sm text-fg-dim">
-                <span class="min-w-0 flex-1">Member</span>
-                <span class="w-56">Custom name</span>
+                <span class="min-w-0 flex-1">Person</span>
+                <span class="w-56">Is called</span>
                 <span class="w-24 text-center" title="Whether using their real name in chat is blocked">Must use it</span>
                 <span class="w-8"></span>
             </div>
@@ -176,7 +176,7 @@ function browse(): void {
                 />
                 <span class="flex w-24 justify-center">
                     <input
-                        type="checkbox" class="h-5 w-5" style="accent-color: var(--bcs-accent);"
+                        type="checkbox" role="switch"
                         :checked="row.entry.enforce" :disabled="!canEdit"
                         @change="toggleEnforce(row.member)"
                     >
@@ -184,13 +184,13 @@ function browse(): void {
                 <button
                     v-if="canEdit"
                     class="w-8 rounded px-1 text-fg-dim hover:text-accent"
-                    title="Remove this custom name"
+                    title="Remove this name"
                     @click="remove(row.member)"
                 >&#10005;</button>
             </div>
         </div>
         <p v-if="invalidName !== null" class="px-3 text-sm" style="color: #e05252;">
-            That is not a usable name (1-{{ NICKNAME_MAX }} characters, like a BC nickname).
+            The game does not allow that name. It takes up to {{ NICKNAME_MAX }} letters.
         </p>
 
         <div v-if="canEdit" class="flex items-center gap-2 border-t pt-3" style="border-color: var(--bcs-border);">

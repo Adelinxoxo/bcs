@@ -80,6 +80,11 @@ export function sendAsRule(send: () => void): void {
     }
 }
 
+/** Says something for a rule or an order: rules about speaking do not stop it, a gag still muffles it. */
+export function sayAsRule(text: string): void {
+    sendAsRule(() => ServerSend("ChatRoomChat", ChatRoomGenerateChatRoomChatMessage("Chat", text)));
+}
+
 /** Whether the ServerSend currently being hooked was sent by a rule. */
 export function isRuleSend(): boolean {
     return ruleSendDepth > 0;

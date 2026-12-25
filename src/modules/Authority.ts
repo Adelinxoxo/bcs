@@ -74,13 +74,13 @@ export default class Authority extends ModuleInstance {
             + "blacklisted members are always denied.",
         PublicData: true,
         Reference: "authority",
-        MenuString: "Authority",
+        MenuString: "Permissions",
     };
 
     override get Permissions(): PermissionDefinition[] {
         return [{
             id: "authority.edit",
-            label: "Edit permission settings",
+            label: "Change my permissions",
             defaultRole: Role.Owner,
             defaultSelf: true,
         }];

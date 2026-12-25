@@ -82,7 +82,7 @@ export default class Core extends ModuleInstance {
     override get Permissions(): PermissionDefinition[] {
         return [{
             id: "core.modules",
-            label: "Switch BCS modules on or off",
+            label: "Switch parts of BCS on or off",
             defaultRole: Role.Owner,
             defaultSelf: true,
         }];
@@ -114,42 +114,34 @@ export default class Core extends ModuleInstance {
             {
                 type: "checkbox",
                 name: "modalMode",
-                category: "Appearance",
-                label: "Open BCS as a floating window",
-                hoverText: "Checked, the BCS window opens small and draggable on top of the club "
-                    + "- you can keep reading and using chat while configuring. Unchecked, it "
-                    + "opens filling the screen (the maximize button switches either way). "
-                    + "/bcs menu opens it directly from a room.",
+                category: "Window",
+                label: "Small window",
+                hoverText: "Drag it around and keep chatting. Off, BCS fills the screen.",
                 default: true,
             },
             {
                 type: "checkbox",
                 name: "askPresets",
                 category: "Being controlled",
-                label: "Ask me before someone puts a preset on me",
-                hoverText: "You get a yes or no question first, also when someone switches on "
-                    + "many rules at once. Switched off, everyone you allow to change your rules "
-                    + "can do it right away. Your owner never has to ask. Only you can change this.",
+                label: "Ask me first",
+                hoverText: "A yes or no before someone puts you in a preset or switches many rules on. Your owner never has to ask.",
                 default: true,
             },
             {
                 type: "checkbox",
                 name: "floatingButton",
-                category: "Appearance",
-                label: "Floating BCS button",
-                hoverText: "Shows a small draggable BCS button over the club that opens the "
-                    + "BCS window directly - no need to go through your profile. Drag it "
-                    + "anywhere; the spot is remembered on this device.",
+                category: "Window",
+                label: "BCS button on the screen",
+                hoverText: "Opens BCS from anywhere. Drag it where you like.",
                 default: false,
                 onSet: () => this.ModuleManager.getModule<GUIModule>("gui")?.applyFloatingButton(),
             },
             {
                 type: "option",
                 name: "uiTheme",
-                category: "Appearance",
-                label: "BCS window theme",
-                hoverText: "Color scheme of the BCS window when the Themed mod is not "
-                    + "running - with Themed installed, its palette is used automatically.",
+                category: "Window",
+                label: "Colors",
+                hoverText: "With the add-on Themed, BCS takes its colors instead.",
                 options: ["Dark", "Light"],
                 default: "Dark",
                 onSet: () => this.ModuleManager.getModule<GUIModule>("gui")?.applyUiTheme(),
@@ -157,11 +149,9 @@ export default class Core extends ModuleInstance {
             {
                 type: "checkbox",
                 name: "roomIcons",
-                category: "Appearance",
-                label: "Show the BCS icon above BCS users in the room",
-                hoverText: "Draws the BCS logo next to BC's status icons above every character "
-                    + "running BCS (including you). Hovering it shows their BCS version; a grayed "
-                    + "icon means their permissions give you no access.",
+                category: "Window",
+                label: "Icon above everyone with BCS",
+                hoverText: "Point at it to see their version. Gray means you may not change anything there.",
                 default: true,
             },
             ...(PET_PART ? [{
@@ -178,11 +168,8 @@ export default class Core extends ModuleInstance {
                 type: "checkbox",
                 name: "hardcoreSelf",
                 category: "Hardcore mode",
-                label: "Hardcore: block access to my BCS while I am bound",
-                hoverText: "While your hands are bound, your own BCS menus and /bcs commands "
-                    + "refuse to open - no reconfiguring your way out of a scene. Others' remote "
-                    + "access to your BCS keeps working. This is your personal choice: nobody can "
-                    + "change it remotely, but the Hardcore Mode rule forces it on while in effect.",
+                label: "I cannot open BCS while my hands are bound",
+                hoverText: "Others still can. A rule can force this on.",
                 default: false,
                 active: () => !this.hardcoreRuleForced(),
             },
@@ -190,12 +177,8 @@ export default class Core extends ModuleInstance {
                 type: "checkbox",
                 name: "hardcoreOthers",
                 category: "Hardcore mode",
-                label: "Hardcore: block bound people from using my BCS",
-                hoverText: "Anyone whose hands are bound is refused when they try to change "
-                    + "anything in your BCS (rules, curses, roles, commands, ...) - "
-                    + "helpless people should not be configuring anyone. This is your personal "
-                    + "choice: nobody can change it remotely, but the Hardcore Mode rule forces "
-                    + "it on while in effect.",
+                label: "Bound people cannot change my BCS",
+                hoverText: "Your owner always can.",
                 default: false,
                 // It would keep the people in charge out
                 active: () => !this.hardcoreRuleForced() && !this.isHeld(),
@@ -203,11 +186,9 @@ export default class Core extends ModuleInstance {
             ...(this.bcxInstalled() ? [{
                 type: "option" as const,
                 name: "leader",
-                category: "General",
-                label: "When BCX and BCS have the same rule or curse",
-                hoverText: "BCX leads: the BCS one waits while BCX has it on. BCS leads: the BCX one "
-                    + "is switched off while BCS has it on, and back on afterwards. BCX keeps "
-                    + "the ones you are not allowed to change there.",
+                category: "Together with BCX",
+                label: "The same rule or curse in both",
+                hoverText: "The other one waits. BCX keeps what you may not change there.",
                 options: [...LEADERS],
                 default: "BCX leads",
                 active: () => !this.isHeld(),
@@ -221,8 +202,8 @@ export default class Core extends ModuleInstance {
         return this.ModuleManager.Modules.filter((m) => m.CanDisable).map((m) => ({
             type: "checkbox" as const,
             name: `module.${m.Slug}`,
-            category: "Modules",
-            label: `${m.Config.MenuString || m.Config.Name} module enabled`,
+            category: "Parts of BCS",
+            label: m.Config.MenuString || m.Config.Name,
             default: m.DefaultEnabled,
             active: () => this.canManageModules(),
             onSet: (value: boolean) => this.applyModuleEnabled(m.Slug, value),
@@ -293,7 +274,7 @@ export default class Core extends ModuleInstance {
             module.Unload();
             this.Events.emit("moduleUnloaded", { slug });
         }
-        BCSNotifyPlayer(`The ${module.Config.MenuString || module.Config.Name} module is now ${enabled ? "enabled" : "disabled"}.`);
+        BCSNotifyPlayer(`${module.Config.MenuString || module.Config.Name}: ${enabled ? "on" : "off"}.`);
     }
 
     /**

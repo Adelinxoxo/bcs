@@ -17,7 +17,9 @@
 - The pet part of BC+ (needs, stat rings, pet rules, `/bcs pet`) is switched off until BCS has its own
 - Presets by whisper: "!bcs doll" (or any other preset, also saved ones) and "!bcs off", for people without BCS. Same permissions and same question as from the window
 - Works together with BCX: the same rule or curse in both no longer fights over a nickname, a setting or an item. Whoever holds a submissive sees which of their rules are also on in BCX, and can switch those off there with one click, as far as that BCX allows it
-- Fixed from BC+: summoning with the short word "summon" works again; "Forced say" works on someone who may not talk, and a gag muffles it; rules about words can be followed while gagged; "Forced position" holds arms and legs together; "Control nickname" can keep someone without a nickname
+- Fixed from BC+: summoning with the short word "summon" works again; "Forced say" works on someone who may not talk, and a gag muffles it; rules about words can be followed while gagged; "Forced position" holds arms and legs together; "Control nickname" can keep someone without a nickname; greetings and farewells are muffled by a gag; "Forbid using locks" no longer keeps someone from unlocking or picking
+- Copying from BCX brings the settings of nearly every rule along, and points out what has to be looked at
+- Settings, permissions, conditions and curses are explained in plain words, right on the page
 - New rules: Forbid talking openly, Forbid touching others, Forbid viewing other profiles, Forbid changing facial expression, Forbid using room buttons, Forbid walking on the map, Forbid wardrobe use while restrained, Forbid mainhall maid services, Prevent working as club slave
 
 ---

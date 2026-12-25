@@ -72,30 +72,30 @@ function selectNone(): void {
 
 function detail(item: RuleMigrationItem | CurseMigrationItem): string {
     if (item.kind === "curse") {
-        const parts = [item.slot.active ? "active" : "switched off"];
+        const parts = [item.slot.active ? "on" : "off"];
         if (item.slot.items[0]?.strict) {
-            parts.push("exact state kept");
+            parts.push("exactly like it is");
         }
         if (item.alreadyCursed) {
-            parts.push("replaces the existing BCS curse on this slot");
+            parts.push("replaces the BCS curse there");
         }
         return parts.join(" · ");
     }
     if (item.locked) {
-        return "held in BCS by an eternal collar or a lost bet";
+        return "locked in BCS, stays as it is";
     }
-    const parts = [item.bcxActive ? "on" : "added but switched off"];
-    parts.push(item.enforce ? "enforced" : "not enforced");
+    const parts = [item.bcxActive ? "on" : "off"];
+    if (!item.enforce) {
+        parts.push("only recorded");
+    }
     if (item.conditions) {
         parts.push(describeConditions(item.conditions));
     }
-    if (item.settings) {
-        parts.push("settings translated");
-    } else if (item.review) {
-        parts.push("review settings after migrating");
+    if (item.review) {
+        parts.push("look at its settings afterwards");
     }
     if (item.alreadyActive) {
-        parts.push("already active in BCS (would overwrite)");
+        parts.push("replaces the one in BCS");
     }
     return parts.join(" · ");
 }
@@ -114,34 +114,31 @@ function migrate(): void {
     const selectedRules = plan.rules.filter((item) => selected.value.has(key(item)));
     const selectedCurses = plan.curses.filter((item) => selected.value.has(key(item)));
     const result = applyMigration(rules, curses, selectedRules, selectedCurses);
-    const lines = [`Migrated ${result.rulesApplied} rule${result.rulesApplied === 1 ? "" : "s"} `
+    const lines = [`Copied ${result.rulesApplied} rule${result.rulesApplied === 1 ? "" : "s"} `
         + `and ${result.cursesApplied} curse${result.cursesApplied === 1 ? "" : "s"}.`];
     if (result.reviewNames.length > 0) {
-        lines.push(`Review the settings of: ${result.reviewNames.join(", ")}.`);
+        lines.push(`Look at the settings of: ${result.reviewNames.join(", ")}.`);
     }
     if (result.skippedNames.length > 0) {
-        lines.push(`Skipped (locked): ${result.skippedNames.join(", ")}.`);
+        lines.push(`Locked, so left alone: ${result.skippedNames.join(", ")}.`);
     }
-    lines.push("While BCX still enforces a rule, the BCS twin defers to it - switch the BCX "
-        + "rule off whenever ready and BCS takes over.");
     resultLines.value = lines;
     touch();
 }
 </script>
 
 <template>
-    <div class="mx-auto flex max-w-3xl flex-col gap-3">
+    <div class="flex max-w-3xl flex-col gap-3">
         <p class="text-sm text-fg-dim">
-            Everything configured in your BCX, ready to copy into BCS. Ticked items are applied
-            when you press Migrate; nothing in BCX is changed, and while a BCX rule is still in
-            effect the migrated BCS twin politely defers to it.
+            What you have in BCX. Whatever is switched on here gets copied into BCS. BCX keeps its own,
+            and the two do not get in each other's way.
         </p>
 
         <p v-if="!plan" class="px-2 text-fg-dim">
-            BCX was not detected - the migration tool needs BCX running alongside BCS.
+            BCX is not running.
         </p>
         <p v-else-if="plan.rules.length === 0 && plan.curses.length === 0" class="px-2 text-fg-dim">
-            Nothing to migrate: no rules or curses are configured in BCX.
+            You have no rules or curses in BCX.
         </p>
         <template v-else>
             <div class="flex flex-wrap items-center gap-2">
@@ -164,10 +161,10 @@ function migrate(): void {
                         : 'background: var(--bcs-fill); color: var(--bcs-on-accent);'"
                     :disabled="!canEdit || selected.size === 0"
                     :title="canEdit
-                        ? 'Apply every ticked item to your BCS configuration (BCX is not changed)'
-                        : 'Requires permission to edit your own rules and curses'"
+                        ? 'BCX stays as it is'
+                        : 'You may not change your own rules and curses'"
                     @click="migrate()"
-                >{{ now < migrateArmedUntil ? "Click again to migrate" : "Migrate" }}</button>
+                >{{ now < migrateArmedUntil ? "Click again to copy" : "Copy into BCS" }}</button>
             </div>
 
             <div v-if="resultLines.length > 0" class="flex flex-col gap-1 rounded-lg bg-surface p-3 text-sm" style="border: 1px solid var(--bcs-border);">
@@ -176,7 +173,7 @@ function migrate(): void {
 
             <div class="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
                 <template v-if="plan.rules.length > 0">
-                    <h3 class="px-3 pt-1 font-semibold text-accent">Rules ({{ plan.rules.length }})</h3>
+                    <h3 class="px-3 pt-1 text-lg font-semibold">Rules ({{ plan.rules.length }})</h3>
                     <label
                         v-for="item in plan.rules"
                         :key="item.bcsId"
@@ -184,7 +181,7 @@ function migrate(): void {
                         :class="{ 'opacity-50': item.locked || !canEdit }"
                     >
                         <input
-                            type="checkbox" class="mt-0.5 h-5 w-5" style="accent-color: var(--bcs-accent);"
+                            type="checkbox" role="switch" class="mt-0.5"
                             :checked="selected.has(key(item))" :disabled="item.locked || !canEdit"
                             @change="toggle(item)"
                         >
@@ -195,7 +192,7 @@ function migrate(): void {
                     </label>
                 </template>
                 <template v-if="plan.curses.length > 0">
-                    <h3 class="px-3 pt-2 font-semibold text-accent">Curses ({{ plan.curses.length }})</h3>
+                    <h3 class="px-3 pt-2 text-lg font-semibold">Curses ({{ plan.curses.length }})</h3>
                     <label
                         v-for="item in plan.curses"
                         :key="item.group"
@@ -203,7 +200,7 @@ function migrate(): void {
                         :class="{ 'opacity-50': !canEdit }"
                     >
                         <input
-                            type="checkbox" class="mt-0.5 h-5 w-5" style="accent-color: var(--bcs-accent);"
+                            type="checkbox" role="switch" class="mt-0.5"
                             :checked="selected.has(key(item))" :disabled="!canEdit"
                             @change="toggle(item)"
                         >
@@ -214,7 +211,7 @@ function migrate(): void {
                     </label>
                 </template>
                 <template v-if="plan.unmapped.length > 0">
-                    <h3 class="px-3 pt-2 font-semibold text-accent">No BCS counterpart - stays in BCX ({{ plan.unmapped.length }})</h3>
+                    <h3 class="px-3 pt-2 text-lg font-semibold">Only in BCX ({{ plan.unmapped.length }})</h3>
                     <p v-for="unmapped in plan.unmapped" :key="unmapped.bcxId" class="px-11 text-sm text-fg-dim">
                         {{ unmapped.name }}
                     </p>

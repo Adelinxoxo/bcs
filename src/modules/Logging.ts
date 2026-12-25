@@ -39,20 +39,20 @@ export default class Logging extends ModuleInstance {
             + "including whether you may read your own.",
         PublicData: false,
         Reference: "logging",
-        MenuString: "Log",
+        MenuString: "Logs",
     };
 
     override get Permissions(): PermissionDefinition[] {
         return [
             {
                 id: "log.view",
-                label: "View my behavior log",
+                label: "See my log",
                 defaultRole: Role.Mistress,
                 defaultSelf: true,
             },
             {
                 id: "log.delete",
-                label: "Clear my behavior log",
+                label: "Clear my log",
                 defaultRole: Role.Owner,
                 defaultSelf: true,
             },
@@ -70,7 +70,7 @@ export default class Logging extends ModuleInstance {
             },
             {
                 id: "log.configure",
-                label: "Configure what my log records",
+                label: "Choose what my log records",
                 defaultRole: Role.Owner,
                 defaultSelf: true,
             },
@@ -83,14 +83,14 @@ export default class Logging extends ModuleInstance {
      */
     override get Settings(): AnySetting[] {
         return [
-            { type: "checkbox", category: "What to record", name: "record.rule", label: "Record rule violations and blocked attempts", default: true },
-            { type: "checkbox", category: "What to record", name: "record.curse", label: "Record curse events", default: true },
-            { type: "checkbox", category: "What to record", name: "record.bet", label: "Record bets", default: true },
-            { type: "checkbox", category: "What to record", name: "record.authority", label: "Record permission changes", default: true },
-            { type: "checkbox", category: "What to record", name: "record.role", label: "Record role changes", default: true },
-            { type: "checkbox", category: "What to record", name: "record.relationship", label: "Record relationship changes", default: true },
-            { type: "checkbox", category: "What to record", name: "record.eternal", label: "Record the eternal collar", default: true },
-            { type: "checkbox", category: "What to record", name: "record.other", label: "Record commands and other events", default: true },
+            { type: "checkbox", category: "What to record", name: "record.rule", label: "Broken rules and attempts", default: true },
+            { type: "checkbox", category: "What to record", name: "record.curse", label: "Curses", default: true },
+            { type: "checkbox", category: "What to record", name: "record.bet", label: "Bets", default: true },
+            { type: "checkbox", category: "What to record", name: "record.authority", label: "Changed permissions", default: true },
+            { type: "checkbox", category: "What to record", name: "record.role", label: "Changed roles", default: true },
+            { type: "checkbox", category: "What to record", name: "record.relationship", label: "Changed names", default: true },
+            { type: "checkbox", category: "What to record", name: "record.eternal", label: "Eternal collar", default: true },
+            { type: "checkbox", category: "What to record", name: "record.other", label: "Commands and everything else", default: true },
         ];
     }
 

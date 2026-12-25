@@ -1,7 +1,7 @@
 import { GetLineTask, SetLineTask } from "@/system/commands/LineTask";
 import { MovePlayerToRoom } from "@/utils/BCUtils";
 import { BCSNotifyPlayer } from "@/utils/Messaging";
-import { sendAsRule } from "@/rules/speechUtils";
+import { sayAsRule } from "@/rules/speechUtils";
 
 /** A one-shot order that executes on the target's own client. */
 export interface CommandDefinition {
@@ -40,7 +40,7 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
     {
         id: "kneel",
         name: "Kneel",
-        description: "Makes the player kneel down.",
+        description: "Down on their knees.",
         execute() {
             PoseSetActive(Player, "Kneel");
             if (ServerPlayerIsInChatRoom()) {
@@ -52,7 +52,7 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
     {
         id: "stand",
         name: "Stand up",
-        description: "Makes the player stand back up.",
+        description: "Back on their feet.",
         execute() {
             PoseSetActive(Player, null, true);
             if (ServerPlayerIsInChatRoom()) {
@@ -64,7 +64,7 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
     {
         id: "closeEyes",
         name: "Close eyes",
-        description: "Makes the player close their eyes.",
+        description: "Their eyes close.",
         execute() {
             CharacterSetFacialExpression(Player, "Eyes", "Closed");
             return true;
@@ -73,7 +73,7 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
     {
         id: "openEyes",
         name: "Open eyes",
-        description: "Lets the player open their eyes again.",
+        description: "Their eyes open again.",
         execute() {
             CharacterSetFacialExpression(Player, "Eyes", undefined);
             return true;
@@ -82,7 +82,7 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
     {
         id: "emoticon",
         name: "Set emoticon",
-        description: "Shows an emoticon over the player's head (e.g. Afk, Sleep, Hearts, Confusion, Coffee).",
+        description: "Shows over their head, like Sleep, Hearts, Confusion or Coffee.",
         argument: { label: "Emoticon:", maxChars: 20 },
         execute(argument) {
             const match = EMOTICONS.find((e) => e.toLocaleLowerCase() === argument.trim().toLocaleLowerCase());
@@ -96,7 +96,7 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
     {
         id: "say",
         name: "Forced say",
-        description: "The player says the given sentence in chat.",
+        description: "They say it out loud.",
         argument: { label: "Sentence:", maxChars: 200 },
         execute(argument) {
             const text = sanitizeSpeech(argument);
@@ -106,16 +106,14 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
             if (!ServerPlayerIsInChatRoom()) {
                 return "Not in a chat room";
             }
-            // An order: rules about speaking do not stop it, a gag still muffles it
-            sendAsRule(() => ServerSend("ChatRoomChat", ChatRoomGenerateChatRoomChatMessage("Chat", text)));
+            sayAsRule(text);
             return true;
         },
     },
     {
         id: "gotoRoom",
         name: "Go to room",
-        description: "Sends the player to the named room: they leave their current room and join it. "
-            + "If the room is full or does not exist, they end up in the room search.",
+        description: "They leave for that room. If it is full or gone, they end up in the room search.",
         argument: { label: "Room name:", maxChars: 30 },
         execute(argument, senderName) {
             const roomName = argument.trim();
@@ -133,9 +131,7 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
     {
         id: "lines",
         name: "Write lines",
-        description: "Assigns lines the player must type in chat, e.g. \"10 I will behave\" for ten "
-            + "repetitions (max 50). Progress is tracked, completion is announced in the room, and "
-            + "the task survives reloads. \"stop\" cancels it.",
+        description: "\"10 I will behave\" makes them type that ten times in chat (50 at most). The room hears when they are done. \"stop\" ends it.",
         argument: { label: "Count + sentence:", maxChars: 160 },
         execute(argument, senderName) {
             const trimmed = argument.trim();
@@ -164,7 +160,7 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
     {
         id: "edge",
         name: "Edge",
-        description: "Pushes the player's arousal right to the edge of orgasm.",
+        description: "Right to the edge, at once.",
         execute() {
             const check = arousalMeterCheck();
             if (check !== true) {
@@ -177,7 +173,7 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
     {
         id: "orgasm",
         name: "Force orgasm",
-        description: "Forces an orgasm on the player - they still get the chance to resist it.",
+        description: "They come, unless they manage to resist.",
         execute() {
             const check = arousalMeterCheck();
             if (check !== true) {
@@ -191,7 +187,7 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
     {
         id: "calm",
         name: "Calm down",
-        description: "Resets the player's arousal back to zero.",
+        description: "Back to no arousal at all.",
         execute() {
             const check = arousalMeterCheck();
             if (check !== true) {

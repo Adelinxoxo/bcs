@@ -1,5 +1,5 @@
 import { RuleDefinition } from "@/system/rules/RuleTypes";
-import { sendAsRule } from "@/rules/speechUtils";
+import { sayAsRule } from "@/rules/speechUtils";
 
 /** Automatically says the configured greeting when entering a room. */
 export const GreetRoom: RuleDefinition = {
@@ -23,7 +23,7 @@ export const GreetRoom: RuleDefinition = {
                 ctx.timeout(() => {
                     const greeting = ctx.setting<string>("greeting").trim();
                     if (ctx.isEnforced() && greeting.length > 0) {
-                        sendAsRule(() => ServerSend("ChatRoomChat", { Content: greeting, Type: "Chat" }));
+                        sayAsRule(greeting);
                     }
                 }, 1500);
             });

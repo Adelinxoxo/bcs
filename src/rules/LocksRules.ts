@@ -44,7 +44,8 @@ function buttonBlockRule(
 const isRemote: ButtonMatch = (b) => b === "Remote" || b.startsWith("RemoteDisabled");
 const isUnlock: ButtonMatch = (b) => b === "Unlock";
 const isPickLock: ButtonMatch = (b) => b.startsWith("PickLock");
-const isLock: ButtonMatch = (b) => b === "Lock" || b === "LockMenu" || b === "LockDisabled";
+// Not "LockMenu": that is the way to looking at a lock, unlocking and picking it
+const isLock: ButtonMatch = (b) => b === "Lock" || b === "LockDisabled";
 
 export const ForbidRemotesSelf = buttonBlockRule(
     "locks.remotesSelf",

@@ -916,22 +916,22 @@ export default class Rules extends ModuleInstance {
         // grant is not enough - the scope below only matches full grants
         if (action === "setGlobalConditions") {
             if (!authority?.hasPermission(senderNumber, "rules.edit", "_global_")) {
-                return { ok: false, reason: "no permission for the global conditions" };
+                return { ok: false, reason: "no permission for when their rules apply" };
             }
             if (this.Preset === "Dominant") {
                 return { ok: false, reason: "their Dominant preset does not accept rules" };
             }
             if (this.globalConditionsSealed()) {
-                return { ok: false, reason: "their owner has locked rules that follow the global conditions" };
+                return { ok: false, reason: "their owner has locked rules that go by it" };
             }
             if (!this.setGlobalConditions(value ?? {})) {
                 return { ok: false, reason: "invalid command" };
             }
             return {
                 ok: true,
-                notify: "changed your global rule conditions",
-                log: "changed the global rule conditions",
-                label: "global conditions",
+                notify: "changed when your rules apply",
+                log: "changed when the rules apply",
+                label: "when the rules apply",
             };
         }
 
@@ -995,7 +995,7 @@ export default class Rules extends ModuleInstance {
             verb = "changed the conditions of";
         } else if (action === "setUseGlobal" && typeof value === "boolean") {
             this.setRuleUseGlobal(rule, value);
-            verb = value ? "set to the global conditions" : "gave own conditions to";
+            verb = value ? "set the shared times and places for" : "gave own times and places to";
             applied = true;
         }
 

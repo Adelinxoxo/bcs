@@ -80,9 +80,9 @@ interface Toggle {
 }
 
 const toggles = computed<Toggle[]>(() => [
-    { label: "Rule is active", value: state.value.active, lockable: true, set: (v) => access.setActive(props.ruleId, v) },
-    { label: "Enforce (block the action)", value: state.value.enforce, lockable: true, set: (v) => access.setEnforce(props.ruleId, v) },
-    { label: "Log violations", value: state.value.log, lockable: false, set: (v) => access.setLog(props.ruleId, v) },
+    { label: "On", value: state.value.active, lockable: true, set: (v) => access.setActive(props.ruleId, v) },
+    { label: "Really stop them (off: only record it)", value: state.value.enforce, lockable: true, set: (v) => access.setEnforce(props.ruleId, v) },
+    { label: "Write it in the log", value: state.value.log, lockable: false, set: (v) => access.setLog(props.ruleId, v) },
     { label: "Tell the room when they try", value: state.value.announce, lockable: false, set: (v) => access.setAnnounce(props.ruleId, v) },
 ]);
 
@@ -159,9 +159,9 @@ function openConditions(): void {
     if (usesGlobal.value) {
         nav.push({
             component: Conditions,
-            title: "Global conditions",
+            title: "When the rules apply",
             props: {
-                removeLabel: "Deactivate",
+                removeLabel: "Switch off",
                 hideTimer: true,
                 get: () => access.globalConditions(),
                 set: (c: unknown) => access.setGlobalConditions(c as never),
@@ -173,7 +173,7 @@ function openConditions(): void {
             component: Conditions,
             title: `Conditions - ${definition?.name ?? ""}`,
             props: {
-                removeLabel: "Deactivate & clear",
+                removeLabel: "Switch off and clear",
                 hideTimer: true,
                 get: () => access.state(props.ruleId).conditions ?? {},
                 set: (c: unknown) => access.setConditions(props.ruleId, c as never),
@@ -212,7 +212,7 @@ function pickMembers(setting: AnySetting): void {
 
 <template>
     <p v-if="dead" class="text-fg-dim">They are no longer in this room.</p>
-    <div v-else-if="definition" class="mx-auto flex max-w-3xl flex-col gap-4">
+    <div v-else-if="definition" class="flex max-w-3xl flex-col gap-4">
         <p class="text-sm text-fg-dim">{{ definition.description }}</p>
 
         <div v-if="pendingCount > 0 && !beside" class="flex items-center gap-3 rounded-lg bg-surface px-3 py-2" style="border: 1px solid var(--bcs-border);">
@@ -302,7 +302,7 @@ function pickMembers(setting: AnySetting): void {
                     :disabled="!canEdit || locked"
                     @change="toggleUseGlobal()"
                 >
-                <span>Follow global conditions</span>
+                <span>Same times and places as the other rules</span>
             </label>
             <div class="flex items-center gap-3">
                 <button
@@ -310,17 +310,17 @@ function pickMembers(setting: AnySetting): void {
                     style="border: 1px solid var(--bcs-border);"
                     :disabled="locked"
                     :title="usesGlobal
-                        ? 'When rules following the global set are in effect - editing affects all of them'
-                        : 'When this rule is in effect'"
+                        ? 'Changing this changes it for every rule that follows along'
+                        : 'Place, time and company'"
                     @click="openConditions()"
-                >{{ usesGlobal ? "Global conditions..." : "Conditions..." }}</button>
+                >{{ usesGlobal ? "When they apply" : "When it applies" }}</button>
                 <span class="min-w-0 flex-1 truncate text-sm text-fg-dim">{{ conditionsSummary }}</span>
             </div>
         </section>
 
         <!-- Custom settings -->
         <section v-if="definition.settings && definition.settings.length > 0" class="flex flex-col gap-1">
-            <h3 class="px-3 font-semibold text-accent">Settings</h3>
+            <h3 class="px-3 text-lg font-semibold">Settings</h3>
             <SettingRow
                 v-for="setting in definition.settings"
                 :key="setting.name"

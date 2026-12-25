@@ -117,13 +117,13 @@ function sendEntry(): void {
 <template>
     <p v-if="dead" class="text-fg-dim">They are no longer in this room.</p>
     <div v-else class="flex h-full flex-col gap-3">
-        <p v-if="local && !canView" class="px-2 text-fg-dim">You are not permitted to view your own log.</p>
-        <p v-else-if="remoteState === 'pending'" class="px-2 text-fg-dim">Requesting log...</p>
+        <p v-if="local && !canView" class="px-2 text-fg-dim">You may not see your own log.</p>
+        <p v-else-if="remoteState === 'pending'" class="px-2 text-fg-dim">Asking for their log...</p>
         <div v-else-if="remoteState === 'denied' || remoteState === 'timeout'" class="flex flex-wrap items-center gap-3 px-2">
             <p class="text-fg-dim">
                 {{ remoteState === 'denied'
-                    ? `${character!.Nickname} does not permit you to view their log.`
-                    : "No response - they may be busy, disconnected, or running an older BCS." }}
+                    ? `${character!.Nickname} does not let you see their log.`
+                    : "No answer. They may be busy or offline." }}
             </p>
             <button
                 class="rounded-lg bg-surface px-3 py-1.5 hover:bg-surface-hover"
@@ -175,9 +175,8 @@ function sendEntry(): void {
                 <button
                     class="rounded-lg bg-surface px-4 py-2 hover:bg-surface-hover"
                     style="border: 1px solid var(--bcs-border);"
-                    title="Choose which categories your log records (needs log.configure)"
-                    @click="openConfigure()"
-                >Configure...</button>
+                                        @click="openConfigure()"
+                >What to record</button>
             </template>
             <template v-else>
                 <button
@@ -208,7 +207,7 @@ function sendEntry(): void {
                         ? 'background: rgba(224,82,82,0.25); border: 1px solid #e05252; color: #e05252;'
                         : 'background: var(--bcs-surface); border: 1px solid var(--bcs-border);'"
                     :disabled="!canClear"
-                    :title="`Removes all entries from ${MemberNumberToName(props.member!)}'s log (their client validates)`"
+                    :title="`Removes all entries from ${MemberNumberToName(props.member!)}'s log`"
                     @click="clearLog()"
                 >{{ now < clearArmedUntil ? "Confirm clear" : "Clear log" }}</button>
             </template>
