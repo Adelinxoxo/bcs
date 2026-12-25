@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { RULE_PRESETS, presetChanges, snapshotPreset } from "@/system/rules/RulePresets";
-import { SETUPS, planPermissions, setupById } from "@/system/setup/Setups";
+import { SETUPS, asksFirst, planPermissions, setupById } from "@/system/setup/Setups";
 import { RULE_DEFINITIONS } from "@/rules/index";
 import { Role } from "@/system/Roles";
 import StorageManager from "@/system/StorageManager";
@@ -165,4 +165,8 @@ test("BC+'s own save is copied over and never changed", async () => {
     const all = (g.Player as { ExtensionSettings: Record<string, unknown> }).ExtensionSettings;
     assert.equal(all.BCP, text);
     assert.equal(typeof all.BCS, "string");
+});
+
+test("only a complete slave starts without being asked about presets", () => {
+    assert.deepEqual(SETUPS.filter((s) => !asksFirst(s.plan)).map((s) => s.id), ["Complete slave"]);
 });

@@ -115,6 +115,11 @@ const WHO: Record<Role, string> = {
     [Role.Public]: "Everyone",
 };
 
+/** Whether presets need the player's yes at first: not for someone who gave themselves to everyone. Keys always do. */
+export function asksFirst(plan: SetupPlan): boolean {
+    return plan.self || plan.who !== Role.Public;
+}
+
 /** What a plan means, in plain sentences for the last page before it is applied. */
 export function describePlan(plan: SetupPlan, dominant: boolean, hasOwner: boolean): string[] {
     const lines = [`${WHO[plan.who]} can control you.`];

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, ref } from "vue";
 import { BCS_KEY, NAV_KEY } from "@/ui/nav";
-import { SETUPS, describePlan } from "@/system/setup/Setups";
+import { SETUPS, asksFirst, describePlan } from "@/system/setup/Setups";
 import { Role } from "@/system/Roles";
 import type { SetupId, SetupPlan } from "@/system/setup/Setups";
 import type Authority from "@/modules/Authority";
@@ -61,7 +61,7 @@ const page = ref<"intro" | "choose" | "guide" | "check">(firstRun ? "intro" : "c
 const answers = ref<number[]>([]);
 const chosen = ref<{ id: SetupId; name: string; plan: SetupPlan } | null>(null);
 const problem = ref("");
-const askFirst = ref(coreModule.getSetting<boolean>("askPresets") !== false);
+const askFirst = ref(true);
 
 /** The questions that still make sense after the answers so far. */
 function questionsFor(plan: SetupPlan): Question[] {
@@ -84,6 +84,7 @@ function answer(index: number): void {
 
 function check(id: SetupId, name: string, plan: SetupPlan): void {
     problem.value = coreModule.setupRefusal(id) ?? "";
+    askFirst.value = asksFirst(plan);
     chosen.value = { id, name, plan };
     page.value = "check";
 }
