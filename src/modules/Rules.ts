@@ -20,7 +20,7 @@ import type DataSync from "@/modules/DataSync";
 import type Logging from "@/modules/Logging";
 import type Contracts from "@/modules/Contracts";
 import type Punishments from "@/modules/Punishments";
-import type Welding from "@/modules/Welding";
+import type Eternal from "@/modules/Eternal";
 
 /** Status of a BCS rule's BCX equivalent (see {@link Rules.bcxEquivalentStatus}). */
 export type BCXEquivalentStatus = "none" | "active" | "inEffect";
@@ -138,7 +138,7 @@ export default class Rules extends ModuleInstance {
     }
 
     setRuleUseGlobal(id: string, value: boolean): void {
-        if (this.isRuleWeldLocked(id) || this.sealedByContract(id) || this.sealedByOwner(id)) {
+        if (this.isRuleCollarLocked(id) || this.sealedByContract(id) || this.sealedByOwner(id)) {
             return;
         }
         this.ruleState(id).useGlobal = value;
@@ -242,12 +242,12 @@ export default class Rules extends ModuleInstance {
     }
 
     /**
-     * Whether a welded collar locks this rule: it is then forced active,
-     * enforced and unconditional, and nobody may change that - the weld
+     * Whether an eternal collar holds this rule: it is then forced active,
+     * enforced and unconditional, and nobody may change that - the collar
      * dissolving (owner release) is the only unlock.
      */
-    isRuleWeldLocked(id: string): boolean {
-        return this.ModuleManager.getModule<Welding>("welding")?.lockedRuleIds().includes(id) ?? false;
+    isRuleCollarLocked(id: string): boolean {
+        return this.ModuleManager.getModule<Eternal>("eternal")?.lockedRuleIds().includes(id) ?? false;
     }
 
     /** Whether the player may change rule states locally. */
@@ -316,8 +316,8 @@ export default class Rules extends ModuleInstance {
             this.setRuleActive(id, state.active === true);
             applied++;
         }
-        // A welded collar survives any import: its rules snap back on
-        this.ModuleManager.getModule<Welding>("welding")?.enforceWeldLocks();
+        // An eternal collar survives any import: its rules snap back on
+        this.ModuleManager.getModule<Eternal>("eternal")?.holdRules();
         return applied;
     }
 
@@ -328,13 +328,13 @@ export default class Rules extends ModuleInstance {
 
     /** Whether the change being made right now may not touch this rule at all. */
     private presetMaySkip(id: string): boolean {
-        return this.sealedByOwner(id) || this.sealedByContract(id) || this.isRuleWeldLocked(id) || this.isRulePunishmentForced(id);
+        return this.sealedByOwner(id) || this.sealedByContract(id) || this.isRuleCollarLocked(id) || this.isRulePunishmentForced(id);
     }
 
     /**
      * Switches a preset on (null = off): the rules the previous one brought
      * along go off, the new ones on. Rules the owner, a contract, a
-     * punishment or a weld holds stay as they are.
+     * punishment or the eternal collar holds stay as they are.
      * @returns how many of the preset's rules could not be touched, or null when the data is no preset
      */
     applyRulePreset(raw: unknown, by?: Originator): number | null {
@@ -395,8 +395,8 @@ export default class Rules extends ModuleInstance {
             BCSNotifyPlayer("Your Dominant preset does not accept rules.");
             return;
         }
-        if (!active && this.isRuleWeldLocked(id)) {
-            BCSNotifyPlayer("This rule is locked by the welded collar and cannot be deactivated.");
+        if (!active && this.isRuleCollarLocked(id)) {
+            BCSNotifyPlayer("This rule is held by your eternal collar and cannot be switched off.");
             return;
         }
         if (!active && this.isRulePunishmentForced(id)) {
@@ -449,7 +449,7 @@ export default class Rules extends ModuleInstance {
 
     setRuleEnforce(id: string, value: boolean): void {
         if (this.sealedByOwner(id)
-            || (!value && (this.isRuleWeldLocked(id) || this.isRulePunishmentForced(id) || this.sealedByContract(id)))) {
+            || (!value && (this.isRuleCollarLocked(id) || this.isRulePunishmentForced(id) || this.sealedByContract(id)))) {
             return;
         }
         this.ruleState(id).enforce = value;
@@ -471,7 +471,7 @@ export default class Rules extends ModuleInstance {
 
     /** Sets a rule's conditions (sanitized); pass null/{} to clear. */
     setRuleConditions(id: string, raw: unknown): boolean {
-        if (!this.registry.has(id) || this.isRuleWeldLocked(id) || this.sealedByContract(id) || this.sealedByOwner(id)) {
+        if (!this.registry.has(id) || this.isRuleCollarLocked(id) || this.sealedByContract(id) || this.sealedByOwner(id)) {
             return false;
         }
         const sanitized = sanitizeConditions(raw);
@@ -494,9 +494,9 @@ export default class Rules extends ModuleInstance {
             return true;
         }
         const state = this.peekRuleState(id);
-        // Weld-locked rules apply unconditionally: no conditions, no BCX
+        // Rules held by the eternal collar apply unconditionally: no conditions, no BCX
         // deferral - the lock must not be escapable through either
-        if (this.isRuleWeldLocked(id)) {
+        if (this.isRuleCollarLocked(id)) {
             return state.active;
         }
         return state.active
@@ -672,7 +672,7 @@ export default class Rules extends ModuleInstance {
                 const state = this.peekRuleState(id);
                 // A rule's timer is its own, also when it follows the global
                 // conditions (which never have one)
-                if (this.isRuleWeldLocked(id)
+                if (this.isRuleCollarLocked(id)
                     || this.isRulePunishmentForced(id) || this.isRuleContractBound(id)) {
                     continue;
                 }
@@ -954,9 +954,9 @@ export default class Rules extends ModuleInstance {
             return { ok: false, reason: "their Dominant preset does not accept rules" };
         }
         // Log/announce stay adjustable; everything that could weaken the
-        // rule is sealed while the collar is welded
-        if (this.isRuleWeldLocked(rule) && action !== "setLog" && action !== "setAnnounce") {
-            return { ok: false, reason: "this rule is locked by a welded collar" };
+        // rule is sealed while the eternal collar is on
+        if (this.isRuleCollarLocked(rule) && action !== "setLog" && action !== "setAnnounce") {
+            return { ok: false, reason: "this rule is held by an eternal collar" };
         }
         if (this.isRulePunishmentForced(rule) && value === false
             && (action === "setActive" || action === "setEnforce")) {

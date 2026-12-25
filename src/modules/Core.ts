@@ -21,7 +21,8 @@ import { modalAsk } from "@/gui/Modal";
 import type Authority from "@/modules/Authority";
 import type Logging from "@/modules/Logging";
 import type Strict from "@/modules/Strict";
-import type Welding from "@/modules/Welding";
+import { readCollar } from "@/modules/Eternal";
+import type Eternal from "@/modules/Eternal";
 import type Overlap from "@/modules/Overlap";
 import type Rules from "@/modules/Rules";
 import type Contracts from "@/modules/Contracts";
@@ -236,7 +237,7 @@ export default class Core extends ModuleInstance {
 
     /** Whether the player has this feature module switched on. */
     isModuleEnabled(slug: string): boolean {
-        // A welded collar or a signed contract keeps the Rules module on -
+        // An eternal collar or a signed contract keeps the Rules module on -
         // switching it off would silently disarm the locked/bound rules
         if (slug === "rules" && this.rulesModuleLocked() !== null) {
             return true;
@@ -248,8 +249,8 @@ export default class Core extends ModuleInstance {
         return this.ModuleManager.getModule<Strict>("strict");
     }
 
-    private isWelded(): boolean {
-        return this.ModuleManager.getModule<Welding>("welding")?.isWelded() ?? false;
+    private wearsEternalCollar(): boolean {
+        return this.ModuleManager.getModule<Eternal>("eternal")?.Collar != null;
     }
 
     hasOwnerLocks(): boolean {
@@ -259,8 +260,8 @@ export default class Core extends ModuleInstance {
 
     /** Why the Rules module cannot be switched off right now, or null when it can. */
     private rulesModuleLocked(): string | null {
-        if (this.isWelded()) {
-            return "your collar is welded";
+        if (this.wearsEternalCollar()) {
+            return "you wear an eternal collar";
         }
         if (this.ModuleManager.getModule<Contracts>("contracts")?.hasBoundRules() === true) {
             return "a signed contract binds your rules";
@@ -418,8 +419,8 @@ export default class Core extends ModuleInstance {
         if (this.strict?.ownerAbsent()) {
             return null;
         }
-        if (this.isWelded()) {
-            return "Your collar is welded, so you cannot reset your BCS.";
+        if (this.wearsEternalCollar()) {
+            return "You wear an eternal collar, so you cannot reset your BCS.";
         }
         return this.hasOwnerLocks() ? "Your owner locked you in, so you cannot reset your BCS." : null;
     }
@@ -766,30 +767,31 @@ export default class Core extends ModuleInstance {
         DrawImageResize(appLogo, x, y, size, size);
         DrawImageResize(appLogo, x, y, size, size);
         MainCanvas.restore();
-        // Welded collar marker: a small lock on the badge corner, visible to
-        // everyone with BCS (the welded flag is public-synced)
-        const welded = character.isPlayer()
-            ? this.isWelded()
-            : character.BCSData?.["welding"]?.["welded"] === true;
-        if (welded) {
-            const lock = 20 * Zoom;
-            const lockX = x + size - lock * 0.75;
-            const lockY = y + size - lock * 0.75;
+        // Everyone with BCS sees who wears an eternal collar: a gold mark on the icon
+        const eternal = character.isPlayer()
+            ? this.wearsEternalCollar()
+            : readCollar(character.BCSData?.["eternal"]?.["collar"]) !== null;
+        if (eternal) {
+            const radius = 12 * Zoom, midX = x + size - radius * 0.6, midY = y + size - radius * 0.6;
             MainCanvas.save();
-            // Light disc with a dark red ring: BC's lock glyph is dark, so it
-            // needs a bright backplate to read at this size
             MainCanvas.beginPath();
-            MainCanvas.arc(lockX + lock / 2, lockY + lock / 2, lock * 0.62, 0, Math.PI * 2);
-            MainCanvas.fillStyle = "#f0e8f8";
+            MainCanvas.arc(midX, midY, radius, 0, Math.PI * 2);
+            MainCanvas.fillStyle = "#f0c25a";
             MainCanvas.fill();
-            MainCanvas.lineWidth = Math.max(1.5, 2 * Zoom);
-            MainCanvas.strokeStyle = "#7a1010";
+            // A lying eight, for eternity
+            MainCanvas.beginPath();
+            for (const side of [-1, 1]) {
+                const ring = midX + side * radius * 0.36;
+                MainCanvas.moveTo(ring + radius * 0.32, midY);
+                MainCanvas.arc(ring, midY, radius * 0.32, 0, Math.PI * 2);
+            }
+            MainCanvas.lineWidth = Math.max(1.5, 2.5 * Zoom);
+            MainCanvas.strokeStyle = "#3a2405";
             MainCanvas.stroke();
-            DrawImageResize("Icons/Lock.png", lockX, lockY, lock, lock);
             MainCanvas.restore();
         }
         if (MouseIn(x, y, size, size)) {
-            const label = `BCS ${character.BCSVersion}${welded ? " - collar welded" : ""}${hasAccess ? "" : " - no access"}`;
+            const label = `BCS ${character.BCSVersion}${eternal ? ", eternal collar" : ""}${hasAccess ? "" : " - no access"}`;
             const prevAlign = MainCanvas.textAlign;
             MainCanvas.textAlign = "center";
             DrawRect(x + size / 2 - 150, y + size + 6, 300, 44, "rgba(0, 0, 0, 0.75)");

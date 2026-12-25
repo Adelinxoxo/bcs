@@ -16,7 +16,7 @@ import RoomsView from "@/ui/screens/RoomsView.vue";
 import Setup from "@/ui/screens/Setup.vue";
 import StrictView from "@/ui/screens/StrictView.vue";
 import StatsView from "@/ui/screens/StatsView.vue";
-import WeldingView from "@/ui/screens/WeldingView.vue";
+import EternalView from "@/ui/screens/EternalView.vue";
 import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
 import { getChatroomCharacter } from "@/utils/BCSCharacter";
 import type AuthorityModule from "@/modules/Authority";
@@ -71,6 +71,7 @@ const GROUPS: { title: string; rows: Row[] }[] = [
         rows: [
             { label: "Setup", note: "Pick who controls you, or let a few questions decide", component: Setup },
             { label: "Give someone your keys", note: "They control your BCS until they give them back", action: giveKeys },
+            { label: "Eternal collar", note: "Belong to your owner for good", module: "eternal", component: EternalView },
             { label: "Strict mode and reset", note: "No way back for a while, and the last way out", module: "strict", component: StrictView },
             { label: "Permissions", note: "Exactly who may do what", module: "authority", component: Authority },
             { label: "Roles", note: "Co-owners, mistresses and roles of your own", module: "roles", component: RolesView },
@@ -83,7 +84,6 @@ const GROUPS: { title: string; rows: Row[] }[] = [
             { label: "Commands", note: "Kneel, speak, come here", module: "commands", component: CommandsView },
             { label: "Punishments", note: "What happens when a rule is broken", module: "punishments", component: PunishmentsList },
             { label: "Contracts", note: "Agree on a set of rules and sign it", module: "contracts", component: ContractsHub },
-            { label: "Welded collar", note: "Shut for good, with owner and witness", module: "welding", component: WeldingView },
         ],
     },
     {

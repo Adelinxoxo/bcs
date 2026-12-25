@@ -15,7 +15,7 @@ import type Pet from "@/modules/Pet";
 import type DataSync from "@/modules/DataSync";
 import type Core from "@/modules/Core";
 import type Strict from "@/modules/Strict";
-import type Welding from "@/modules/Welding";
+import type Eternal from "@/modules/Eternal";
 import type { GUI as GUIModule } from "@/modules/GUI";
 
 const COMMAND_TAG = "bcs";
@@ -272,48 +272,13 @@ export default class TextCommands extends ModuleInstance {
             },
         }]),
         {
-            name: "weld",
-            description: "Show or initiate the welding of your collar",
+            name: "collar",
+            description: "Show whether you wear an eternal collar",
             handler: () => {
-                const welding = this.ModuleManager.getModule<Welding>("welding");
-                if (!welding) {
-                    return;
-                }
-                const info = welding.WeldInfo;
-                if (info) {
-                    this.reply(`Your collar is welded shut - owner ${EscapeHtml(info.ownerName)} (#${info.owner}), `
-                        + `witnessed by ${EscapeHtml(info.witnessName)}. Only your owner releasing you undoes it.`);
-                    return;
-                }
-                const ceremony = welding.Ceremony;
-                if (ceremony) {
-                    this.reply(`A welding is in progress (${ceremony.accepted.length}/3 accepted). `
-                        + "More in BCS under Settings, Welded collar.");
-                    return;
-                }
-                const result = welding.startCeremony(Player.MemberNumber ?? -1);
-                this.reply(result === true
-                    ? "Welding initiated - all three of you must accept within 10 minutes. "
-                        + "Choose your witness in BCS under Settings, Welded collar."
-                    : `Cannot start a welding: ${EscapeHtml(result)}.`);
-            },
-        },
-        {
-            name: "accept",
-            description: "Accept a pending welding request",
-            handler: () => {
-                const result = this.ModuleManager.getModule<Welding>("welding")?.acceptAsPlayer()
-                    ?? "welding is unavailable";
-                this.reply(result === true ? "Acceptance sent." : EscapeHtml(result));
-            },
-        },
-        {
-            name: "decline",
-            description: "Decline or cancel a welding request",
-            handler: () => {
-                const result = this.ModuleManager.getModule<Welding>("welding")?.declineAsPlayer()
-                    ?? "welding is unavailable";
-                this.reply(result === true ? "Declined." : EscapeHtml(result));
+                const collar = this.ModuleManager.getModule<Eternal>("eternal")?.Collar;
+                this.reply(collar
+                    ? `You wear ${EscapeHtml(collar.ownerName)}'s eternal collar since ${new Date(collar.since).toLocaleDateString()}. Only they can take it off.`
+                    : "You wear no eternal collar. More in BCS under Settings, Eternal collar.");
             },
         },
         {
@@ -330,26 +295,6 @@ export default class TextCommands extends ModuleInstance {
             name: "test",
             description: "DEV: test helpers (test version [x.y.z|clear])",
             handler: (args: string[]) => this.handleTest(args),
-        }, {
-            name: "unweld",
-            description: "DEV: break the weld on your collar directly",
-            handler: () => {
-                const done = this.ModuleManager.getModule<Welding>("welding")?.devUnweld() === true;
-                this.reply(done
-                    ? "The weld has been broken (dev override)."
-                    : "Your collar is not welded.");
-            },
-        }, {
-            name: "weldage",
-            description: "DEV: backdate the weld (weldage <days>) to test anniversaries",
-            handler: (args: string[]) => {
-                const days = Number(args[0]);
-                const done = Number.isFinite(days) && days >= 0
-                    && this.ModuleManager.getModule<Welding>("welding")?.devSetWeldAge(days) === true;
-                this.reply(done
-                    ? `The weld now dates back ${days} days (dev override).`
-                    : "Usage: weldage <days> - and your collar must be welded.");
-            },
         }, {
             name: "checkupdate",
             description: "DEV: force an immediate update-manifest fetch",
@@ -402,8 +347,8 @@ export default class TextCommands extends ModuleInstance {
     }
 
     /** Commands that stay usable under the hardcore self-block: reading what
-     * BCS is, and answering welding consent - never configuration. */
-    private static readonly HARDCORE_ALLOWED = ["help", "version", "accept", "decline"];
+     * BCS is and what the player wears - never configuration. */
+    private static readonly HARDCORE_ALLOWED = ["help", "version", "collar"];
 
     private dispatch(args: string[]): void {
         const sub = (args[0] ?? "help").toLocaleLowerCase();

@@ -8,7 +8,7 @@ import Roles from "@/modules/Roles";
 import Rules from "@/modules/Rules";
 import Strict from "@/modules/Strict";
 import Watch from "@/modules/Watch";
-import Welding from "@/modules/Welding";
+import Eternal from "@/modules/Eternal";
 import type { ModuleInstance } from "@/system/module/ModuleInstance";
 
 // The real modules on a stand-in game: permissions, rules and contracts run
@@ -22,7 +22,7 @@ export const g = globalThis as Record<string, unknown>;
 let hooks: Record<string, Hook[]>;
 export let sent: { event: string; data: { Dictionary?: unknown } }[];
 export let modules: Record<string, ModuleInstance>;
-export let rules: Rules, authority: Authority, contracts: Contracts, core: Core, strict: Strict, watch: Watch, overlap: Overlap;
+export let rules: Rules, authority: Authority, contracts: Contracts, core: Core, strict: Strict, watch: Watch, overlap: Overlap, eternal: Eternal;
 
 /** What BCX says about every rule; null = BCX is not there. */
 export const bcx: {
@@ -104,7 +104,7 @@ beforeEach(async () => {
         },
     };
     modules = {};
-    for (const Module of [Roles, Authority, Rules, Punishments, Contracts, Welding, Strict, Watch, Overlap, Core]) {
+    for (const Module of [Roles, Authority, Rules, Punishments, Contracts, Eternal, Strict, Watch, Overlap, Core]) {
         const module = new (Module as unknown as new (p: unknown) => ModuleInstance)(parent);
         modules[module.Slug] = module;
     }
@@ -115,6 +115,7 @@ beforeEach(async () => {
     strict = modules.strict as Strict;
     watch = modules.watch as Watch;
     overlap = modules.overlap as Overlap;
+    eternal = modules.eternal as Eternal;
     for (const module of Object.values(modules)) {
         if (module.Slug !== "core") {
             await module.Init();

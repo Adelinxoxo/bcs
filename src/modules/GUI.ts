@@ -11,16 +11,16 @@ import type Rules from "@/modules/Rules";
 import { debug } from "@/system/Console";
 import type Authority from "@/modules/Authority";
 import type Core from "@/modules/Core";
-import type Welding from "@/modules/Welding";
-import { describeWeldLine } from "@/modules/Welding";
+import type Eternal from "@/modules/Eternal";
+import { collarLine } from "@/modules/Eternal";
 import appLogo from "@/images/logo.svg";
 import RoomsView from "@/ui/screens/RoomsView.vue";
 
 const PROFILE_BUTTON = "bcs-profile-button";
-const WELD_LINE = "bcs-weld-line";
+const COLLAR_LINE = "bcs-collar-line";
 
 /**
- * Owns the in-club GUI entry points: the BCS button and weld line on the
+ * Owns the in-club GUI entry points: the BCS button and collar line on the
  * information sheet, and the BCS window (the Vue app in UIWindow) they open.
  * The window starts floating or maximized per the modal-mode preference.
  */
@@ -271,7 +271,7 @@ export class GUI extends ModuleInstance {
         this.floatButton?.remove();
         this.floatButton = null;
         document.getElementById(PROFILE_BUTTON)?.remove();
-        document.getElementById(WELD_LINE)?.remove();
+        document.getElementById(COLLAR_LINE)?.remove();
         this.uiWindow?.close();
         this.uiWindow = null;
         super.Unload();
@@ -307,7 +307,7 @@ export class GUI extends ModuleInstance {
         button.dataset["state"] = state;
         button.setAttribute("aria-disabled", String(!open));
         menu.append(button);
-        this.placeWeldLine(character);
+        this.placeCollarLine(character);
     }
 
     private openFromProfile(): void {
@@ -321,18 +321,18 @@ export class GUI extends ModuleInstance {
         this.openWindow(character.isPlayer() ? undefined : character.MemberNumber);
     }
 
-    /** The optional "welded by" line, under the owner on the profile page. */
-    private placeWeldLine(character: BCSCharacter): void {
-        document.getElementById(WELD_LINE)?.remove();
-        const line = describeWeldLine(character.isPlayer()
-            ? this.ModuleManager.getModule<Welding>("welding")?.Data
-            : character.BCSData?.["welding"]);
+    /** The optional eternal collar line, under the owner on the profile page. */
+    private placeCollarLine(character: BCSCharacter): void {
+        document.getElementById(COLLAR_LINE)?.remove();
+        const line = collarLine(character.isPlayer()
+            ? this.ModuleManager.getModule<Eternal>("eternal")?.Data
+            : character.BCSData?.["eternal"]);
         const ownership = document.querySelector(".information-sheet-relations-slot section");
         if (!line || !ownership) {
             return;
         }
         const element = document.createElement("p");
-        element.id = WELD_LINE;
+        element.id = COLLAR_LINE;
         element.textContent = line;
         ownership.append(element);
     }

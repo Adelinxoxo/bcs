@@ -10,7 +10,7 @@ import { jsonClone } from "@/utils/BCUtils";
 import { debug } from "@/system/Console";
 import type Authority from "@/modules/Authority";
 import type Punishments from "@/modules/Punishments";
-import type Welding from "@/modules/Welding";
+import type Eternal from "@/modules/Eternal";
 import type Logging from "@/modules/Logging";
 import type Core from "@/modules/Core";
 
@@ -21,7 +21,7 @@ const MAX_TICK_DELTA_MS = 60_000;
 const FLUSH_MS = 5 * 60_000;
 
 /**
- * Fun numbers: how long you have spent bound, gagged or welded, what you were
+ * Fun numbers: how long you have spent bound or gagged, what you were
  * wearing, and how often rules caught you. Time accumulates in memory and is
  * flushed to storage every few minutes so the save file is not synced to the
  * server on every tick.
@@ -51,7 +51,7 @@ export default class Statistics extends ModuleInstance {
         Author: BCS_AUTHOR,
         Description: "Tracks time spent bound, items worn, rule violations and more",
         Active: true,
-        HoverText: "BCS counts how your play time is spent - restrained, gagged, welded, in which "
+        HoverText: "BCS counts how your play time is spent - restrained, gagged, in which "
             + "items - plus rule violations, punishments and other events. Who may view or reset "
             + "the numbers is controlled in Authority.",
         PublicData: false,
@@ -339,7 +339,7 @@ export default class Statistics extends ModuleInstance {
             { id: "suspended", check: () => Player.IsSuspended() },
             { id: "enclosed", check: () => Player.IsEnclose() },
             { id: "edged", check: () => Player.IsEdged() },
-            { id: "welded", check: () => this.ModuleManager.getModule<Welding>("welding")?.isWelded() === true },
+            { id: "eternal", check: () => this.ModuleManager.getModule<Eternal>("eternal")?.Collar != null },
             {
                 id: "punished",
                 check: () => {

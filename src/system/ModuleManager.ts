@@ -20,7 +20,7 @@ import Statistics from "@/modules/Statistics";
 import TextCommands from "@/modules/TextCommands";
 import TypingIndicator from "@/modules/TypingIndicator";
 import Watch from "@/modules/Watch";
-import Welding from "@/modules/Welding";
+import Eternal from "@/modules/Eternal";
 import { GUI } from "@/modules/GUI";
 
 export default class ModuleManager {
@@ -42,7 +42,7 @@ export default class ModuleManager {
             new RoomTemplates(parent),
             new TypingIndicator(parent),
             new Pet(parent),
-            new Welding(parent),
+            new Eternal(parent),
             new Statistics(parent),
             new Logging(parent),
             new Strict(parent),

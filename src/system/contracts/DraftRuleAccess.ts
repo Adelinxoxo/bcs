@@ -122,7 +122,7 @@ export class DraftRuleAccess implements RuleAccess {
         this.ensureSpec(id).useGlobal = value;
     }
 
-    weldLocked(): boolean {
+    collarLocked(): boolean {
         return false;
     }
 

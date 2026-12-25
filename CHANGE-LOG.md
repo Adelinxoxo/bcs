@@ -10,6 +10,7 @@
 - The wearer is asked before presets and many rules at once; keys can be handed to someone
 - With BCX next to it, you choose at setup which of the two handles what both can do
 - Export codes from BC+ can be imported
+- Eternal collar instead of the welded one: only owner and submissive, no witness, and the owner can take it off
 - New rules: Forbid talking openly, Forbid touching others, Forbid viewing other profiles, Forbid changing facial expression, Forbid using room buttons, Forbid walking on the map, Forbid wardrobe use while restrained, Forbid mainhall maid services, Prevent working as club slave
 
 ---

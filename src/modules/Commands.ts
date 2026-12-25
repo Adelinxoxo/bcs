@@ -7,7 +7,6 @@ import { BindLineTaskStore, GetLineTask, LineTask, NormalizeLineText, SetLineTas
 import { err } from "@/system/Console";
 import { AnySetting } from "@/system/gui/Settings";
 import { BCSMessageContent, BCSNotifyPlayer, FindCharacterInRoom, SafeReasonSuffix, SendAction, SendBCSMessage } from "@/utils/Messaging";
-import { WELD_WHISPER_COMMANDS } from "@/modules/Welding";
 import type { BCSCharacter } from "@/utils/BCSCharacter";
 import type Authority from "@/modules/Authority";
 import type Logging from "@/modules/Logging";
@@ -112,8 +111,7 @@ export default class Commands extends ModuleInstance {
         });
 
         // Priority 10: above BCX's whisper-command hook (9), which swallows
-        // every "!" whisper it does not know and replies "Unknown command";
-        // below Welding's (11), which owns the weld whispers
+        // every "!" whisper it does not know and replies "Unknown command"
         this.addHook("ChatRoomMessage", 10, (args, next) => {
             try {
                 if (this.onWhisper(args[0] as ServerChatRoomMessage)) {
@@ -209,12 +207,6 @@ export default class Commands extends ModuleInstance {
         }
         const commandId = (match[1] ?? "").toLocaleLowerCase();
         const argument = (match[2] ?? "").trim();
-
-        // Welding whispers are the Welding module's - it answers them itself
-        // (and works even when this module or whisper commands are off)
-        if (WELD_WHISPER_COMMANDS.includes(commandId)) {
-            return false;
-        }
 
         const sender = FindCharacterInRoom(senderNumber, { MemberNumber: true, Nickname: false, Name: false });
         if (!sender) {

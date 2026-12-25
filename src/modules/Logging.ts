@@ -89,7 +89,7 @@ export default class Logging extends ModuleInstance {
             { type: "checkbox", category: "What to record", name: "record.authority", label: "Record permission changes", default: true },
             { type: "checkbox", category: "What to record", name: "record.role", label: "Record role changes", default: true },
             { type: "checkbox", category: "What to record", name: "record.relationship", label: "Record relationship changes", default: true },
-            { type: "checkbox", category: "What to record", name: "record.welding", label: "Record welding ceremonies and events", default: true },
+            { type: "checkbox", category: "What to record", name: "record.eternal", label: "Record the eternal collar", default: true },
             { type: "checkbox", category: "What to record", name: "record.other", label: "Record commands and other events", default: true },
         ];
     }

@@ -116,8 +116,8 @@ function noteFor(id: string): string {
     if (access.ownerLocked(id)) {
         return "Owner only";
     }
-    if (access.weldLocked(id)) {
-        return "Welded";
+    if (access.collarLocked(id)) {
+        return "Eternal";
     }
     if (local && rules.isRulePunishmentForced(id)) {
         return "Punishment";
@@ -135,7 +135,7 @@ function noteFor(id: string): string {
 }
 
 function fixed(id: string): boolean {
-    return !canEdit.value || access.weldLocked(id) || (access.ownerLocked(id) && !access.isOwner())
+    return !canEdit.value || access.collarLocked(id) || (access.ownerLocked(id) && !access.isOwner())
         || (local && (rules.isRuleContractBound(id) || rules.isRulePunishmentForced(id)));
 }
 

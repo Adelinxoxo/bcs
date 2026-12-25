@@ -174,6 +174,15 @@ export default class StorageManager {
             const setup = core["preset"];
             core["setup"] = typeof setup === "string" ? setup : "Switch";
             core["firstRun"] = false;
+            // A collar welded in BC+ goes on as an eternal collar
+            const { welding, ...others } = this.Data.modules;
+            if (welding) {
+                this.Data.modules = welding["welded"] === true && typeof welding["weldOwner"] === "number"
+                    ? { ...others, eternal: { collar: {
+                        owner: welding["weldOwner"], ownerName: welding["weldOwnerName"], since: welding["weldedAt"] ?? Date.now(),
+                    } } }
+                    : others;
+            }
             // BC+ ignored the timer of a rule that follows the global conditions; ours counts
             const rules = this.Data.modules["rules"]?.["rules"] as Record<string, RuleStateData> | undefined;
             for (const rule of Object.values(rules ?? {})) {

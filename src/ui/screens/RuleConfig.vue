@@ -70,9 +70,9 @@ const canEdit = computed(() => {
     version.value;
     return access.canEdit() && (isOwner || !ownerLocked.value);
 });
-const weldLocked = computed(() => {
+const collarLocked = computed(() => {
     version.value;
-    return !isDraft && access.weldLocked(props.ruleId);
+    return !isDraft && access.collarLocked(props.ruleId);
 });
 const contractBound = computed(() => {
     version.value;
@@ -86,7 +86,7 @@ const bcxStatus = computed(() => {
     version.value;
     return isDraft ? "none" : access.bcxStatus(props.ruleId);
 });
-const locked = computed(() => weldLocked.value || contractBound.value);
+const locked = computed(() => collarLocked.value || contractBound.value);
 
 const contractTitle = computed(() =>
     core.ModuleManager.getModule<Contracts>("contracts")?.boundBy(props.ruleId)?.title ?? "?");
@@ -271,8 +271,8 @@ function pickMembers(setting: AnySetting): void {
         </div>
 
         <!-- Status banners -->
-        <p v-if="weldLocked" class="rounded-lg px-3 py-2 text-sm" style="background: rgba(224,82,82,0.12); color: #e05252;">
-            Locked by a welded collar - forced on and unconditional until the weld ends.
+        <p v-if="collarLocked" class="rounded-lg px-3 py-2 text-sm" style="background: rgba(224,82,82,0.12); color: #e05252;">
+            Held by an eternal collar. It is always on until the owner takes the collar off.
         </p>
         <p v-else-if="contractBound" class="rounded-lg px-3 py-2 text-sm" style="background: rgba(169,127,224,0.12); color: #a97fe0;">
             Bound by the signed contract "{{ contractTitle }}" - sealed until the contract ends.

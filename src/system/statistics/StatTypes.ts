@@ -28,7 +28,7 @@ export const STATE_LABELS: readonly { id: string; label: string }[] = [
     { id: "suspended", label: "Suspended" },
     { id: "enclosed", label: "Enclosed" },
     { id: "edged", label: "Kept on edge" },
-    { id: "welded", label: "Collar welded" },
+    { id: "eternal", label: "Eternal collar" },
     { id: "punished", label: "Under punishment" },
 ];
 

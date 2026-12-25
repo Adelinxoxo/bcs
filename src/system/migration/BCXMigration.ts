@@ -30,7 +30,7 @@ export interface RuleMigrationItem {
     /** BCX has configuration we could not translate - review after migrating */
     review: boolean;
     alreadyActive: boolean;
-    /** Weld/contract/punishment-locked on the BCS side - cannot be applied */
+    /** Held by the eternal collar, a contract or a punishment - cannot be applied */
     locked: boolean;
 }
 
@@ -293,7 +293,7 @@ export function scanBCXMigration(rules: Rules, curses: Curses | undefined, api: 
             // defaults (untranslated), and the rule actually has settings
             review: settings === null && customData !== undefined && (definition.settings?.length ?? 0) > 0,
             alreadyActive: rules.peekRuleState(bcsId).active,
-            locked: rules.isRuleWeldLocked(bcsId) || rules.isRuleContractBound(bcsId)
+            locked: rules.isRuleCollarLocked(bcsId) || rules.isRuleContractBound(bcsId)
                 || rules.isRulePunishmentForced(bcsId),
         });
     }

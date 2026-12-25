@@ -1,5 +1,5 @@
 import { RuleDefinition, RuleStateData, defaultRuleState } from "@/system/rules/RuleTypes";
-import { WELD_LOCKED_RULES } from "@/modules/Welding";
+import { COLLAR_RULES, readCollar } from "@/modules/Eternal";
 import { SendBCSMessage } from "@/utils/Messaging";
 import { jsonClone } from "@/utils/BCUtils";
 import type { ConditionData } from "@/system/conditions/Conditions";
@@ -33,8 +33,8 @@ export interface RuleAccess {
     globalConditions(): ConditionData;
     setGlobalConditions(conditions: ConditionData): void;
     setUseGlobal(id: string, value: boolean): void;
-    /** Whether a welded collar locks this rule (forced on, nobody may change it). */
-    weldLocked(id: string): boolean;
+    /** Whether an eternal collar holds this rule (forced on, nobody may change it). */
+    collarLocked(id: string): boolean;
     /** Whether the rule is locked by the character's BC Owner. */
     ownerLocked(id: string): boolean;
     /** Whether the viewer is that owner, who alone may lock, unlock and change locked rules. */
@@ -132,8 +132,8 @@ export class LocalRuleAccess implements RuleAccess {
         this.rules.setRuleUseGlobal(id, value);
     }
 
-    weldLocked(id: string): boolean {
-        return this.rules.isRuleWeldLocked(id);
+    collarLocked(id: string): boolean {
+        return this.rules.isRuleCollarLocked(id);
     }
 
     ownerLocked(id: string): boolean {
@@ -329,8 +329,8 @@ export class RemoteRuleAccess implements RuleAccess {
         this.queue("setUseGlobal", id, undefined, value);
     }
 
-    weldLocked(id: string): boolean {
-        return this.character.BCSData?.["welding"]?.["welded"] === true && WELD_LOCKED_RULES.includes(id);
+    collarLocked(id: string): boolean {
+        return readCollar(this.character.BCSData?.["eternal"]?.["collar"]) !== null && COLLAR_RULES.includes(id);
     }
 
     ownerLocked(id: string): boolean {

@@ -148,7 +148,8 @@ test("own presets: saved without people's names, and rubbish from others is igno
 });
 
 test("BC+'s own save is copied over and never changed", async () => {
-    const save = { version: "0.14.0", modules: { core: { preset: "Slave", presetLocked: true }, rules: { rules: { [TALK]: { active: true } } } } };
+    const save = { version: "0.14.0", modules: { core: { preset: "Slave", presetLocked: true }, rules: { rules: { [TALK]: { active: true } } },
+        welding: { welded: true, weldOwner: OWNER, weldOwnerName: "Owner", weldedAt: 5 } } };
     const text = `1:${JSON.stringify(save).replace(/:/g, "~")}:-`;
     g.LZString = {
         compressToBase64: (s: string) => s.replace(/:/g, "~"),
@@ -159,6 +160,7 @@ test("BC+'s own save is copied over and never changed", async () => {
     const storage = new StorageManager();
     assert.equal(await storage.init(), true);
     assert.equal(await storage.importBCPlusSave(), true);
+    assert.deepEqual(storage.getModuleData("eternal", {})["collar"], { owner: OWNER, ownerName: "Owner", since: 5 });
     assert.equal(storage.Data.modules.core!.setup, "Slave");
     assert.equal(storage.Data.modules.core!.firstRun, false);
     assert.equal((storage.Data.modules.rules as { rules: Record<string, { active: boolean }> }).rules[TALK]!.active, true);
