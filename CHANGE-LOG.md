@@ -13,6 +13,8 @@
 - Eternal collar instead of the welded one: only owner and submissive, no witness, and the owner can take it off
 - Bets: sit down with someone and play for rules, presets, restraints (also crafted, cursed, an LSCG curse or a mystery), time or your freedom, by coin or dice. Both suggest, both agree, and the owner can undo any of it
 - Contracts and punishments are gone
+- Statistics and Logs (was Record) are tabs of their own, and a new About tab shows the version, what is new and who made BCS
+- The pet part of BC+ (needs, stat rings, pet rules, `/bcs pet`) is switched off until BCS has its own
 - New rules: Forbid talking openly, Forbid touching others, Forbid viewing other profiles, Forbid changing facial expression, Forbid using room buttons, Forbid walking on the map, Forbid wardrobe use while restrained, Forbid mainhall maid services, Prevent working as club slave
 
 ---

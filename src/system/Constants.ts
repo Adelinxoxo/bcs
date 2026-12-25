@@ -2,7 +2,14 @@ export const BCS_NAME = "BCS";
 export const BCS_SHORT_NAME = "BCS";
 export const BCS_APP_NAME = "Bondage Club Submission";
 /** BCS grew out of BC+ by Seles84 (MIT) - the credit stays wherever the author is shown. */
-export const BCS_AUTHOR = "the BCS team, based on BC+ by Seles84";
+export const BCS_MAKER = "Adelin";
+export const BCS_BASED_ON = "Based on BC+ by Seles84";
+export const BCS_AUTHOR = `${BCS_MAKER}, based on BC+ by Seles84`;
+/**
+ * The pet part of BC+ (needs, stat rings, pet rules, /bcs pet) is switched off until BCS has its own.
+ * Saved pet settings stay in the save. Typed as boolean so the code behind it keeps being checked.
+ */
+export const PET_PART: boolean = false;
 /** Our own page; empty until BCS has a public home (links to it stay hidden). */
 export const BCS_REPO: string = "";
 /** Version-manifest addresses; empty = no update checks. Never point these at BC+'s, which count its users. */

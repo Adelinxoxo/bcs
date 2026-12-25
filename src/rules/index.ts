@@ -1,3 +1,4 @@
+import { PET_PART } from "@/system/Constants";
 import { RuleDefinition } from "@/system/rules/RuleTypes";
 import { ForbidWhisper } from "@/rules/ForbidWhisper";
 import { ForbidOOC } from "@/rules/ForbidOOC";
@@ -153,8 +154,7 @@ export const RULE_DEFINITIONS: readonly RuleDefinition[] = [
     ForceKneeling,
     ForcedPosition,
     ForcedAfkBehavior,
-    PetSpeech,
-    PetHearing,
+    ...(PET_PART ? [PetSpeech, PetHearing] : []),
     ControlOrgasms,
     SecretOrgasms,
     ForbidDifficultyChange,

@@ -1,6 +1,6 @@
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig, PermissionDefinition } from "@/system/module/ModuleTypes";
-import { BCS_APP_NAME, BCS_SHORT_NAME, BCS_AUTHOR, BCS_VERSION, BCS_VERSION_ENDPOINT, BCS_WEBSITE } from "@/system/Constants";
+import { BCS_APP_NAME, BCS_SHORT_NAME, BCS_AUTHOR, BCS_VERSION, BCS_VERSION_ENDPOINT, BCS_WEBSITE, PET_PART } from "@/system/Constants";
 import { log, warn } from "@/system/Console";
 import { InfoBeep } from "@/utils/BCUtils";
 import { BCSVersionCompare, parseBCSVersion } from "@/utils/Version";
@@ -164,8 +164,8 @@ export default class Core extends ModuleInstance {
                     + "icon means their permissions give you no access.",
                 default: true,
             },
-            {
-                type: "checkbox",
+            ...(PET_PART ? [{
+                type: "checkbox" as const,
                 name: "petStatsOthers",
                 category: "Appearance",
                 label: "Show pet stats under pets who share them",
@@ -173,7 +173,7 @@ export default class Core extends ModuleInstance {
                     + "broadcasts their levels (hover a ring for the exact value). Works "
                     + "without the Pet module - watching pets does not make you one.",
                 default: false,
-            },
+            }] : []),
             {
                 type: "checkbox",
                 name: "hardcoreSelf",
@@ -720,7 +720,7 @@ export default class Core extends ModuleInstance {
      * the Pet module's business.
      */
     private drawOtherPetStats(C: Character, CharX: number, CharY: number, Zoom: number): void {
-        if (this.getSetting<boolean>("petStatsOthers") !== true
+        if (!PET_PART || this.getSetting<boolean>("petStatsOthers") !== true
             || C.IsPlayer() || typeof C.MemberNumber !== "number") {
             return;
         }

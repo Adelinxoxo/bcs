@@ -2,11 +2,13 @@
 import { computed, inject, onMounted, provide, ref } from "vue";
 import { NAV_KEY, WINDOW_KEY } from "@/ui/nav";
 import { useBcsVersion } from "@/ui/composables";
+import AboutPage from "@/ui/screens/AboutPage.vue";
 import RulesPage from "@/ui/screens/RulesPage.vue";
 import BetsPage from "@/ui/screens/BetsPage.vue";
 import CursesList from "@/ui/screens/CursesList.vue";
 import LogView from "@/ui/screens/LogView.vue";
 import SettingsPage from "@/ui/screens/SettingsPage.vue";
+import StatsView from "@/ui/screens/StatsView.vue";
 import Setup from "@/ui/screens/Setup.vue";
 import MemberPickerModal from "@/ui/components/MemberPickerModal.vue";
 import { PICKER_KEY, PickerService } from "@/ui/picker";
@@ -34,13 +36,15 @@ const coreModule = core.ModuleManager.getModule<Core>("core");
 const authority = core.ModuleManager.getModule<Authority>("authority");
 const strict = core.ModuleManager.getModule<Strict>("strict");
 
-type Tab = "rules" | "curses" | "bets" | "record" | "settings";
+type Tab = "rules" | "curses" | "bets" | "statistics" | "logs" | "settings" | "about";
 const TABS: { id: Tab; label: string; module?: string; component: Component }[] = [
     { id: "rules", label: "Rules", module: "rules", component: RulesPage },
     { id: "curses", label: "Curses", module: "curses", component: CursesList },
     { id: "bets", label: "Bets", module: "bets", component: BetsPage },
-    { id: "record", label: "Record", module: "logging", component: LogView },
+    { id: "statistics", label: "Statistics", module: "statistics", component: StatsView },
+    { id: "logs", label: "Logs", module: "logging", component: LogView },
     { id: "settings", label: "Settings", component: SettingsPage },
+    { id: "about", label: "About", component: AboutPage },
 ];
 
 const tab = ref<Tab>("rules");
@@ -52,7 +56,7 @@ const welcome = ref(false);
 /** A module the player switched off has no page (someone else's we cannot know). */
 const tabs = computed(() => {
     version.value;
-    return TABS.filter((t) => !win.betsOnly.value || t.id === "bets").filter((t) => member.value !== null || t.module === undefined
+    return TABS.filter((t) => !win.betsOnly.value || t.id === "bets").filter((t) => member.value === null || t.id !== "about").filter((t) => member.value !== null || t.module === undefined
         || core.ModuleManager.getModule(t.module)?.Config.Active === true);
 });
 
@@ -268,7 +272,7 @@ const current = computed(() => nav.stack[nav.stack.length - 1]);
                         >Ask for their keys</button>
                         <button v-if="mayBet" class="underline underline-offset-2" title="You both decide what is at stake. They get a yes or no question first." @click="bet()">Bet with them</button>
                     </div>
-                    <div v-if="!welcome" class="mx-6 flex shrink-0 gap-6" style="border-bottom: 1px solid var(--bcs-border);" role="tablist">
+                    <div v-if="!welcome" class="mx-6 flex shrink-0 flex-wrap gap-x-6" style="border-bottom: 1px solid var(--bcs-border);" role="tablist">
                         <button
                             v-for="entry in tabs"
                             :key="entry.id"

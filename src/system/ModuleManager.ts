@@ -1,5 +1,6 @@
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { debug, err } from "@/system/Console";
+import { PET_PART } from "@/system/Constants";
 import type { BCS } from "@/index";
 import Authority from "@/modules/Authority";
 import Bets from "@/modules/Bets";
@@ -39,7 +40,7 @@ export default class ModuleManager {
             new Relationships(parent),
             new RoomTemplates(parent),
             new TypingIndicator(parent),
-            new Pet(parent),
+            ...(PET_PART ? [new Pet(parent)] : []),
             new Eternal(parent),
             new Statistics(parent),
             new Logging(parent),

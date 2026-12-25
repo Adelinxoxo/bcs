@@ -13,9 +13,7 @@ import RolesView from "@/ui/screens/RolesView.vue";
 import RoomsView from "@/ui/screens/RoomsView.vue";
 import Setup from "@/ui/screens/Setup.vue";
 import StrictView from "@/ui/screens/StrictView.vue";
-import StatsView from "@/ui/screens/StatsView.vue";
 import EternalView from "@/ui/screens/EternalView.vue";
-import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
 import { getChatroomCharacter } from "@/utils/BCSCharacter";
 import type AuthorityModule from "@/modules/Authority";
 import type { Component } from "vue";
@@ -85,7 +83,6 @@ const GROUPS: { title: string; rows: Row[] }[] = [
     {
         title: "Extras",
         rows: [
-            { label: "Statistics", note: "Time bound, gagged and more", module: "statistics", component: StatsView },
             { label: "Pet", note: "Food, water and training", module: "pet" },
             { label: "Rooms", note: "Save a room and open it again", module: "rooms", component: RoomsView },
             { label: "Typing indicator", note: "Show when someone is typing", module: "typing" },
@@ -122,11 +119,8 @@ function open(row: Row): void {
         : { component: ModuleSettings, title: row.label, props: { slug: row.module, member: props.member } });
 }
 
-const about = computed(() => {
-    const theirs = local ? null : getChatroomCharacter(props.member!)?.BCSVersion;
-    return `BCS ${BCS_VERSION} by ${BCS_AUTHOR}.${theirs ? ` They use version ${theirs}.` : ""}`
-        + (local && core.Mode === "tandem" ? ` Running next to BCX ${window.bcx?.version ?? ""}.` : "");
-});
+/** Someone else's version; your own is on the About page. */
+const theirVersion = local ? null : getChatroomCharacter(props.member!)?.BCSVersion ?? null;
 </script>
 
 <template>
@@ -149,6 +143,6 @@ const about = computed(() => {
                 </button>
             </section>
         </div>
-        <p class="pt-6 text-sm text-fg-dim">{{ about }}</p>
+        <p v-if="theirVersion" class="pt-6 text-sm text-fg-dim">They use BCS {{ theirVersion }}.</p>
     </div>
 </template>

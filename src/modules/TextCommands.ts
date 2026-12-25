@@ -1,6 +1,6 @@
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig } from "@/system/module/ModuleTypes";
-import { BCS_APP_NAME, BCS_AUTHOR, BCS_VERSION, BCS_VERSION_ENDPOINT } from "@/system/Constants";
+import { BCS_APP_NAME, BCS_AUTHOR, BCS_VERSION, BCS_VERSION_ENDPOINT, PET_PART } from "@/system/Constants";
 import { LOG_MAX_ENTRIES, formatLogTime } from "@/system/logging/LogTypes";
 import { STATE_LABELS, formatStatDuration } from "@/system/statistics/StatTypes";
 import { EscapeHtml, ListSyncListeners, NotifyPlayer } from "@/utils/Messaging";
@@ -160,15 +160,15 @@ export default class TextCommands extends ModuleInstance {
                     `- Play time: ${formatStatDuration(stats.play)}`,
                     ...topStates.map((state) => `- ${state.label}: ${formatStatDuration(state.ms)}`),
                     `- Rules violated: ${stats.counters.violations ?? 0} (plus ${stats.counters.blocked ?? 0} blocked attempts)`,
-                    "Everything else is in BCS under Settings, Statistics.",
+                    "Everything else is in BCS under Statistics.",
                 ];
                 this.reply(lines.join("<br>"));
             },
         },
-        {
+        ...(PET_PART ? [{
             name: "pet",
             description: "Show your pet stats (pet refill tops them up)",
-            handler: (args) => {
+            handler: (args: string[]) => {
                 const pet = this.ModuleManager.getModule<Pet>("pet");
                 if (!pet || !pet.Config.Active) {
                     this.reply("The Pet module is off - switch it on in BCS under Settings, BCS itself.");
@@ -194,7 +194,7 @@ export default class TextCommands extends ModuleInstance {
                     ...stats.map((stat) => `- ${stat.label}: ${Math.round(levels[stat.id])}%`),
                 ].join("<br>"));
             },
-        },
+        }] : []),
         {
             name: "menu",
             description: "Open your own BCS window",
