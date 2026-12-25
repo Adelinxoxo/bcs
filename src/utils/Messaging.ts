@@ -88,10 +88,10 @@ export function SafeReasonSuffix(reason: unknown): string {
 /** Displays text to the local player only, in BCS's muted purple style. */
 export function NotifyPlayer(content: string, timeout?: number): void {
     const darkTheme = Player.ChatSettings?.ColorTheme === "Dark" || Player.ChatSettings?.ColorTheme === "Dark2";
-    const background = darkTheme ? "#43282d" : "#f6e4e6";
-    const color = darkTheme ? "#faf0f1" : "#3a1f24";
+    const background = darkTheme ? "#323f45" : "#f4ece4";
+    const color = darkTheme ? "#e9e6df" : "#1f2a2f";
     ChatRoomSendLocal(
-        `<p style='background-color:${background};color:${color};border-left:3px solid #a83a48;`
+        `<p style='background-color:${background};color:${color};border-left:3px solid #d9604c;`
         + `padding:2px 6px;margin-bottom:0.25em;margin-top:0'>${content}</p>`,
         timeout,
     );
@@ -115,14 +115,14 @@ export function BCSNotifyPlayer(content: string, timeout?: number): void {
  */
 export function BCSNotifyLines(lines: string[], timeout?: number): void {
     const darkTheme = Player.ChatSettings?.ColorTheme === "Dark" || Player.ChatSettings?.ColorTheme === "Dark2";
-    const background = darkTheme ? "#2a1c1f" : "#f8ecee";
-    const color = darkTheme ? "#f0e8e9" : "#3a1f24";
+    const background = darkTheme ? "#182024" : "#f4ece4";
+    const color = darkTheme ? "#e9e6df" : "#1f2a2f";
     for (const line of lines) {
         ChatRoomSendLocal(
             `<p style='background-color:${background};color:${color};`
-            + "border:1px solid #a83a48;border-left:4px solid #a83a48;"
+            + "border:1px solid #d9604c;border-left:4px solid #d9604c;"
             + "padding:3px 8px;margin-top:0.15em;margin-bottom:0.15em;font-style:italic'>"
-            + `<span style='color:#e0606e;font-weight:bold;font-style:normal'>[BCS]</span> ${line}</p>`,
+            + `<span style='color:#e57a68;font-weight:bold;font-style:normal'>[BCS]</span> ${line}</p>`,
             timeout,
         );
     }

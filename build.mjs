@@ -51,12 +51,18 @@ function buildTailwind() {
 }
 buildTailwind();
 
+// The MIT license of BC+ asks that its notice travels with every copy, so it
+// goes into the add-on file itself, not only into the repository
+const legalBanner = "/*! BCS (Bondage Club Submission), based on BC+ by Seles84.\n\n"
+    + `${readFileSync(new URL("./LICENSE", import.meta.url), "utf8").replace(/\r/g, "").trim()}\n*/`;
+
 /** @type {esbuild.BuildOptions} */
 const options = {
     entryPoints: ["src/index.ts"],
     outfile: "dist/bcs.js",
     bundle: true,
     format: "iife",
+    banner: { js: legalBanner },
     platform: "browser",
     target: "es2022",
     minify: !dev,

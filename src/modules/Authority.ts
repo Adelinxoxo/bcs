@@ -1,4 +1,3 @@
-import menuIcon from "@/assets/icons/authority.png";
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig, PermissionDefinition } from "@/system/module/ModuleTypes";
 import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
@@ -45,7 +44,6 @@ export default class Authority extends ModuleInstance {
         Author: BCS_AUTHOR,
         Description: "Who is allowed to do what",
         Active: true,
-        Icon: menuIcon,
         HoverText: "Each entry controls one BCS permission: the lowest role allowed to use it on you, "
             + "and whether you may use it on yourself. Roles are ordered BC Owner > Co-Owner > Lover > "
             + "Mistress > Whitelist > Friend > Public. Your BC Owner may always do everything; ghosted and "

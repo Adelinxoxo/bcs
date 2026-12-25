@@ -1,4 +1,3 @@
-import menuIcon from "@/assets/icons/commands.png";
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig, PermissionDefinition } from "@/system/module/ModuleTypes";
 import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
@@ -23,7 +22,6 @@ export default class Commands extends ModuleInstance {
         Author: BCS_AUTHOR,
         Description: "One-shot orders for other BCS users",
         Active: true,
-        Icon: menuIcon,
         HoverText: "Commands are instant orders: poses, expressions, forced speech, movement, "
             + "lines and arousal. Who may command you is controlled by the commands.use "
             + "permission - those people can also whisper \"!bcs <command>\" to you.",

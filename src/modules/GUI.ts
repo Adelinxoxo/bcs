@@ -45,7 +45,6 @@ export class GUI extends ModuleInstance {
         Author: BCS_AUTHOR,
         Description: "BCS menus and screens",
         Active: true,
-        Icon: "",
         HoverText: "",
         PublicData: false,
         Reference: "gui",
@@ -103,6 +102,22 @@ export class GUI extends ModuleInstance {
         }
         this.openWindow();
         return true;
+    }
+
+    /** Why this person's BCS cannot be shown right now (null member = the player's own), or null when it can. */
+    viewRefusal(member: number | null): string | null {
+        const character = member === null ? null : getChatroomCharacter(member);
+        if (member === null || character?.isPlayer()) {
+            return this.hardcoreSelfBlocked() ? "Your hands are bound, so you can't open your own BCS." : null;
+        }
+        if (!character) {
+            return "They are not in this room.";
+        }
+        if (character.BCSVersion === null) {
+            return "They don't use BCS.";
+        }
+        const reason = this.remoteViewBlockReason(character);
+        return reason === null ? null : `You can't open their BCS: ${reason}.`;
     }
 
     /**
@@ -237,8 +252,8 @@ export class GUI extends ModuleInstance {
             height: `${SIZE}px`,
             zIndex: "9990",
             borderRadius: "50%",
-            background: `#211c1e url(${JSON.stringify(appLogo)}) center / 78% no-repeat`,
-            border: "2px solid #a83a48",
+            background: `#182024 url(${JSON.stringify(appLogo)}) center / 78% no-repeat`,
+            border: "2px solid #d9604c",
             boxShadow: "0 4px 14px rgba(0, 0, 0, 0.45)",
             cursor: "pointer",
             touchAction: "none",

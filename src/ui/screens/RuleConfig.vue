@@ -27,10 +27,17 @@ const props = defineProps<{
     access?: RuleAccess;
     /** Contract-draft mode: live-state banners and punishments are hidden. */
     draft?: boolean;
+    /** Shown beside the rules list, which has the send bar already. */
+    beside?: boolean;
 }>();
+const emit = defineEmits<{ changed: [] }>();
 const nav = inject(NAV_KEY)!;
 const picker = inject(PICKER_KEY)!;
-const { version, touch, core } = useBcsVersion();
+const { version, touch: refresh, core } = useBcsVersion();
+function touch(): void {
+    refresh();
+    emit("changed");
+}
 
 const rules = core.ModuleManager.getModule<Rules>("rules")!;
 const character = props.access ? null : bcsCharacter(props.member);
@@ -221,7 +228,7 @@ function pickMembers(setting: AnySetting): void {
     <div v-else-if="definition" class="mx-auto flex max-w-3xl flex-col gap-4">
         <p class="text-sm text-fg-dim">{{ definition.description }}</p>
 
-        <div v-if="pendingCount > 0" class="flex items-center gap-3 rounded-lg bg-surface px-3 py-2" style="border: 1px solid var(--bcs-border);">
+        <div v-if="pendingCount > 0 && !beside" class="flex items-center gap-3 rounded-lg bg-surface px-3 py-2" style="border: 1px solid var(--bcs-border);">
             <span class="min-w-0 flex-1 text-sm font-semibold" style="color: #d09030;">{{ pendingCount }} unsaved change{{ pendingCount === 1 ? "" : "s" }}</span>
             <button
                 class="rounded-lg px-4 py-1.5 font-semibold"

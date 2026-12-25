@@ -36,14 +36,14 @@ function buildModal(options: ModalOptions, resolve: (result: ModalResult) => voi
     // Focusable so the modal actually holds keyboard focus - the key
     // handler below only acts while it does
     card.tabIndex = -1;
-    card.style.cssText = "outline:none;background:#211c1e;color:#f0e8e9;border:1px solid #a83a48;"
-        + "border-left:5px solid #a83a48;border-radius:8px;max-width:520px;min-width:340px;"
+    card.style.cssText = "outline:none;background:#182024;color:#e9e6df;border:1px solid #d9604c;"
+        + "border-left:5px solid #d9604c;border-radius:8px;max-width:520px;min-width:340px;"
         + "padding:20px 24px;font-family:system-ui,sans-serif;font-size:17px;line-height:1.5;"
         + "box-shadow:0 8px 40px rgba(0,0,0,0.6);";
 
     const title = document.createElement("div");
     title.textContent = "BCS";
-    title.style.cssText = "color:#e0606e;font-weight:600;margin-bottom:8px;";
+    title.style.cssText = "color:#e57a68;font-weight:600;margin-bottom:8px;";
     card.appendChild(title);
 
     const text = document.createElement("div");
@@ -57,8 +57,8 @@ function buildModal(options: ModalOptions, resolve: (result: ModalResult) => voi
         input.type = "text";
         input.value = options.input.value ?? "";
         input.maxLength = options.input.maxLength ?? 300;
-        input.style.cssText = "width:100%;box-sizing:border-box;background:#1a1520;color:#f0e8e9;"
-            + "border:1px solid #a83a48;border-radius:4px;padding:8px 10px;font-size:16px;"
+        input.style.cssText = "width:100%;box-sizing:border-box;background:#1a1520;color:#e9e6df;"
+            + "border:1px solid #d9604c;border-radius:4px;padding:8px 10px;font-size:16px;"
             + "margin-bottom:16px;outline:none;";
         card.appendChild(input);
     }
@@ -77,7 +77,7 @@ function buildModal(options: ModalOptions, resolve: (result: ModalResult) => voi
         const btn = document.createElement("button");
         btn.textContent = label;
         const affirmative = i === 0;
-        const background = affirmative ? (options.danger ? "#c94f4f" : "#a83a48") : "#43282d";
+        const background = affirmative ? (options.danger ? "#c94f4f" : "#d9604c") : "#323f45";
         btn.style.cssText = `background:${background};color:#fff;border:none;border-radius:4px;`
             + "padding:8px 18px;font-size:16px;cursor:pointer;font-family:inherit;";
         btn.addEventListener("click", () => finish(label));
@@ -160,15 +160,15 @@ export function modalListEditor(options: ListEditorOptions): Promise<string[] | 
             + "z-index:100000;display:flex;align-items:center;justify-content:center;";
 
         const card = document.createElement("div");
-        card.style.cssText = "background:#211c1e;color:#f0e8e9;border:1px solid #a83a48;"
-            + "border-left:5px solid #a83a48;border-radius:8px;width:560px;max-height:80vh;"
+        card.style.cssText = "background:#182024;color:#e9e6df;border:1px solid #d9604c;"
+            + "border-left:5px solid #d9604c;border-radius:8px;width:560px;max-height:80vh;"
             + "display:flex;flex-direction:column;"
             + "padding:20px 24px;font-family:system-ui,sans-serif;font-size:17px;line-height:1.5;"
             + "box-shadow:0 8px 40px rgba(0,0,0,0.6);";
 
         const title = document.createElement("div");
         title.textContent = `BCS - ${options.title}`;
-        title.style.cssText = "color:#e0606e;font-weight:600;margin-bottom:12px;";
+        title.style.cssText = "color:#e57a68;font-weight:600;margin-bottom:12px;";
         card.appendChild(title);
 
         const rows = document.createElement("div");
@@ -187,15 +187,15 @@ export function modalListEditor(options: ListEditorOptions): Promise<string[] | 
             input.value = value;
             input.maxLength = options.maxChars ?? 200;
             input.disabled = !options.canEdit;
-            input.style.cssText = "flex:1;box-sizing:border-box;background:#1a1520;color:#f0e8e9;"
-                + "border:1px solid #a83a48;border-radius:4px;padding:6px 10px;font-size:16px;outline:none;";
+            input.style.cssText = "flex:1;box-sizing:border-box;background:#1a1520;color:#e9e6df;"
+                + "border:1px solid #d9604c;border-radius:4px;padding:6px 10px;font-size:16px;outline:none;";
             row.appendChild(input);
             rowInputs.add(input);
             if (options.canEdit) {
                 const remove = document.createElement("button");
                 remove.textContent = "✕";
                 remove.title = "Remove";
-                remove.style.cssText = "background:#43282d;color:#fff;border:none;border-radius:4px;"
+                remove.style.cssText = "background:#323f45;color:#fff;border:none;border-radius:4px;"
                     + "padding:6px 12px;font-size:16px;cursor:pointer;font-family:inherit;";
                 remove.addEventListener("click", () => {
                     rowInputs.delete(input);
@@ -211,7 +211,7 @@ export function modalListEditor(options: ListEditorOptions): Promise<string[] | 
         if (options.canEdit) {
             const add = document.createElement("button");
             add.textContent = `+ Add ${options.entryLabel ?? "entry"}`;
-            add.style.cssText = "background:#43282d;color:#fff;border:1px dashed #a83a48;border-radius:4px;"
+            add.style.cssText = "background:#323f45;color:#fff;border:1px dashed #d9604c;border-radius:4px;"
                 + "padding:6px 12px;font-size:16px;cursor:pointer;font-family:inherit;margin-bottom:16px;align-self:flex-start;";
             add.addEventListener("click", () => {
                 addRow("");
@@ -243,7 +243,7 @@ export function modalListEditor(options: ListEditorOptions): Promise<string[] | 
         for (const [label, save] of labels) {
             const btn = document.createElement("button");
             btn.textContent = label;
-            btn.style.cssText = `background:${save ? "#a83a48" : "#43282d"};color:#fff;border:none;border-radius:4px;`
+            btn.style.cssText = `background:${save ? "#d9604c" : "#323f45"};color:#fff;border:none;border-radius:4px;`
                 + "padding:8px 18px;font-size:16px;cursor:pointer;font-family:inherit;";
             btn.addEventListener("click", () => finish(save));
             buttonRow.appendChild(btn);

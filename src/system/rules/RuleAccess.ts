@@ -182,10 +182,15 @@ export function pendingRuleEditCounts(): Map<number, number> {
     const counts = new Map<number, number>();
     for (const [member, edits] of pendingRuleEdits) {
         if (edits.length > 0) {
-            counts.set(member, edits.length);
+            counts.set(member, countRules(edits));
         }
     }
     return counts;
+}
+
+/** What people call one change: a rule touched in three places is still one rule. */
+function countRules(edits: readonly PendingRuleEdit[]): number {
+    return new Set(edits.map((edit) => edit.rule)).size;
 }
 
 /** Drops a member's queued remote rule edits without sending them. */
@@ -358,7 +363,7 @@ export class RemoteRuleAccess implements RuleAccess {
     }
 
     pendingCount(): number {
-        return this.pending.length;
+        return countRules(this.pending);
     }
 
     /**

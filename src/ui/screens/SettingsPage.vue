@@ -1,0 +1,119 @@
+<script setup lang="ts">
+import { computed, inject } from "vue";
+import { NAV_KEY } from "@/ui/nav";
+import { useBcsVersion } from "@/ui/composables";
+import Authority from "@/ui/screens/Authority.vue";
+import CommandsView from "@/ui/screens/CommandsView.vue";
+import ContractsHub from "@/ui/screens/ContractsHub.vue";
+import ExportImport from "@/ui/screens/ExportImport.vue";
+import ModuleSettings from "@/ui/screens/ModuleSettings.vue";
+import PunishmentsList from "@/ui/screens/PunishmentsList.vue";
+import Relationships from "@/ui/screens/Relationships.vue";
+import RolesView from "@/ui/screens/RolesView.vue";
+import RoomsView from "@/ui/screens/RoomsView.vue";
+import Setup from "@/ui/screens/Setup.vue";
+import StatsView from "@/ui/screens/StatsView.vue";
+import WeldingView from "@/ui/screens/WeldingView.vue";
+import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
+import { getChatroomCharacter } from "@/utils/BCSCharacter";
+import type { Component } from "vue";
+
+const props = defineProps<{ member?: number }>();
+const nav = inject(NAV_KEY)!;
+const { version, core } = useBcsVersion();
+const local = props.member === undefined;
+
+interface Row {
+    label: string;
+    note: string;
+    /** Module behind the row; without one it only exists for the player's own BCS */
+    module?: string;
+    /** Its own page; without one the module's plain settings open */
+    component?: Component;
+}
+
+const GROUPS: { title: string; rows: Row[] }[] = [
+    {
+        title: "Who is in control",
+        rows: [
+            { label: "Setup", note: "Pick who controls you, or let a few questions decide", component: Setup },
+            { label: "Permissions", note: "Exactly who may do what", module: "authority", component: Authority },
+            { label: "Roles", note: "Co-owners, mistresses and roles of your own", module: "roles", component: RolesView },
+            { label: "Names", note: "What people are called", module: "relationships", component: Relationships },
+        ],
+    },
+    {
+        title: "Taking control",
+        rows: [
+            { label: "Commands", note: "Kneel, speak, come here", module: "commands", component: CommandsView },
+            { label: "Punishments", note: "What happens when a rule is broken", module: "punishments", component: PunishmentsList },
+            { label: "Contracts", note: "Agree on a set of rules and sign it", module: "contracts", component: ContractsHub },
+            { label: "Welded collar", note: "Shut for good, with owner and witness", module: "welding", component: WeldingView },
+        ],
+    },
+    {
+        title: "Extras",
+        rows: [
+            { label: "Statistics", note: "Time bound, gagged and more", module: "statistics", component: StatsView },
+            { label: "Pet", note: "Food, water and training", module: "pet" },
+            { label: "Rooms", note: "Save a room and open it again", module: "rooms", component: RoomsView },
+            { label: "Typing indicator", note: "Show when someone is typing", module: "typing" },
+            { label: "Export and import", note: "Copy rules and curses, or bring them over from BCX", component: ExportImport },
+            { label: "BCS itself", note: "Window, parts you use, and reset", module: "core" },
+        ],
+    },
+];
+
+const groups = computed(() => {
+    version.value;
+    return GROUPS.map((group) => ({
+        title: group.title,
+        rows: group.rows.filter((row) => {
+            if (row.module === undefined) {
+                return local;
+            }
+            const module = core.ModuleManager.getModule(row.module);
+            return module !== undefined && (local ? module.HasGUI && module.Config.Active : module.SupportsRemote);
+        }),
+    })).filter((group) => group.rows.length > 0);
+});
+
+function open(row: Row): void {
+    if (!local && !getChatroomCharacter(props.member!)) {
+        return;
+    }
+    nav.push(row.component
+        ? { component: row.component, title: row.label, props: local ? undefined : { member: props.member } }
+        : { component: ModuleSettings, title: row.label, props: { slug: row.module, member: props.member } });
+}
+
+const about = computed(() => {
+    const theirs = local ? null : getChatroomCharacter(props.member!)?.BCSVersion;
+    return `BCS ${BCS_VERSION} by ${BCS_AUTHOR}.${theirs ? ` They use version ${theirs}.` : ""}`
+        + (local && core.Mode === "tandem" ? ` Running next to BCX ${window.bcx?.version ?? ""}.` : "");
+});
+</script>
+
+<template>
+    <div class="@container">
+        <div class="grid grid-cols-1 items-start gap-x-11 gap-y-6 @2xl:grid-cols-2 @5xl:grid-cols-3">
+            <section v-for="group in groups" :key="group.title">
+                <h2 class="pb-1.5 text-lg font-semibold">{{ group.title }}</h2>
+                <button
+                    v-for="row in group.rows"
+                    :key="row.label"
+                    class="flex w-full items-center gap-3 px-1 py-2.5 text-left hover:bg-surface"
+                    style="border-top: 1px solid var(--bcs-border);"
+                    @click="open(row)"
+                >
+                    <span class="min-w-0 flex-1">
+                        <span class="block">{{ row.label }}</span>
+                        <small class="block text-fg-dim" style="font-size: 13px;">{{ row.note }}</small>
+                    </span>
+                    <span class="text-fg-dim" aria-hidden="true">&#8250;</span>
+                </button>
+            </section>
+        </div>
+        <p class="pt-6 text-sm text-fg-dim">{{ about }}</p>
+    </div>
+</template>

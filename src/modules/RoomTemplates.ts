@@ -1,4 +1,4 @@
-import menuIcon from "@/assets/icons/rooms.png";
+import appLogo from "@/images/logo.svg";
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig } from "@/system/module/ModuleTypes";
 import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
@@ -62,7 +62,6 @@ export default class RoomTemplates extends ModuleInstance {
         Author: BCS_AUTHOR,
         Description: "Saved room setups: rejoin or recreate your rooms in one click",
         Active: true,
-        Icon: menuIcon,
         HoverText: "Save the full setup of rooms you run (name, description, background, "
             + "lists, map...) as templates. Going to a template joins the room when it "
             + "exists and recreates it from the snapshot when it does not.",
@@ -117,7 +116,7 @@ export default class RoomTemplates extends ModuleInstance {
                 DrawButton(...ADMIN_BUTTON, "", "White", null, "BCS room templates");
                 // Icon drawn separately: DrawButton blits images at their
                 // natural size (the logo is 96px, the button 48px)
-                DrawImageResize(menuIcon, ADMIN_BUTTON[0] + 2, ADMIN_BUTTON[1] + 2, 44, 44);
+                DrawImageResize(appLogo, ADMIN_BUTTON[0] + 2, ADMIN_BUTTON[1] + 2, 44, 44);
             }
             return result;
         });

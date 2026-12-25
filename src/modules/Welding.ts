@@ -1,4 +1,3 @@
-import menuIcon from "@/assets/icons/welding.png";
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig } from "@/system/module/ModuleTypes";
 import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
@@ -77,7 +76,6 @@ export default class Welding extends ModuleInstance {
         Author: BCS_AUTHOR,
         Description: "Weld your collar shut - permanently",
         Active: true,
-        Icon: menuIcon,
         HoverText: "Welding locks your BC ownership beyond change: vetted by your owner, you and "
             + "a witness, undone only by your owner releasing you. Read the page carefully "
             + "before starting - this is meant to be as close to permanent as BCS can make it.",

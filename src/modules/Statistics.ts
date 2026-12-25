@@ -1,4 +1,3 @@
-import menuIcon from "@/assets/icons/statistics.png";
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig, PermissionDefinition } from "@/system/module/ModuleTypes";
 import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
@@ -52,7 +51,6 @@ export default class Statistics extends ModuleInstance {
         Author: BCS_AUTHOR,
         Description: "Tracks time spent bound, items worn, rule violations and more",
         Active: true,
-        Icon: menuIcon,
         HoverText: "BCS counts how your play time is spent - restrained, gagged, welded, in which "
             + "items - plus rule violations, punishments and other events. Who may view or reset "
             + "the numbers is controlled in Authority.",

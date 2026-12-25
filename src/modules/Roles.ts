@@ -1,4 +1,3 @@
-import menuIcon from "@/assets/icons/roles.png";
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig, PermissionDefinition } from "@/system/module/ModuleTypes";
 import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
@@ -46,7 +45,6 @@ export default class Roles extends ModuleInstance {
         Author: BCS_AUTHOR,
         Description: "Assign BCS roles to other players",
         Active: true,
-        Icon: menuIcon,
         HoverText: "Manage who holds BCS roles: BC Owner and Lover always follow your actual in-game "
             + "relationships and cannot be assigned. Co-Owner and Mistress are assigned on this screen. "
             + "Whitelist and Friend follow your BC lists directly.",

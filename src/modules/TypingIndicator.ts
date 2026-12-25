@@ -1,4 +1,3 @@
-import menuIcon from "@/assets/icons/typing.png";
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig } from "@/system/module/ModuleTypes";
 import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
@@ -41,7 +40,6 @@ export default class TypingIndicator extends ModuleInstance {
         Author: BCS_AUTHOR,
         Description: "Speech-bubble typing indicators, compatible with BCX's",
         Active: true,
-        Icon: menuIcon,
         HoverText: "Shows a speech bubble over people who are typing (faded while they "
             + "whisper, marked for emotes) and broadcasts your own typing the same way. "
             + "Fully compatible with BCX users - you see them, they see you. With BCX "

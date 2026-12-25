@@ -46,7 +46,7 @@ export class UIWindow {
     readonly maximized = ref(false);
 
     /** Member number whose BCS this window shows; null = the player's own. */
-    private viewingMember: number | null = null;
+    private readonly viewingMember = ref<number | null>(null);
 
     constructor(private readonly core: BCS) {}
 
@@ -55,12 +55,18 @@ export class UIWindow {
     }
 
     get Viewing(): number | null {
-        return this.viewingMember;
+        return this.viewingMember.value;
+    }
+
+    /** Switches the open window to another person (null = the player's own BCS). */
+    view(member: number | null): void {
+        this.viewingMember.value = member;
+        this.nav?.home();
     }
 
     open(member?: number): void {
         if (this.host) {
-            if ((member ?? null) === this.viewingMember) {
+            if ((member ?? null) === this.viewingMember.value) {
                 // "Open" must always yield a visible window - clicking the
                 // info-sheet button while minimized looked like a dead click
                 if (this.minimized.value) {
@@ -68,10 +74,13 @@ export class UIWindow {
                 }
                 return;
             }
-            // Different target: rebuild the window on the new context
-            this.close();
+            if (this.minimized.value) {
+                this.toggleMinimize();
+            }
+            this.view(member ?? null);
+            return;
         }
-        this.viewingMember = member ?? null;
+        this.viewingMember.value = member ?? null;
         const host = document.createElement("div");
         host.id = "BCSUIWindow";
         const rect = this.clampRect(this.loadRect());
@@ -406,8 +415,8 @@ export class UIWindow {
     private clampRect(rect: WindowRect | null): WindowRect {
         const vw = window.innerWidth;
         const vh = window.innerHeight;
-        const w = Math.min(Math.max(rect?.w ?? Math.min(920, vw - 60), MIN_W), Math.max(MIN_W, vw - 20));
-        const h = Math.min(Math.max(rect?.h ?? Math.min(660, vh - 60), MIN_H), Math.max(MIN_H, vh - 20));
+        const w = Math.min(Math.max(rect?.w ?? Math.min(1080, vw - 60), MIN_W), Math.max(MIN_W, vw - 20));
+        const h = Math.min(Math.max(rect?.h ?? Math.min(740, vh - 60), MIN_H), Math.max(MIN_H, vh - 20));
         const x = Math.min(Math.max(rect?.x ?? (vw - w) / 2, 0), Math.max(0, vw - 120));
         const y = Math.min(Math.max(rect?.y ?? (vh - h) / 2, 0), Math.max(0, vh - 44));
         return { x, y, w, h };

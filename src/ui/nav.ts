@@ -32,6 +32,13 @@ export class Navigator {
         this.push(entry);
     }
 
+    /** Set by the window frame: shows the first page again. */
+    onHome: (() => void) | null = null;
+
+    home(): void {
+        this.onHome?.();
+    }
+
     get depth(): number {
         return this.stack.length;
     }

@@ -15,14 +15,14 @@
 
 :host {
     /* Dark fallback palette */
-    --bcs-fb-bg: #141213;
-    --bcs-fb-surface: #211c1e;
-    --bcs-fb-surface-hover: #332729;
-    --bcs-fb-text: #f0e8e9;
-    --bcs-fb-text-dim: #a8999c;
-    --bcs-fb-accent: #e0606e;
-    --bcs-fb-accent-hover: #ee8590;
-    --bcs-fb-border: #a83a48;
+    --bcs-fb-bg: #182024;
+    --bcs-fb-surface: #212b30;
+    --bcs-fb-surface-hover: #2a363c;
+    --bcs-fb-text: #e9e6df;
+    --bcs-fb-accent: #d9604c;
+    --bcs-fb-accent-hover: #e57a68;
+    --bcs-fb-border: #323f45;
+    --bcs-fb-off: #46555c;
 
     --bcs-bg: var(--tmd-main, var(--bcs-fb-bg));
     --bcs-surface: var(--tmd-element, var(--bcs-fb-surface));
@@ -34,12 +34,16 @@
     --bcs-accent: var(--tmd-accent, var(--bcs-fb-accent));
     --bcs-accent-hover: var(--tmd-accent-hover, var(--bcs-fb-accent-hover));
     --bcs-border: var(--tmd-accent, var(--bcs-fb-border));
+    /* The people column sits a shade deeper than the page */
+    --bcs-ground: color-mix(in srgb, var(--bcs-bg) 72%, black);
+    --bcs-off: var(--tmd-element-hover, var(--bcs-fb-off));
+    --bcs-display: "Constantia", "Iowan Old Style", "Charter", Georgia, serif;
     /* Contrast-assured variants, recomputed at runtime against the actual
        theme (Themed accents are often button-fill colors, far too dark to
        read as text): accent-fg for accent-colored TEXT, on-accent for text
        ON accent-filled buttons. The shell overrides these inline. */
     --bcs-accent-fg: var(--bcs-accent);
-    --bcs-on-accent: #141213;
+    --bcs-on-accent: #1d0905;
 
     font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
     font-size: 15px;
@@ -48,14 +52,15 @@
 }
 
 :host(.bcs-light) {
-    --bcs-fb-bg: #f8f2f3;
+    --bcs-ground: color-mix(in srgb, var(--bcs-bg) 94%, black);
+    --bcs-fb-bg: #f7f5f0;
     --bcs-fb-surface: #ffffff;
-    --bcs-fb-surface-hover: #f6e6e8;
-    --bcs-fb-text: #211c1e;
-    --bcs-fb-text-dim: #7a676b;
-    --bcs-fb-accent: #a83244;
-    --bcs-fb-accent-hover: #8a2636;
-    --bcs-fb-border: #a83a48;
+    --bcs-fb-surface-hover: #ece8df;
+    --bcs-fb-text: #1f2a2f;
+    --bcs-fb-accent: #b8402d;
+    --bcs-fb-accent-hover: #9c3322;
+    --bcs-fb-border: #cfcabd;
+    --bcs-fb-off: #a9aca6;
 }
 
 /* Minimal reset inside the shadow root only (preflight stays off globally) */
@@ -63,6 +68,49 @@
     box-sizing: border-box;
     margin: 0;
     padding: 0;
+}
+h1, h2, h3 {
+    font-family: var(--bcs-display);
+    font-variant-numeric: lining-nums;
+}
+/* Every yes/no is the same switch. Important: utilities size the old boxes. */
+input[type="checkbox"] {
+    appearance: none;
+    position: relative;
+    flex: none;
+    width: 40px !important;
+    height: 22px !important;
+    padding: 0;
+    border: 0;
+    border-radius: 11px;
+    background: var(--bcs-off);
+    cursor: pointer;
+}
+input[type="checkbox"]::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #f4f1ea;
+    transition: transform 0.12s;
+}
+input[type="checkbox"]:checked {
+    background: var(--bcs-accent);
+}
+input[type="checkbox"]:checked::after {
+    transform: translateX(18px);
+}
+input[type="checkbox"]:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+@media (prefers-reduced-motion: reduce) {
+    input[type="checkbox"]::after {
+        transition: none;
+    }
 }
 button {
     font: inherit;

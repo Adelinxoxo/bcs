@@ -1,4 +1,3 @@
-import menuIcon from "@/assets/icons/core.png";
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig, PermissionDefinition } from "@/system/module/ModuleTypes";
 import { BCS_APP_NAME, BCS_AUTHOR, BCS_VERSION, BCS_VERSION_ENDPOINT, BCS_WEBSITE } from "@/system/Constants";
@@ -50,7 +49,6 @@ export default class Core extends ModuleInstance {
         Author: BCS_AUTHOR,
         Description: "BCS core housekeeping",
         Active: true,
-        Icon: menuIcon,
         HoverText: "General BCS settings: notifications and core behavior.",
         PublicData: false,
         Reference: "core",
@@ -98,7 +96,7 @@ export default class Core extends ModuleInstance {
                     + "- you can keep reading and using chat while configuring. Unchecked, it "
                     + "opens filling the screen (the maximize button switches either way). "
                     + "/bcs menu opens it directly from a room.",
-                default: false,
+                default: true,
             },
             {
                 type: "checkbox",
@@ -685,7 +683,7 @@ export default class Core extends ModuleInstance {
             // needs a bright backplate to read at this size
             MainCanvas.beginPath();
             MainCanvas.arc(lockX + lock / 2, lockY + lock / 2, lock * 0.62, 0, Math.PI * 2);
-            MainCanvas.fillStyle = "#faf0f1";
+            MainCanvas.fillStyle = "#e9e6df";
             MainCanvas.fill();
             MainCanvas.lineWidth = Math.max(1.5, 2 * Zoom);
             MainCanvas.strokeStyle = "#7a1010";

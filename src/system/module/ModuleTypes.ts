@@ -34,7 +34,6 @@ export interface ModuleConfig {
     Active: boolean;
 
     /** Icon path for GUI menus (relative to the asset base) */
-    Icon: string;
     HoverText: string;
 
     /** Whether this module's data is shared with other BCS users */

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, ref } from "vue";
 import { BCS_KEY, NAV_KEY } from "@/ui/nav";
-import MainMenu from "@/ui/screens/MainMenu.vue";
 import { SETUPS, describePlan } from "@/system/setup/Setups";
 import { Role } from "@/system/Roles";
 import type { SetupId, SetupPlan } from "@/system/setup/Setups";
@@ -108,7 +107,7 @@ const lines = computed(() => (chosen.value
 
 function confirm(): void {
     if (chosen.value && coreModule.applySetup(chosen.value.id, chosen.value.plan)) {
-        nav.reset({ component: MainMenu, title: "Main Menu" });
+        nav.home();
     }
 }
 

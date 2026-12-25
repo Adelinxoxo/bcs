@@ -34,7 +34,6 @@ export default class TextCommands extends ModuleInstance {
         Author: BCS_AUTHOR,
         Description: "Chat commands under /bcs",
         Active: true,
-        Icon: "",
         HoverText: "",
         PublicData: false,
         Reference: "text-commands",

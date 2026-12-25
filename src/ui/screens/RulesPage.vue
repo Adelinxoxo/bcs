@@ -1,0 +1,274 @@
+<script lang="ts">
+import { ref as moduleRef } from "vue";
+
+// Kept outside the component, so coming back from a sub page finds the list as it was
+const openRule = moduleRef<string | null>(null);
+const showAll = moduleRef(false);
+</script>
+
+<script setup lang="ts">
+import { computed, inject, ref } from "vue";
+import { NAV_KEY } from "@/ui/nav";
+import { bcsCharacter, useBcsVersion } from "@/ui/composables";
+import Conditions from "@/ui/screens/Conditions.vue";
+import RuleConfig from "@/ui/screens/RuleConfig.vue";
+import RulePresets from "@/ui/screens/RulePresets.vue";
+import { LocalRuleAccess, RemoteRuleAccess } from "@/system/rules/RuleAccess";
+import { RULE_PRESETS, presetChanges, resolvePreset } from "@/system/rules/RulePresets";
+import type { RulePreset } from "@/system/rules/RulePresets";
+import type { RuleDefinition } from "@/system/rules/RuleTypes";
+import type Authority from "@/modules/Authority";
+import type Core from "@/modules/Core";
+import type Rules from "@/modules/Rules";
+
+const props = defineProps<{ member?: number }>();
+const nav = inject(NAV_KEY)!;
+const { version, touch, core } = useBcsVersion();
+
+const rules = core.ModuleManager.getModule<Rules>("rules")!;
+const local = props.member === undefined;
+const character = bcsCharacter(props.member);
+// Never fall back to local access for a departed remote target
+const dead = computed(() => {
+    version.value;
+    return !local && (character === null || bcsCharacter(props.member) === null);
+});
+const access = character
+    ? new RemoteRuleAccess(rules, core.ModuleManager.getModule<Authority>("authority"), character)
+    : new LocalRuleAccess(rules);
+
+const canEdit = computed(() => {
+    version.value;
+    return access.canEdit();
+});
+
+// --- Presets ---
+const preset = computed(() => {
+    version.value;
+    return access.preset();
+});
+const presets = computed<RulePreset[]>(() => {
+    version.value;
+    const own = (core.ModuleManager.getModule<Core>("core")?.OwnRulePresets ?? [])
+        .map((raw) => resolvePreset(raw, (id) => rules.getDefinition(id) !== undefined))
+        .filter((p): p is RulePreset => p !== null);
+    return [...RULE_PRESETS, ...own];
+});
+const isCurrent = (p: RulePreset): boolean => preset.value?.id === p.id && preset.value.name === p.name;
+const changed = computed(() => {
+    version.value;
+    return preset.value ? presetChanges(preset.value, (id) => access.state(id)).length : 0;
+});
+
+function usePreset(p: RulePreset | null): void {
+    if (canEdit.value) {
+        linger.value = new Set();
+        access.applyPreset(p);
+        touch();
+    }
+}
+
+function openPresets(): void {
+    nav.push({ component: RulePresets, title: "Presets", props: { member: props.member } });
+}
+
+// --- The list ---
+const CATEGORIES = ["Speech", "Social", "Body", "Items", "Sensory", "Rooms", "Protection", "Pet", "Settings", "Other"] as const;
+const search = ref("");
+/** Rules just switched off stay in sight, so a slip is one click to undo. */
+const linger = ref(new Set<string>());
+
+/** On, or held by BCX - either way it applies to them. */
+const isOn = (id: string): boolean => access.state(id).active;
+const inUse = (id: string): boolean => isOn(id) || access.bcxStatus(id) !== "none";
+
+const activeCount = computed(() => {
+    version.value;
+    return access.definitions().filter((d) => isOn(d.id)).length;
+});
+const total = access.definitions().length;
+
+const groups = computed(() => {
+    version.value;
+    const term = search.value.trim().toLocaleLowerCase();
+    return CATEGORIES.map((category) => {
+        const all = access.definitions().filter((d) => d.category === category);
+        return {
+            category,
+            on: all.filter((d) => isOn(d.id)).length,
+            total: all.length,
+            shown: all.filter((d) => (term.length > 0
+                ? d.name.toLocaleLowerCase().includes(term) || d.description.toLocaleLowerCase().includes(term)
+                : showAll.value || inUse(d.id) || linger.value.has(d.id))),
+        };
+    }).filter((group) => group.shown.length > 0);
+});
+
+function setView(all: boolean): void {
+    showAll.value = all;
+    linger.value = new Set();
+}
+
+/** Only what is out of the ordinary gets a word; a plain active rule just has its switch on. */
+function noteFor(id: string): string {
+    const state = access.state(id);
+    if (access.ownerLocked(id)) {
+        return "Owner only";
+    }
+    if (access.weldLocked(id)) {
+        return "Welded";
+    }
+    if (local && rules.isRulePunishmentForced(id)) {
+        return "Punishment";
+    }
+    if (local && rules.isRuleContractBound(id)) {
+        return "Contract";
+    }
+    if (access.bcxStatus(id) === "inEffect") {
+        return "By BCX";
+    }
+    if (state.active && !state.enforce) {
+        return "Only recorded";
+    }
+    return local && state.active && !rules.ruleInEffect(id) ? "Waiting" : "";
+}
+
+function fixed(id: string): boolean {
+    return !canEdit.value || access.weldLocked(id) || (access.ownerLocked(id) && !access.isOwner())
+        || (local && (rules.isRuleContractBound(id) || rules.isRulePunishmentForced(id)));
+}
+
+function flip(definition: RuleDefinition): void {
+    const on = !isOn(definition.id);
+    if (on) {
+        // A rule that is on should do something: "only recorded" is a choice made under Adjust
+        access.setEnforce(definition.id, true);
+    } else {
+        linger.value = new Set([...linger.value, definition.id]);
+    }
+    access.setActive(definition.id, on);
+    touch();
+}
+
+const opened = computed(() => (openRule.value === null ? undefined : rules.getDefinition(openRule.value)));
+
+function openGlobalConditions(): void {
+    nav.push({
+        component: Conditions,
+        title: "When the rules apply",
+        props: {
+            removeLabel: "Deactivate",
+            hideTimer: true,
+            get: () => access.globalConditions(),
+            set: (c: unknown) => access.setGlobalConditions(c as never),
+            canEdit: () => access.canEdit(),
+        },
+    });
+}
+
+// --- Changes for someone else are sent together ---
+const pendingCount = computed(() => {
+    version.value;
+    return access.pendingCount();
+});
+function send(): void {
+    access.save();
+    touch();
+}
+function discard(): void {
+    access.discard();
+    touch();
+}
+</script>
+
+<template>
+    <p v-if="dead" class="text-fg-dim">They are no longer in this room.</p>
+    <div v-else class="@container flex h-full flex-col gap-3">
+        <div class="flex shrink-0 flex-wrap items-center gap-2" role="group" aria-label="Presets">
+            <button
+                v-for="p in presets"
+                :key="`${p.id}:${p.name}`"
+                class="rounded-md px-3.5 py-1.5 disabled:opacity-50"
+                :class="isCurrent(p) ? 'font-semibold' : 'hover:bg-surface-hover'"
+                :style="isCurrent(p)
+                    ? 'background: var(--bcs-accent); border: 1px solid var(--bcs-accent); color: var(--bcs-on-accent);'
+                    : 'border: 1px solid var(--bcs-border);'"
+                :aria-pressed="isCurrent(p)"
+                :title="p.description"
+                :disabled="!canEdit"
+                @click="isCurrent(p) ? openPresets() : usePreset(p)"
+            >{{ p.name }}</button>
+            <button class="px-1.5 text-fg-dim underline underline-offset-2 hover:text-fg" @click="openPresets()">About presets</button>
+        </div>
+
+        <div class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2">
+            <h2 class="text-lg font-semibold">{{ preset ? preset.name : "No preset" }}{{ changed > 0 ? `, ${changed} change${changed === 1 ? "" : "s"}` : "" }}</h2>
+            <span class="text-fg-dim">{{ activeCount }} of {{ total }} rules on</span>
+            <button
+                v-if="changed > 0 && canEdit"
+                class="rounded-md bg-surface px-3 py-1 hover:bg-surface-hover"
+                style="border: 1px solid var(--bcs-border);"
+                @click="usePreset(preset)"
+            >Put back</button>
+            <span class="flex-1"></span>
+            <button class="text-fg-dim underline underline-offset-2 hover:text-fg" title="Place, time and company in which the rules count" @click="openGlobalConditions()">When they apply</button>
+            <input v-model="search" type="text" class="w-40" placeholder="Find a rule" aria-label="Find a rule">
+            <span class="inline-flex overflow-hidden rounded-md" style="border: 1px solid var(--bcs-border);" role="group" aria-label="Which rules to show">
+                <button class="px-3 py-1" :class="showAll ? 'text-fg-dim' : 'bg-surface-hover font-semibold'" :aria-pressed="!showAll" @click="setView(false)">Active</button>
+                <button class="px-3 py-1" :class="showAll ? 'bg-surface-hover font-semibold' : 'text-fg-dim'" :aria-pressed="showAll" @click="setView(true)">All rules</button>
+            </span>
+        </div>
+
+        <div v-if="pendingCount > 0" class="flex shrink-0 items-center gap-3 rounded-md bg-surface px-3 py-2">
+            <span class="min-w-0 flex-1">{{ pendingCount }} change{{ pendingCount === 1 ? "" : "s" }} not sent yet</span>
+            <button class="rounded-md px-4 py-1.5 font-semibold" style="background: var(--bcs-accent); color: var(--bcs-on-accent);" @click="send()">Send</button>
+            <button class="rounded-md px-3 py-1.5 hover:bg-surface-hover" style="border: 1px solid var(--bcs-border);" @click="discard()">Undo</button>
+        </div>
+
+        <div class="flex min-h-0 flex-1 gap-6">
+            <div class="min-w-0 flex-1 overflow-y-auto pr-2" :class="{ 'hidden @3xl:block': opened }">
+                <p v-if="groups.length === 0" class="text-fg-dim">
+                    {{ search.trim() ? "No rule with that name." : "No rules are on. Pick a preset, or open All rules." }}
+                </p>
+                <div style="columns: 270px; column-gap: 30px;">
+                    <section v-for="group in groups" :key="group.category" class="mb-5" style="break-inside: avoid;">
+                        <h3 class="flex items-baseline justify-between pb-1 text-base font-semibold" style="border-bottom: 1px solid var(--bcs-border);">
+                            {{ group.category }}
+                            <small class="text-fg-dim" style="font: 13px system-ui, sans-serif;">{{ group.on }} of {{ group.total }}</small>
+                        </h3>
+                        <div
+                            v-for="definition in group.shown"
+                            :key="definition.id"
+                            class="flex min-h-9 items-center gap-2.5 rounded px-1 hover:bg-surface"
+                            :style="openRule === definition.id ? 'background: var(--bcs-surface);' : ''"
+                        >
+                            <button
+                                class="min-w-0 flex-1 py-1 text-left"
+                                :class="{ 'text-fg-dim': !inUse(definition.id) }"
+                                :title="`${definition.description}\n\nClick to adjust`"
+                                @click="openRule = openRule === definition.id ? null : definition.id"
+                            >{{ definition.name }}</button>
+                            <small v-if="noteFor(definition.id)" class="shrink-0 text-accent" style="font-size: 12px;">{{ noteFor(definition.id) }}</small>
+                            <input
+                                type="checkbox"
+                                role="switch"
+                                :aria-label="definition.name"
+                                :checked="isOn(definition.id)"
+                                :disabled="fixed(definition.id)"
+                                @change="flip(definition)"
+                            >
+                        </div>
+                    </section>
+                </div>
+            </div>
+
+            <aside v-if="opened" class="flex w-full min-w-0 flex-col gap-3 overflow-y-auto @3xl:w-96 @3xl:shrink-0 @3xl:border-l @3xl:pl-5" style="border-color: var(--bcs-border); border-left-style: solid;">
+                <div class="flex items-start gap-3">
+                    <h2 class="min-w-0 flex-1 text-lg font-semibold">{{ opened.name }}</h2>
+                    <button class="rounded-md bg-surface px-3 py-1 hover:bg-surface-hover" style="border: 1px solid var(--bcs-border);" @click="openRule = null">Close</button>
+                </div>
+                <RuleConfig :key="opened.id" :rule-id="opened.id" :member="member" beside @changed="touch()" />
+            </aside>
+        </div>
+    </div>
+</template>

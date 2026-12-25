@@ -31,7 +31,6 @@ export default class DataSync extends ModuleInstance {
         Author: BCS_AUTHOR,
         Description: "Data syncing between BCS users",
         Active: true,
-        Icon: "",
         HoverText: "",
         PublicData: false,
         Reference: "data-sync",
