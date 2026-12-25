@@ -12,6 +12,8 @@ export enum StorageType {
 export interface SaveFile {
     /** BCS version that last wrote this save (used for update detection/migrations) */
     version: string;
+    /** How often this save was written: the higher of two copies is the newer one */
+    count?: number;
     /** Per-module data, keyed by module slug */
     modules: Record<string, Record<string, unknown>>;
 }

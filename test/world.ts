@@ -5,6 +5,8 @@ import Core from "@/modules/Core";
 import Punishments from "@/modules/Punishments";
 import Roles from "@/modules/Roles";
 import Rules from "@/modules/Rules";
+import Strict from "@/modules/Strict";
+import Watch from "@/modules/Watch";
 import Welding from "@/modules/Welding";
 import type { ModuleInstance } from "@/system/module/ModuleInstance";
 
@@ -17,9 +19,9 @@ export const TALK = "speech.forbidOOC", SUMMON = "other.summon";
 type Hook = (args: unknown[], next: (args: unknown[]) => unknown) => unknown;
 export const g = globalThis as Record<string, unknown>;
 let hooks: Record<string, Hook[]>;
-let sent: { event: string; data: { Dictionary?: unknown } }[];
+export let sent: { event: string; data: { Dictionary?: unknown } }[];
 export let modules: Record<string, ModuleInstance>;
-export let rules: Rules, authority: Authority, contracts: Contracts, core: Core;
+export let rules: Rules, authority: Authority, contracts: Contracts, core: Core, strict: Strict, watch: Watch;
 
 /** What BCX says about every rule; null = BCX is not there. */
 export const bcx: { rule: { inEffect: boolean; isEnforced: boolean } | null } = { rule: null };
@@ -57,6 +59,7 @@ beforeEach(async () => {
     g.ChatRoomData = null;
     g.ServerPlayerIsInChatRoom = () => false;
     g.ServerIsConnected = true;
+    g.CurrentTime = 1_800_000_000_000;
     g.LZString = { compressToBase64: (s: string) => s, decompressFromBase64: (s: string) => s };
     g.ServerSend = (event: string, d: { Dictionary?: unknown }) => { sent.push({ event, data: d }); };
     g.ChatRoomSendLocal = () => {};
@@ -75,7 +78,7 @@ beforeEach(async () => {
         },
     };
     modules = {};
-    for (const Module of [Roles, Authority, Rules, Punishments, Contracts, Welding, Core]) {
+    for (const Module of [Roles, Authority, Rules, Punishments, Contracts, Welding, Strict, Watch, Core]) {
         const module = new (Module as unknown as new (p: unknown) => ModuleInstance)(parent);
         modules[module.Slug] = module;
     }
@@ -83,6 +86,8 @@ beforeEach(async () => {
     authority = modules.authority as Authority;
     contracts = modules.contracts as Contracts;
     core = modules.core as Core;
+    strict = modules.strict as Strict;
+    watch = modules.watch as Watch;
     for (const module of Object.values(modules)) {
         if (module.Slug !== "core") {
             await module.Init();

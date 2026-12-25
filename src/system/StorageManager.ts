@@ -1,11 +1,24 @@
 import type { RuleStateData } from "@/system/rules/RuleTypes";
 import { AUTH_STRING_SIZE, SAVE_FILE_VERSION, SaveFile, StorageType, defaultSaveFile } from "@/system/storage/SaveFile";
-import { BCPLUS_STORAGE, BCS_STORAGE, BCS_VERSION } from "@/system/Constants";
+import { BCPLUS_STORAGE, BCS_STORAGE, BCS_VERSION, SAVE_SEAL } from "@/system/Constants";
 import { debug, err, info, log } from "@/system/Console";
 import { modalConfirm, modalInfo, modalPrompt } from "@/gui/Modal";
 import { hmacSHA256 } from "@/utils/Crypto";
 
-export type VerifyResponse = "Success" | "Failed" | "Unofficial";
+/** A save is sealed when written; one that no longer matches its seal was changed outside BCS. */
+export type SealCheck = "whole" | "edited";
+
+/** The parts of a save that count before any module runs. */
+interface SaveFacts {
+    held: boolean;
+    born: unknown;
+    count: number;
+}
+
+function factsOf(save: SaveFile): SaveFacts {
+    const strict = (save.modules as SaveFile["modules"] | undefined)?.["strict"];
+    return { held: strict?.["held"] === true, born: strict?.["born"], count: save.count ?? 0 };
+}
 
 const SYNC_DEBOUNCE_MS = 250;
 
@@ -16,8 +29,7 @@ const SYNC_DEBOUNCE_MS = 250;
  *
  * Save format (compatible with the original design):
  * `<format-version>:<lzstring-base64 json>:<hmac16 | "-">`
- * The HMAC marks saves written by official builds; builds without a
- * `BCS_SAVE_KEY` write `-` and skip verification.
+ * The HMAC is a seal, not a secret: it shows when someone changed the text by hand.
  */
 export default class StorageManager {
 
@@ -29,6 +41,9 @@ export default class StorageManager {
     private syncTimer: ReturnType<typeof setTimeout> | null = null;
     /** After a wipe, nothing may write again until BCS restarts - a pending debounced sync would resurrect the data. */
     private wiped = false;
+
+    /** What someone did to the save of a player under control since the last start, or null. */
+    Trouble: "edited" | "missing" | null = null;
 
     /** Invoked after every successful persist (used to broadcast public data changes). */
     onAfterSync: (() => void) | null = null;
@@ -89,53 +104,47 @@ export default class StorageManager {
             this.storageLocation = StorageType.ExtensionSettings;
         }
 
+        const backupText = localStorage.getItem(this.getLocalStorageName(true));
+        const backup = typeof backupText === "string" ? await this.examine(backupText) : null;
+
         if (saved === null) {
-            const backup = localStorage.getItem(this.getLocalStorageName(true));
-            if (typeof backup === "string" && await modalConfirm("A backup of your data was found, would you like to use it?")) {
-                saved = backup;
+            // Someone under control does not get to choose: "no" would be a way out
+            if (backup && (backup.held || await modalConfirm("A backup of your data was found, would you like to use it?"))) {
+                this.Trouble = backup.held ? "missing" : null;
                 // Recovery, not a mode choice: stay in ExtensionSettings mode
                 // so the next sync repopulates the server copy and the save
                 // keeps roaming across devices
+                this.load(backupText!);
+                void this.safeSync();
+                return true;
             }
-        }
-
-        if (saved === null) {
             log("First time init");
             await this.firstBoot();
             return true;
         }
 
+        const found = await this.examine(saved);
+        const sameSave = backup !== null && backup.check === "whole"
+            && (found === null || (backup.born !== undefined && backup.born === found.born));
         try {
-            const verdict = await this.verifySaveFile(saved);
-            if (verdict === "Unofficial" && !await modalConfirm(
-                "You are using an unofficial version of BCS.\n"
-                + "If you continue, you will not be able to return to the official version without resetting your data.\n"
-                + "Are you sure you want to continue?",
-            )) {
-                return false;
+            if (found?.check === "edited" && (found.held || (sameSave && backup.held))) {
+                this.Trouble = "edited";
             }
-            this.load(saved, verdict);
+            // The copy on this computer is better when the save was changed by
+            // hand, cannot be read, or lost its last changes with the connection
+            if (sameSave && (found === null || found.count < backup.count || (this.Trouble !== null && backup.held))
+                && (found !== null || backup.held || await modalConfirm(
+                    "Your BCS save could not be loaded, but an intact backup from this device exists.\n"
+                    + "Restore the backup?",
+                ))) {
+                this.load(backupText!);
+                void this.safeSync();
+            } else {
+                this.load(saved);
+            }
             return true;
         } catch (e) {
             err("Failed to load save data:", e);
-            // The primary save is corrupt - offer the last-known-good backup
-            // BEFORE anything destructive (this is exactly what it is for)
-            const backup = localStorage.getItem(this.getLocalStorageName(true));
-            if (typeof backup === "string" && backup !== saved) {
-                try {
-                    const verdict = await this.verifySaveFile(backup);
-                    if (verdict !== "Failed" && await modalConfirm(
-                        "Your BCS save could not be loaded, but an intact backup from this device exists.\n"
-                        + "Restore the backup?",
-                    )) {
-                        this.load(backup, verdict);
-                        void this.safeSync();
-                        return true;
-                    }
-                } catch (backupError) {
-                    err("Backup is also unreadable:", backupError);
-                }
-            }
             if (await modalConfirm(`Failed to load save data...\n${String(e)}\nContinue with a full reset?`, true)) {
                 this.clear();
                 await this.firstBoot();
@@ -160,7 +169,7 @@ export default class StorageManager {
             return false;
         }
         try {
-            this.load(saved, "Success");
+            this.load(saved);
             const core = (this.Data.modules["core"] ??= {});
             const setup = core["preset"];
             core["setup"] = typeof setup === "string" ? setup : "Switch";
@@ -183,25 +192,21 @@ export default class StorageManager {
         }
     }
 
-    async verifySaveFile(save: string): Promise<VerifyResponse> {
-        const parts = save.split(":");
-        if (parts.length !== 3 || parts[0] !== SAVE_FILE_VERSION.toString()) {
-            throw new Error("Invalid save file version");
+    /** Looks at a save without loading it; null when it cannot be read. */
+    private async examine(save: string): Promise<(SaveFacts & { check: SealCheck }) | null> {
+        try {
+            const [version, data, seal, ...more] = save.split(":");
+            if (version !== SAVE_FILE_VERSION.toString() || data === undefined || more.length > 0) {
+                return null;
+            }
+            const facts = factsOf(this.deserialize(data));
+            // Saves from before the seal have neither seal nor count
+            const unsealed = seal === "-" && facts.count === 0;
+            const whole = unsealed || seal === await hmacSHA256(data, SAVE_SEAL, AUTH_STRING_SIZE);
+            return { ...facts, check: whole ? "whole" : "edited" };
+        } catch {
+            return null;
         }
-        const [, data, hmac] = parts;
-
-        // Builds without a save key cannot verify - accept anything readable
-        if (BCS_SAVE_KEY === "") {
-            return "Success";
-        }
-        if (hmac === "-") {
-            return "Unofficial";
-        }
-        if (hmac === undefined || data === undefined || hmac.length !== AUTH_STRING_SIZE) {
-            return "Failed";
-        }
-        const calculated = await hmacSHA256(data, BCS_SAVE_KEY, AUTH_STRING_SIZE);
-        return calculated === hmac ? "Success" : "Failed";
     }
 
     /** Persists the current save file to the active storage location (plus backup). */
@@ -212,6 +217,7 @@ export default class StorageManager {
         if (!this.saveFile) {
             throw new Error("Save file not loaded");
         }
+        const count = this.saveFile.count = (this.saveFile.count ?? 0) + 1;
         const json = JSON.stringify(this.saveFile);
         const data = LZString.compressToBase64(json);
         if (!data) {
@@ -229,7 +235,11 @@ export default class StorageManager {
             throw new Error("Serialized data contains forbidden characters");
         }
 
-        const auth = BCS_SAVE_KEY === "" ? "-" : await hmacSHA256(data, BCS_SAVE_KEY, AUTH_STRING_SIZE);
+        const auth = await hmacSHA256(data, SAVE_SEAL, AUTH_STRING_SIZE);
+        // Wiped, or saved anew, in the meantime: this one must not come after that
+        if (this.wiped || this.saveFile.count !== count) {
+            return;
+        }
         const finalSave = `${SAVE_FILE_VERSION}:${data}:${auth}`;
 
         if (this.storageLocation === StorageType.LocalStorage) {
@@ -254,19 +264,17 @@ export default class StorageManager {
         void this.safeSync();
     }
 
-    /** Wipes all BCS data everywhere; returns whether the wipe happened. */
-    async wipeAllData(ask: boolean = true): Promise<boolean> {
-        if (ask) {
-            const answer = await modalPrompt(
-                "Are you sure you want to wipe all BCS data?\nThis cannot be undone!\nEnter your member number to confirm:",
-            );
-            if (answer !== Player.MemberNumber?.toString()) {
-                return false;
-            }
-        }
+    /** Asks for the member number before a wipe; whether it was right. */
+    async confirmWipe(): Promise<boolean> {
+        return await modalPrompt(
+            "Are you sure you want to wipe all BCS data?\nThis cannot be undone!\nEnter your member number to confirm:",
+        ) === Player.MemberNumber?.toString();
+    }
+
+    /** Wipes all BCS data everywhere. BCS has to restart afterwards. */
+    wipe(): void {
         this.clear();
         this.wiped = true;
-        return true;
     }
 
     getLocalStorageName(backup: boolean): string {
@@ -275,10 +283,7 @@ export default class StorageManager {
             : `${BCS_STORAGE}_${Player.MemberNumber}`;
     }
 
-    private load(save: string, verdict: VerifyResponse): void {
-        if (verdict === "Failed") {
-            throw new Error("Save verification failed");
-        }
+    private load(save: string): void {
         const parts = save.split(":");
         const parsed = this.deserialize(parts[1]!);
         if (typeof parsed !== "object" || parsed === null || typeof parsed.version !== "string") {

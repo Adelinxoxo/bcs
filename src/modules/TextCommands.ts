@@ -14,6 +14,7 @@ import type Statistics from "@/modules/Statistics";
 import type Pet from "@/modules/Pet";
 import type DataSync from "@/modules/DataSync";
 import type Core from "@/modules/Core";
+import type Strict from "@/modules/Strict";
 import type Welding from "@/modules/Welding";
 import type { GUI as GUIModule } from "@/modules/GUI";
 
@@ -318,22 +319,8 @@ export default class TextCommands extends ModuleInstance {
             name: "reset",
             description: "Factory reset: wipe ALL BCS data (rules, curses, roles, permissions, log)",
             handler: () => {
-                if (this.ModuleManager.getModule<Welding>("welding")?.isWelded()) {
-                    this.reply("Factory reset is disabled while your collar is welded.");
-                    return;
-                }
-                if (this.ModuleManager.getModule<Core>("core")?.canFactoryReset() === false) {
-                    this.reply("Factory reset is disabled while your owner has locked rules.");
-                    return;
-                }
-                this.reply("Factory reset requested - confirm in the popup. This wipes every BCS "
-                    + "setting, rule, curse, role and log entry, and starts over.");
                 setTimeout(() => {
-                    void this.ModuleManager.getModule<Core>("core")?.factoryReset(true).then((wiped) => {
-                        if (!wiped) {
-                            this.reply("Reset cancelled.");
-                        }
-                    });
+                    void this.ModuleManager.getModule<Strict>("strict")?.reset().then((text) => this.reply(text));
                 }, 100);
             },
         },

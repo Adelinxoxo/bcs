@@ -146,7 +146,7 @@ export function describePlan(plan: SetupPlan, dominant: boolean, hasOwner: boole
         lines.push(hasOwner
             ? "Only your owner or a co-owner can give you control back."
             : "Only a co-owner, or a future owner, can give you control back.");
-        lines.push("The one other way out is a full reset. It wipes everything, and the room is told.");
+        lines.push("The one other way out is a full reset. You have to wait 24 hours for it, it wipes everything, and the room is told.");
     }
     return lines;
 }

@@ -14,3 +14,6 @@ export const BCS_STORAGE = "BCS";
 /** The save of BC+ itself: only ever read, to bring someone's setup over. */
 export const BCPLUS_STORAGE = "BCP";
 export const BCS_PREFIX = "BCS_";
+
+/** Seals the save. Never change it: every existing save would look changed by hand. */
+export const SAVE_SEAL = "BCS save, please leave me whole";

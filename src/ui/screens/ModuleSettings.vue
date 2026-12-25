@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, onMounted } from "vue";
 import { PICKER_KEY } from "@/ui/picker";
-import { bcsCharacter, useBcsVersion, useNow } from "@/ui/composables";
+import { bcsCharacter, useBcsVersion } from "@/ui/composables";
 import SettingRow from "@/ui/components/SettingRow.vue";
 import { membersValue } from "@/system/gui/Settings";
 import { SendBCSMessage } from "@/utils/Messaging";
@@ -13,7 +13,6 @@ import type Pet from "@/modules/Pet";
 const props = defineProps<{ slug: string; member?: number }>();
 const picker = inject(PICKER_KEY)!;
 const { version, touch, core } = useBcsVersion();
-const now = useNow();
 const module = core.ModuleManager.getModule(props.slug);
 const character = bcsCharacter(props.member);
 const remote = props.member !== undefined;
@@ -119,28 +118,6 @@ function refillPet(): void {
         touch();
     }
 }
-
-// --- General page: the factory reset (two-click armed) ---
-import { ref } from "vue";
-import type Core from "@/modules/Core";
-const resetArmedUntil = ref(0);
-const canFactoryReset = computed(() => {
-    version.value;
-    return (core.ModuleManager.getModule("core") as Core | undefined)?.canFactoryReset() ?? false;
-});
-function factoryReset(): void {
-    const coreModule = core.ModuleManager.getModule("core") as Core | undefined;
-    if (!coreModule || !canFactoryReset.value) {
-        return;
-    }
-    if (Date.now() < resetArmedUntil.value) {
-        resetArmedUntil.value = 0;
-        void coreModule.factoryReset();
-    } else {
-        resetArmedUntil.value = Date.now() + 4_000;
-        touch();
-    }
-}
 </script>
 
 <template>
@@ -185,19 +162,6 @@ function factoryReset(): void {
                 title="Top every need back up to 100% (/bcs pet refill works too)"
                 @click="refillPet()"
             >Refill all stats</button>
-        </div>
-        <div v-if="props.slug === 'core' && !remote" class="mt-3 flex items-center gap-3 px-3">
-            <button
-                class="rounded-lg px-4 py-2 disabled:opacity-50"
-                :style="now < resetArmedUntil
-                    ? 'background: rgba(224,82,82,0.25); border: 1px solid #e05252; color: #e05252;'
-                    : 'background: rgba(224,82,82,0.12); border: 1px solid #e05252; color: #e05252;'"
-                :disabled="!canFactoryReset"
-                :title="canFactoryReset
-                    ? 'Factory reset - wipes every BCS setting, rule, curse, role and log entry, and starts over'
-                    : 'Disabled while your collar is welded or your owner has locked rules'"
-                @click="factoryReset()"
-            >{{ now < resetArmedUntil ? "Confirm reset" : "Reset BCS" }}</button>
         </div>
         <p v-if="remote && !canEdit" class="mt-3 px-3 text-sm text-fg-dim">
             {{ module.Config.PublicData

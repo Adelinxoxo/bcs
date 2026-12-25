@@ -14,6 +14,7 @@ import { MemberNumberToName } from "@/utils/Messaging";
 import type { Component } from "vue";
 import type Authority from "@/modules/Authority";
 import type Core from "@/modules/Core";
+import type Strict from "@/modules/Strict";
 
 /**
  * The window frame: whose BCS this is, and its pages as tabs. Sub pages open on top of a tab and carry a back button.
@@ -29,6 +30,7 @@ provide(PICKER_KEY, picker);
 
 const coreModule = core.ModuleManager.getModule<Core>("core");
 const authority = core.ModuleManager.getModule<Authority>("authority");
+const strict = core.ModuleManager.getModule<Strict>("strict");
 
 type Tab = "rules" | "curses" | "record" | "settings";
 const TABS: { id: Tab; label: string; module?: string; component: Component }[] = [
@@ -162,6 +164,21 @@ const status = computed(() => {
         : "You can look, but not change their rules.";
 });
 
+/** Strict mode and a reset that was asked for: nobody should have to look for these. */
+const strictLine = computed(() => {
+    version.value;
+    return member.value !== null && !character.value ? null : strict?.summary(character.value) ?? null;
+});
+const strictOn = computed(() => {
+    version.value;
+    return character.value !== null && strict?.remoteState(character.value) != null;
+});
+function flipStrict(): void {
+    if (character.value) {
+        strict?.send(character.value, strictOn.value ? "off" : "on");
+    }
+}
+
 const current = computed(() => nav.stack[nav.stack.length - 1]);
 </script>
 
@@ -176,6 +193,7 @@ const current = computed(() => nav.stack[nav.stack.length - 1]);
                     <div class="min-w-0 flex-1 cursor-move self-stretch pb-2" @pointerdown="win.startDrag($event)">
                         <h1 class="truncate text-2xl font-semibold leading-tight">{{ welcome ? "BCS" : name }}</h1>
                         <p v-if="!welcome && !win.minimized.value" :class="owned ? '' : 'text-fg-dim'" :style="owned ? 'color: var(--bcs-owner);' : ''">{{ status }}</p>
+                        <p v-if="strictLine && !welcome && !win.minimized.value" class="text-fg-dim">{{ strictLine }}</p>
                     </div>
                     <span v-if="!welcome" class="px-1 pt-1 text-sm text-fg-dim">BCS</span>
                     <button
@@ -210,6 +228,14 @@ const current = computed(() => nav.stack[nav.stack.length - 1]);
                         >
                             <input type="checkbox" role="switch" :checked="onlyMe" @change="flipOnlyMe()">
                             <span>Only I control their BCS</span>
+                        </label>
+                        <label
+                            v-if="owned"
+                            class="flex cursor-pointer items-center gap-3"
+                            title="They cannot change anything themselves, and a reset takes them 7 days. It lasts until you switch it off."
+                        >
+                            <input type="checkbox" role="switch" :checked="strictOn" @click.prevent="flipStrict()">
+                            <span>Strict mode</span>
                         </label>
                         <button v-if="keys && (owned || holding)" class="underline underline-offset-2" @click="returnKeys()">{{ holding ? "Give the keys back" : `Take the keys from ${keys.name}` }}</button>
                         <button

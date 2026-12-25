@@ -14,6 +14,7 @@ import Relationships from "@/ui/screens/Relationships.vue";
 import RolesView from "@/ui/screens/RolesView.vue";
 import RoomsView from "@/ui/screens/RoomsView.vue";
 import Setup from "@/ui/screens/Setup.vue";
+import StrictView from "@/ui/screens/StrictView.vue";
 import StatsView from "@/ui/screens/StatsView.vue";
 import WeldingView from "@/ui/screens/WeldingView.vue";
 import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
@@ -70,6 +71,7 @@ const GROUPS: { title: string; rows: Row[] }[] = [
         rows: [
             { label: "Setup", note: "Pick who controls you, or let a few questions decide", component: Setup },
             { label: "Give someone your keys", note: "They control your BCS until they give them back", action: giveKeys },
+            { label: "Strict mode and reset", note: "No way back for a while, and the last way out", module: "strict", component: StrictView },
             { label: "Permissions", note: "Exactly who may do what", module: "authority", component: Authority },
             { label: "Roles", note: "Co-owners, mistresses and roles of your own", module: "roles", component: RolesView },
             { label: "Names", note: "What people are called", module: "relationships", component: Relationships },
@@ -92,7 +94,7 @@ const GROUPS: { title: string; rows: Row[] }[] = [
             { label: "Rooms", note: "Save a room and open it again", module: "rooms", component: RoomsView },
             { label: "Typing indicator", note: "Show when someone is typing", module: "typing" },
             { label: "Export and import", note: "Copy rules and curses, or bring them over from BCX", component: ExportImport },
-            { label: "BCS itself", note: "Being asked first, window, parts you use, and reset", module: "core" },
+            { label: "BCS itself", note: "Being asked first, window and the parts you use", module: "core" },
         ],
     },
 ];

@@ -5,8 +5,6 @@ declare global {
     const BCS_BUILD: string;
     const BCS_DEV_ENV: boolean;
     const BCS_STABLE: boolean;
-    /** HMAC key marking saves as written by an official build; empty in unofficial/dev builds */
-    const BCS_SAVE_KEY: string;
 
     interface BCSVersion {
         major: number;

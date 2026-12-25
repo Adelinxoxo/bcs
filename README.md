@@ -11,6 +11,8 @@ The Pet module goes back to [MPA (Maya's Petplay Additions)](https://github.com/
 - **The owner is always in control.** The player's owner in the game passes every permission, is never blocked by a setting, contract or other person, and can lock single rules so nobody else can change them.
 - **Setups** decide who controls the player (`src/system/setup/Setups.ts`).
 - **Rule presets** switch a set of rules on in one click (`src/system/rules/RulePresets.ts`). Every rule stays adjustable.
+- **Strict mode** takes the player's own say away for at least 7 days (`src/modules/Strict.ts`). Whoever is under control waits 24 hours for a full reset, 7 days in strict mode.
+- **Cheating is noticed, not guessed** (`src/modules/Watch.ts`): the room hears facts, and a crash, a lost connection or a slow start is never reported.
 - Rule names follow BCX and BC+, so they are familiar.
 
 ## Development

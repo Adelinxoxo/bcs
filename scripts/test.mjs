@@ -22,7 +22,6 @@ await esbuild.build({
         BCS_BUILD: '"test"',
         BCS_DEV_ENV: "false",
         BCS_STABLE: "true",
-        BCS_SAVE_KEY: '""',
         "process.env.NODE_ENV": '"production"',
         __VUE_OPTIONS_API__: "false",
         __VUE_PROD_DEVTOOLS__: "false",

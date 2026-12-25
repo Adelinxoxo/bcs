@@ -74,7 +74,7 @@ test("only the holder and the owner end it; the player's ways out are a reset an
     }
     assert.equal(authority.SoleControl, HOLDER);
     assert.equal(core.applySetup("Switch", { who: 0, scope: "everything", self: true, see: 0 }), false);
-    assert.equal(core.canFactoryReset(), true);
+    assert.equal(core.resetRefusal(), null);
     runHook("ChatRoomListUpdate", [(g.Player as { BlackList: number[] }).BlackList, true, HOLDER]);
     assert.equal(authority.KeyHolder, null);
     await ask(true);

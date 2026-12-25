@@ -20,6 +20,7 @@ import type { SetupId, SetupPlan } from "@/system/setup/Setups";
 import { modalAsk } from "@/gui/Modal";
 import type Authority from "@/modules/Authority";
 import type Logging from "@/modules/Logging";
+import type Strict from "@/modules/Strict";
 import type Welding from "@/modules/Welding";
 import type Rules from "@/modules/Rules";
 import type Contracts from "@/modules/Contracts";
@@ -232,11 +233,15 @@ export default class Core extends ModuleInstance {
         return this.getSetting<boolean>(`module.${slug}`) !== false;
     }
 
+    private get strict(): Strict | undefined {
+        return this.ModuleManager.getModule<Strict>("strict");
+    }
+
     private isWelded(): boolean {
         return this.ModuleManager.getModule<Welding>("welding")?.isWelded() ?? false;
     }
 
-    private hasOwnerLocks(): boolean {
+    hasOwnerLocks(): boolean {
         return this.ModuleManager.getModule<Authority>("authority")?.OwnerOnly === true
             || (this.ModuleManager.getModule<Rules>("rules")?.OwnerLocks.length ?? 0) > 0;
     }
@@ -252,7 +257,7 @@ export default class Core extends ModuleInstance {
         if (this.hasOwnerLocks()) {
             return "your owner has locked rules";
         }
-        return null;
+        return this.strict?.State ? "strict mode is on" : null;
     }
 
     /** Live-applies a toggle: unload stops the module's hooks/listeners immediately. */
@@ -382,34 +387,29 @@ export default class Core extends ModuleInstance {
         this.Data.rulePresets = this.OwnRulePresets.filter((p) => p.name !== name);
     }
 
-    /** While in the future, the reset button is armed and a second click wipes. */
-    private resetArmedUntil = 0;
-
-    /**
-     * Factory reset without a confirm dialog - callers arm their own
-     * confirmation (the General page's two-click button, /bcs reset's modal).
-     * Someone who gave their control away must type their member number, and
-     * the room is told. A welded collar disables it entirely: it would be a one-click escape.
-     */
-    async factoryReset(ask = false): Promise<boolean> {
-        if (!this.canFactoryReset()) {
+    /** Wipes BCS and starts over. When this may happen is up to strict mode's reset. */
+    async factoryReset(): Promise<boolean> {
+        const lockedOut = this.isLockedOut();
+        if (!await this.Storage.confirmWipe() || this.resetRefusal() !== null) {
             return false;
         }
-        const lockedOut = this.isLockedOut();
-        const wiped = await this.Storage.wipeAllData(lockedOut || ask);
-        if (wiped) {
-            if (ServerPlayerIsInChatRoom()) {
-                SendAction(`${Player.Nickname || Player.Name} has wiped their BCS${lockedOut ? " to get their control back" : ""}.`);
-            }
-            BCSNotifyPlayer("BCS has been reset.");
-            this.Core.restart();
+        this.Storage.wipe();
+        if (ServerPlayerIsInChatRoom()) {
+            SendAction(`${Player.Nickname || Player.Name} has wiped their BCS${lockedOut ? " to get their control back" : ""}.`);
         }
-        return wiped;
+        this.Core.restart();
+        return true;
     }
 
-    /** Whether the factory reset is available (a welded collar or rules locked by the owner block it). */
-    canFactoryReset(): boolean {
-        return !this.isWelded() && !this.hasOwnerLocks();
+    /** Why there is no way to a reset at all right now, or null. An owner who is long gone cannot keep it shut. */
+    resetRefusal(): string | null {
+        if (this.strict?.ownerAbsent()) {
+            return null;
+        }
+        if (this.isWelded()) {
+            return "Your collar is welded, so you cannot reset your BCS.";
+        }
+        return this.hasOwnerLocks() ? "Your owner locked you in, so you cannot reset your BCS." : null;
     }
 
     /** Whether the first-run welcome has not been completed yet. */
@@ -432,6 +432,9 @@ export default class Core extends ModuleInstance {
         const holder = this.ModuleManager.getModule<Authority>("authority")?.KeyHolder;
         if (holder?.only) {
             return `Only ${holder.name} controls your BCS right now: they have your keys.`;
+        }
+        if (this.strict?.State) {
+            return "You cannot change this in strict mode.";
         }
         if (this.isLockedOut()) {
             return "You gave your control away. Only the people who hold it can change this.";

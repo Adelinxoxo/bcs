@@ -8,6 +8,7 @@ import { BCSNotifyPlayer, SafeReasonSuffix, SendBCSMessage } from "@/utils/Messa
 import type Core from "@/modules/Core";
 import type Logging from "@/modules/Logging";
 import type Roles from "@/modules/Roles";
+import type Strict from "@/modules/Strict";
 import type { BCSCharacter } from "@/utils/BCSCharacter";
 
 /**
@@ -350,7 +351,8 @@ export default class Authority extends ModuleInstance {
             return false;
         }
         if (memberNumber === Player.MemberNumber) {
-            return this.getSetting<boolean>(`${permissionId}.self`);
+            return this.getSetting<boolean>(`${permissionId}.self`)
+                && (isLooking(permissionId) || !this.ModuleManager.getModule<Strict>("strict")?.State);
         }
         if (this.isOwner(memberNumber)) {
             return true;

@@ -462,8 +462,16 @@ export default class Curses extends ModuleInstance {
         this.suspendedUntil.set(group, Math.max(this.suspendedUntil.get(group) ?? 0, Date.now() + ms));
     }
 
+    private readonly bcxActed = new Map<string, number>();
+
+    /** Whether a BCX curse changed this group a moment ago. */
+    bcxActedOn(group: string): boolean {
+        return Date.now() - (this.bcxActed.get(group) ?? 0) < 10_000;
+    }
+
     /** A BCX curse acted on a group; if we curse it too, our curse yields. */
     private onBCXCurseTrigger(group: string): void {
+        this.bcxActed.set(group, Date.now());
         if (!this.Config.Active || !this.getSlot(group)) {
             return;
         }

@@ -98,7 +98,6 @@ const options = {
         BCS_BUILD: JSON.stringify(dev ? pkg.displayVersion : pkg.version),
         BCS_DEV_ENV: JSON.stringify(dev),
         BCS_STABLE: JSON.stringify(!dev),
-        BCS_SAVE_KEY: JSON.stringify(process.env.BCS_SAVE_KEY ?? ""),
         "process.env.NODE_ENV": JSON.stringify(dev ? "development" : "production"),
         __VUE_OPTIONS_API__: "false",
         __VUE_PROD_DEVTOOLS__: "false",

@@ -14,9 +14,11 @@ import Relationships from "@/modules/Relationships";
 import Roles from "@/modules/Roles";
 import RoomTemplates from "@/modules/RoomTemplates";
 import Rules from "@/modules/Rules";
+import Strict from "@/modules/Strict";
 import Statistics from "@/modules/Statistics";
 import TextCommands from "@/modules/TextCommands";
 import TypingIndicator from "@/modules/TypingIndicator";
+import Watch from "@/modules/Watch";
 import Welding from "@/modules/Welding";
 import { GUI } from "@/modules/GUI";
 
@@ -42,6 +44,8 @@ export default class ModuleManager {
             new Welding(parent),
             new Statistics(parent),
             new Logging(parent),
+            new Strict(parent),
+            new Watch(parent),
             new TextCommands(parent),
             new GUI(parent),
             new Core(parent),

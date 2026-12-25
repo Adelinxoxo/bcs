@@ -73,7 +73,7 @@ test("the wearer cannot get around a lock: directly, by import, by reset or by s
     rules.Data.ownerLocks = [TALK];
     rules.importCode(off);
     assert.equal(rules.peekRuleState(TALK).active, true);
-    assert.equal(core.canFactoryReset(), false);
+    assert.notEqual(core.resetRefusal(), null);
     assert.equal(core.isModuleEnabled("rules"), true);
     core.setSetting("module.rules", false);
     assert.equal(core.isModuleEnabled("rules"), true);
@@ -135,7 +135,7 @@ test("locks sleep when the ownership ends", () => {
     command(OWNER, "setOwnerLock", TALK, true);
     (g.Player as { Ownership: unknown }).Ownership = null;
     assert.equal(rules.isRuleOwnerLocked(TALK), false);
-    assert.equal(core.canFactoryReset(), true);
+    assert.equal(core.resetRefusal(), null);
     assert.equal(authority.hasPermission(OWNER, "rules.edit"), false);
 });
 
@@ -198,7 +198,7 @@ test("the owner's switch shuts out everyone else at once, and gives everything b
     assert.equal(command(STRANGER, "applyPreset", "", null).ok, false);
     assert.equal(command(STRANGER, "setActive", SUMMON, true).ok, false);
     assert.equal(core.isLockedOut(), true);
-    assert.equal(core.canFactoryReset(), false);
+    assert.notEqual(core.resetRefusal(), null);
     assert.equal(rules.canEdit(), false);
     assert.equal(command(OWNER, "setActive", SUMMON, true).ok, true);
     ownerOnly(OWNER, false);
