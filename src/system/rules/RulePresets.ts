@@ -128,8 +128,8 @@ export const RULE_PRESETS: readonly RulePreset[] = [
     {
         id: "complete",
         name: "Complete Submission",
-        description: "Everything at once. The whole Doll, and on top of it deaf, blind and cut off, with every "
-            + "relationship sealed. There is nothing left for them to do. Turns the game's safeword off.",
+        description: "No mercy. Silent, deaf, blind and helpless, with every relationship sealed. They can't speak, move, "
+            + "touch anyone, play with themselves or leave. Only their owner can still be reached. Turns the game's safeword off.",
         rules: {
             ...DOLL,
             ...RELATIONS,
