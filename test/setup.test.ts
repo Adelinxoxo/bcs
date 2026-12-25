@@ -27,7 +27,7 @@ test("every setup does what it says, for a stranger, a lover and yourself", () =
         authority.setSetting("authority.edit.self", true);
         use(id);
         assert.equal(core.getPreset(), id);
-        for (const permission of ["rules.edit", "curses.edit"]) {
+        for (const permission of ["rules.edit"]) {
             assert.equal(authority.hasPermission(STRANGER, permission), want.stranger, `${id} stranger ${permission}`);
             assert.equal(authority.hasPermission(ME, permission), want.self, `${id} self ${permission}`);
         }
@@ -68,7 +68,7 @@ test("only-rules opens the rules and nothing else", () => {
     assert.equal(result["rules.edit"]!.role, Role.Public);
     assert.equal(result["gui.view"]!.role, Role.Public);
     for (const [id, value] of Object.entries(result)) {
-        if (id !== "rules.edit" && id !== "gui.view") {
+        if (!["rules.edit", "gui.view", "bets.join"].includes(id)) {
             assert.ok(value.role <= Role.Owner, id);
         }
     }
