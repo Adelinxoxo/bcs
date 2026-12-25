@@ -8,6 +8,7 @@ import Core from "@/modules/Core";
 import Curses from "@/modules/Curses";
 import DataSync from "@/modules/DataSync";
 import Logging from "@/modules/Logging";
+import Overlap from "@/modules/Overlap";
 import Pet from "@/modules/Pet";
 import Punishments from "@/modules/Punishments";
 import Relationships from "@/modules/Relationships";
@@ -46,6 +47,7 @@ export default class ModuleManager {
             new Logging(parent),
             new Strict(parent),
             new Watch(parent),
+            new Overlap(parent),
             new TextCommands(parent),
             new GUI(parent),
             new Core(parent),

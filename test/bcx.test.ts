@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { OWNER, bcx, authority, command, rules } from "./world";
+import { RULE_DEFINITIONS } from "@/rules/index";
+import { OWNER, bcx, authority, command, core, overlap, rules } from "./world";
 
 const RULE = "speech.forbidTalking";
 
@@ -18,4 +19,77 @@ test("nobody gets around their holder with their own BCX", () => {
     (authority.Data as Record<string, unknown>).ownerOnly = OWNER;
     bcx.rule = { inEffect: true, isEnforced: true };
     assert.equal(rules.ruleInEffect(RULE), true);
+});
+
+const TWIN = RULE_DEFINITIONS.find((d) => d.id === RULE)!.bcxEquivalent!;
+const OTHER = RULE_DEFINITIONS.find((d) => d.bcxEquivalent && d.id !== RULE)!.bcxEquivalent!;
+
+function bcsLeads(): void {
+    bcx.own = { on: { [TWIN]: true, [OTHER]: true }, refuses: [], enforced: true, answers: true };
+    core.setSetting("leader", "BCS leads");
+}
+
+test("BCS leads: the BCX rule is off exactly as long as the BCS one is on", async () => {
+    bcsLeads();
+    await overlap.sync();
+    assert.deepEqual(bcx.own!.on, { [TWIN]: true, [OTHER]: true }, "nothing is on in BCS yet");
+    command(OWNER, "setActive", RULE, true);
+    assert.equal(rules.ruleInEffect(RULE), true, "BCS does not wait for BCX");
+    await overlap.sync();
+    assert.deepEqual(bcx.own!.on, { [TWIN]: false, [OTHER]: true });
+    command(OWNER, "setActive", RULE, false);
+    await overlap.sync();
+    assert.deepEqual(bcx.own!.on, { [TWIN]: true, [OTHER]: true });
+});
+
+test("a rule that was already off in BCX is not switched on", async () => {
+    bcsLeads();
+    bcx.own!.on[TWIN] = false;
+    command(OWNER, "setActive", RULE, true);
+    await overlap.sync();
+    command(OWNER, "setActive", RULE, false);
+    await overlap.sync();
+    assert.equal(bcx.own!.on[TWIN], false);
+});
+
+test("letting BCX lead again, or a reset, gives BCX its rules back", async () => {
+    for (const end of [() => { core.setSetting("leader", "BCX leads"); return overlap.sync(); }, () => overlap.giveBack()]) {
+        bcsLeads();
+        command(OWNER, "setActive", RULE, true);
+        await overlap.sync();
+        assert.equal(bcx.own!.on[TWIN], false);
+        await end();
+        assert.equal(bcx.own!.on[TWIN], true);
+    }
+});
+
+test("BCX keeps what it does not let the player change", async () => {
+    bcsLeads();
+    bcx.own!.refuses = [TWIN];
+    command(OWNER, "setActive", RULE, true);
+    await overlap.sync();
+    assert.equal(bcx.own!.on[TWIN], true);
+    assert.deepEqual(overlap.Data.rules, []);
+});
+
+test("no answer from BCX: the rule still comes back later", async () => {
+    bcsLeads();
+    command(OWNER, "setActive", RULE, true);
+    await overlap.sync();
+    bcx.own!.answers = false;
+    command(OWNER, "setActive", RULE, false);
+    await overlap.sync();
+    assert.equal(bcx.own!.on[TWIN], false);
+    bcx.own!.answers = true;
+    await overlap.sync();
+    assert.equal(bcx.own!.on[TWIN], true);
+});
+
+test("a rule that only records does not switch off one that blocks", async () => {
+    bcsLeads();
+    command(OWNER, "setActive", RULE, true);
+    command(OWNER, "setEnforce", RULE, false);
+    assert.equal(rules.peekRuleState(RULE).enforce, false);
+    await overlap.sync();
+    assert.equal(bcx.own!.on[TWIN], true);
 });

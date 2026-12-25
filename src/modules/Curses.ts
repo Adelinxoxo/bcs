@@ -464,6 +464,12 @@ export default class Curses extends ModuleInstance {
 
     private readonly bcxActed = new Map<string, number>();
 
+    /** The slots cursed right now. */
+    activeGroups(): string[] {
+        return !this.Config.Active || this.Preset === "Dominant" ? []
+            : Object.values(this.Slots).filter((slot) => slot.active).map((slot) => slot.group);
+    }
+
     /** Whether a BCX curse changed this group a moment ago. */
     bcxActedOn(group: string): boolean {
         return Date.now() - (this.bcxActed.get(group) ?? 0) < 10_000;
@@ -476,7 +482,7 @@ export default class Curses extends ModuleInstance {
             return;
         }
         const core = this.ModuleManager.getModule<Core>("core");
-        if (core?.getSetting<boolean>("tandemDefer") === false) {
+        if (core?.bcsLeads()) {
             return;
         }
         this.suspendedUntil.set(group, Date.now() + BCX_YIELD_MS);

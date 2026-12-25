@@ -2,6 +2,7 @@ import { afterEach, beforeEach } from "node:test";
 import Authority from "@/modules/Authority";
 import Contracts from "@/modules/Contracts";
 import Core from "@/modules/Core";
+import Overlap from "@/modules/Overlap";
 import Punishments from "@/modules/Punishments";
 import Roles from "@/modules/Roles";
 import Rules from "@/modules/Rules";
@@ -21,10 +22,33 @@ export const g = globalThis as Record<string, unknown>;
 let hooks: Record<string, Hook[]>;
 export let sent: { event: string; data: { Dictionary?: unknown } }[];
 export let modules: Record<string, ModuleInstance>;
-export let rules: Rules, authority: Authority, contracts: Contracts, core: Core, strict: Strict, watch: Watch;
+export let rules: Rules, authority: Authority, contracts: Contracts, core: Core, strict: Strict, watch: Watch, overlap: Overlap;
 
 /** What BCX says about every rule; null = BCX is not there. */
-export const bcx: { rule: { inEffect: boolean; isEnforced: boolean } | null } = { rule: null };
+export const bcx: {
+    rule: { inEffect: boolean; isEnforced: boolean } | null;
+    /** Or a BCX with rules of its own: which are there and on, and which it lets nobody change */
+    own: { on: Record<string, boolean>; refuses: string[]; enforced: boolean; answers: boolean } | null;
+} = { rule: null, own: null };
+
+const ownBCX = {
+    getRuleState: (id: string) => {
+        const on = bcx.own!.on[id];
+        return { inEffect: on === true, isEnforced: on === true && bcx.own!.enforced, condition: on === undefined ? undefined : { active: on } };
+    },
+    getCurseInfo: () => null,
+    sendQuery: async (_type: string, { conditions, data }: { conditions: string[]; data: { active: boolean } }) => {
+        if (!bcx.own!.answers) {
+            throw new Error("no answer");
+        }
+        for (const id of conditions) {
+            if (id in bcx.own!.on && !bcx.own!.refuses.includes(id)) {
+                bcx.own!.on[id] = data.active;
+            }
+        }
+        return true;
+    },
+};
 
 export const person = (member: number, canInteract = true) =>
     ({ MemberNumber: member, Name: `M${member}`, CanInteract: () => canInteract }) as unknown as Character;
@@ -46,6 +70,7 @@ export function runHook(name: string, args: unknown[]): boolean {
 
 beforeEach(async () => {
     bcx.rule = null;
+    bcx.own = null;
     hooks = {};
     sent = [];
     const data: Record<string, Record<string, unknown>> = {};
@@ -69,7 +94,8 @@ beforeEach(async () => {
         },
         SDK: {
             addHook: (_owner: string, name: string, _priority: number, hook: Hook) => { (hooks[name] ??= []).push(hook); return () => {}; },
-            removeHooks: () => {}, patchFunction: () => {}, bcxInstalled: () => bcx.rule !== null, bcxAPI: () => ({ getRuleState: () => bcx.rule }),
+            removeHooks: () => {}, patchFunction: () => {}, bcxInstalled: () => bcx.rule !== null || bcx.own !== null,
+            bcxAPI: () => (bcx.own ? ownBCX : { getRuleState: () => bcx.rule }),
         },
         Events: { emit: () => {}, on: () => () => {} },
         ModuleManager: {
@@ -78,7 +104,7 @@ beforeEach(async () => {
         },
     };
     modules = {};
-    for (const Module of [Roles, Authority, Rules, Punishments, Contracts, Welding, Strict, Watch, Core]) {
+    for (const Module of [Roles, Authority, Rules, Punishments, Contracts, Welding, Strict, Watch, Overlap, Core]) {
         const module = new (Module as unknown as new (p: unknown) => ModuleInstance)(parent);
         modules[module.Slug] = module;
     }
@@ -88,6 +114,7 @@ beforeEach(async () => {
     core = modules.core as Core;
     strict = modules.strict as Strict;
     watch = modules.watch as Watch;
+    overlap = modules.overlap as Overlap;
     for (const module of Object.values(modules)) {
         if (module.Slug !== "core") {
             await module.Init();

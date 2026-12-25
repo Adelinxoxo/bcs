@@ -22,6 +22,7 @@ import type Authority from "@/modules/Authority";
 import type Logging from "@/modules/Logging";
 import type Strict from "@/modules/Strict";
 import type Welding from "@/modules/Welding";
+import type Overlap from "@/modules/Overlap";
 import type Rules from "@/modules/Rules";
 import type Contracts from "@/modules/Contracts";
 import type { GUI as GUIModule } from "@/modules/GUI";
@@ -30,6 +31,10 @@ import type { GUI as GUIModule } from "@/modules/GUI";
 export const HARDCORE_RULE = "protect.hardcore";
 /** The two hardcore options; personal Core settings, never editable remotely. */
 const HARDCORE_SETTINGS = ["hardcoreSelf", "hardcoreOthers"] as const;
+
+/** Who handles what both BCX and BCS can do. */
+export const LEADERS = ["BCX leads", "BCS leads"] as const;
+export type Leader = typeof LEADERS[number];
 
 const ANSWER_TIME = 2 * 60_000;
 /** After a no, the same person cannot ask again for this long. */
@@ -96,6 +101,11 @@ export default class Core extends ModuleInstance {
     isHeld(): boolean {
         return this.isLockedOut()
             || (this.ModuleManager.getModule<Authority>("authority")?.SoleControl ?? null) !== null;
+    }
+
+    /** Whether BCX runs and steps aside for BCS, rather than the other way round. */
+    bcsLeads(): boolean {
+        return this.bcxInstalled() && this.getSetting<Leader>("leader") === "BCS leads";
     }
 
     override get Settings(): AnySetting[] {
@@ -190,14 +200,15 @@ export default class Core extends ModuleInstance {
                 active: () => !this.hardcoreRuleForced() && !this.isHeld(),
             },
             ...(this.bcxInstalled() ? [{
-                type: "checkbox" as const,
-                name: "tandemDefer",
+                type: "option" as const,
+                name: "leader",
                 category: "General",
-                label: "Defer to BCX in tandem mode",
-                hoverText: "When BCX's version of a BCS rule is in effect, the BCS rule pauses "
-                    + "so both mods never police the same thing twice. BCS curses also yield "
-                    + "when a BCX curse acts on the same item slot.",
-                default: true,
+                label: "When BCX and BCS have the same rule or curse",
+                hoverText: "BCX leads: the BCS one waits while BCX has it on. BCS leads: the BCX one "
+                    + "is switched off while BCS has it on, and back on afterwards. BCX keeps "
+                    + "the ones you are not allowed to change there.",
+                options: [...LEADERS],
+                default: "BCX leads",
                 active: () => !this.isHeld(),
             }] : []),
             ...this.moduleToggleSettings(),
@@ -393,6 +404,7 @@ export default class Core extends ModuleInstance {
         if (!await this.Storage.confirmWipe() || this.resetRefusal() !== null) {
             return false;
         }
+        await this.ModuleManager.getModule<Overlap>("overlap")?.giveBack();
         this.Storage.wipe();
         if (ServerPlayerIsInChatRoom()) {
             SendAction(`${Player.Nickname || Player.Name} has wiped their BCS${lockedOut ? " to get their control back" : ""}.`);
@@ -660,7 +672,7 @@ export default class Core extends ModuleInstance {
         if (this.isFirstRun()) {
             InfoBeep(`Welcome to ${BCS_APP_NAME}! Open your character profile and click the BCS button to get set up.`, 10_000);
         } else {
-            InfoBeep(`${BCS_SHORT_NAME} is ready.${this.BCMode === "tandem" ? " BCX runs too: what both do is left to BCX." : ""}`);
+            InfoBeep(`${BCS_SHORT_NAME} is ready.${this.BCMode === "tandem" ? ` BCX runs too: ${this.bcsLeads() ? "BCS" : "BCX"} handles what both do.` : ""}`);
         }
         log(`Ready! Running ${mode}.`);
 

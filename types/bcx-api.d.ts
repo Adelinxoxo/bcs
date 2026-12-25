@@ -116,6 +116,16 @@ interface BCX_ModAPI extends BCXEventEmitter<BCX_Events> {
 
     /** Returns info about how a slot is cursed */
     getCurseInfo(group: AssetGroupName): BCX_CurseInfo | null;
+
+    /**
+     * Asks BCX to do something, as the player and within their BCX permissions.
+     * Rejects when BCX does not answer or finds the request invalid.
+     */
+    sendQuery(type: "conditionUpdateMultiple", data: {
+        category: "rules" | "curses";
+        conditions: string[];
+        data: { active?: boolean };
+    }, target: "Player", timeout?: number): Promise<boolean>;
 }
 
 interface BCX_ConsoleInterface {

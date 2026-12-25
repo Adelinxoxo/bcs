@@ -5,7 +5,9 @@ import { SETUPS, asksFirst, describePlan } from "@/system/setup/Setups";
 import { Role } from "@/system/Roles";
 import type { SetupId, SetupPlan } from "@/system/setup/Setups";
 import type Authority from "@/modules/Authority";
+import { LEADERS } from "@/modules/Core";
 import type Core from "@/modules/Core";
+import type { Leader } from "@/modules/Core";
 
 const core = inject(BCS_KEY)!;
 const nav = inject(NAV_KEY)!;
@@ -62,6 +64,15 @@ const answers = ref<number[]>([]);
 const chosen = ref<{ id: SetupId; name: string; plan: SetupPlan } | null>(null);
 const problem = ref("");
 const askFirst = ref(true);
+const hasBCX = core.SDK.bcxInstalled();
+/** Nothing is chosen for them the first time. */
+const leader = ref<Leader | null>(firstRun ? null : coreModule.getSetting<Leader>("leader"));
+const LEADER_NOTES: Record<Leader, string> = {
+    "BCX leads": "While a rule or curse is on in BCX, the same one in BCS waits.",
+    "BCS leads": "While a rule or curse is on in BCS, the same one in BCX is switched off. It comes back on afterwards.",
+};
+/** In the Dominant setup no rule applies, so there is nothing to share out. */
+const asksLeader = computed(() => hasBCX && (chosen.value?.id !== "Dominant" || hasOwner));
 
 /** The questions that still make sense after the answers so far. */
 function questionsFor(plan: SetupPlan): Question[] {
@@ -112,6 +123,9 @@ const lines = computed(() => (chosen.value
 function confirm(): void {
     if (chosen.value && coreModule.applySetup(chosen.value.id, chosen.value.plan)) {
         coreModule.setSetting("askPresets", askFirst.value);
+        if (asksLeader.value && leader.value) {
+            coreModule.setSetting("leader", leader.value);
+        }
         nav.home();
     }
 }
@@ -207,12 +221,23 @@ const SECONDARY = "rounded-lg bg-surface px-4 py-2 hover:bg-surface-hover";
                 </span>
                 <input v-model="askFirst" type="checkbox">
             </label>
+            <fieldset v-if="asksLeader" class="flex flex-col gap-3 rounded-lg bg-surface p-4" style="border: 1px solid var(--bcs-border);">
+                <legend class="sr-only">BCX and BCS</legend>
+                <span class="font-semibold">You also use BCX. Which one handles the rules and curses they share?</span>
+                <label v-for="option in LEADERS" :key="option" class="flex cursor-pointer items-start gap-3">
+                    <input v-model="leader" type="radio" name="bcs-leader" :value="option" class="mt-1">
+                    <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span>{{ option }}</span>
+                        <span class="text-sm text-fg-dim">{{ LEADER_NOTES[option] }}</span>
+                    </span>
+                </label>
+            </fieldset>
             <p v-if="problem" class="text-accent">{{ problem }}</p>
             <div class="flex flex-wrap gap-3">
                 <button
                     :class="PRIMARY"
                     style="background: var(--bcs-fill); color: var(--bcs-on-accent);"
-                    :disabled="problem !== ''"
+                    :disabled="problem !== '' || (asksLeader && leader === null)"
                     @click="confirm()"
                 >{{ chosen.plan.self ? "Use this setup" : "Yes, lock me out" }}</button>
                 <button :class="SECONDARY" style="border: 1px solid var(--bcs-border);" @click="back()">Back</button>

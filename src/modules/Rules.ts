@@ -512,7 +512,7 @@ export default class Rules extends ModuleInstance {
      * "active" - switched on in BCX but its conditions do not currently hold
      * (BCS does NOT defer - BCX is not policing - but the rule is listed so
      * the full BCX coverage stays visible);
-     * "none" - no equivalent, not added in BCX, or deferral disabled.
+     * "none" - no equivalent, not added in BCX, or BCS leads.
      */
     bcxEquivalentStatus(id: string): BCXEquivalentStatus {
         const definition = this.registry.get(id);
@@ -520,7 +520,7 @@ export default class Rules extends ModuleInstance {
             return "none";
         }
         const core = this.ModuleManager.getModule<Core>("core");
-        if (core?.getSetting<boolean>("tandemDefer") === false) {
+        if (core?.bcsLeads()) {
             return "none";
         }
         let state = this.bcxRuleStates.get(definition.bcxEquivalent);
@@ -543,6 +543,29 @@ export default class Rules extends ModuleInstance {
         } catch {
             return "none";
         }
+    }
+
+    /**
+     * BCX's names for the rules that are on here, for when BCS leads. Without
+     * those that only record here while BCX really blocks.
+     */
+    bcxTwins(): string[] {
+        if (!this.Config.Active || this.Preset === "Dominant") {
+            return [];
+        }
+        const twins: string[] = [];
+        for (const [id, { bcxEquivalent }] of this.registry) {
+            const state = this.peekRuleState(id);
+            if (bcxEquivalent && state.active
+                && (state.enforce || this.SDK.bcxAPI()?.getRuleState(bcxEquivalent)?.isEnforced !== true)) {
+                twins.push(bcxEquivalent);
+            }
+        }
+        return twins;
+    }
+
+    nameOfBCXTwin(bcxId: string): string | undefined {
+        return [...this.registry.values()].find((definition) => definition.bcxEquivalent === bcxId)?.name;
     }
 
     /**
