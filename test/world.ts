@@ -1,6 +1,7 @@
 import { afterEach, beforeEach } from "node:test";
 import Authority from "@/modules/Authority";
 import Bets from "@/modules/Bets";
+import Commands from "@/modules/Commands";
 import Core from "@/modules/Core";
 import Overlap from "@/modules/Overlap";
 import Roles from "@/modules/Roles";
@@ -107,7 +108,7 @@ beforeEach(async () => {
         },
     };
     modules = {};
-    for (const Module of [Roles, Authority, Rules, Bets, Eternal, Strict, Watch, Overlap, Core]) {
+    for (const Module of [Roles, Authority, Rules, Bets, Eternal, Strict, Watch, Overlap, Commands, Core]) {
         const module = new (Module as unknown as new (p: unknown) => ModuleInstance)(parent);
         modules[module.Slug] = module;
     }

@@ -121,6 +121,10 @@ function remove(preset: RulePreset): void {
                 <button class="text-accent" @click="open = open === preset.name ? null : preset.name">
                     {{ open === preset.name ? "Hide the rules" : `Show the ${ruleNames(preset).length} rules` }}
                 </button>
+                <span
+                    v-if="preset.id !== 'own' || member === undefined" class="text-fg-dim"
+                    title="Works without BCS too, for everyone who may change the rules. !bcs off ends it."
+                >Whisper: !bcs {{ preset.id === "own" ? preset.name.toLocaleLowerCase() : preset.id }}</span>
                 <button v-if="preset.id === 'own'" class="text-fg-dim" @click="remove(preset)">Delete</button>
             </div>
             <p v-if="open === preset.name" class="text-sm">{{ ruleNames(preset).join(" · ") }}</p>

@@ -13,7 +13,7 @@ import { debug, warn } from "@/system/Console";
 import type { Originator } from "@/system/module/ModuleTypes";
 import type Roles from "@/modules/Roles";
 import { presetPayload, resolvePreset } from "@/system/rules/RulePresets";
-import type { RulePreset } from "@/system/rules/RulePresets";
+import type { ActivePreset, RulePreset } from "@/system/rules/RulePresets";
 import type Core from "@/modules/Core";
 import type Authority from "@/modules/Authority";
 import type DataSync from "@/modules/DataSync";
@@ -34,7 +34,7 @@ const CLASHING = new Set([
 ]);
 const clashes = (id: string): boolean => CLASHING.has(id) || id.startsWith("settings.");
 
-type RemoteCommandResult = { ok: true; notify: string; log: string; label: string } | { ok: false; reason: string };
+type RemoteCommandResult = { ok: true; notify: string; log: string; label: string; note?: string } | { ok: false; reason: string };
 
 /** Switching on this many rules in one go is as big a step as a preset. */
 const MANY_RULES = 5;
@@ -909,7 +909,7 @@ export default class Rules extends ModuleInstance {
             const note = skipped > 0 ? ` (${skipped} locked rule${skipped === 1 ? "" : "s"} left as they were)` : "";
             return active === undefined
                 ? { ok: true, notify: `switched your preset ${before ?? ""} off${note}`, log: `switched the preset ${before ?? ""} off`, label: "Preset" }
-                : { ok: true, notify: `put you in the preset "${active}"${note}`, log: `applied the preset "${active}"`, label: active };
+                : { ok: true, notify: `put you in the preset "${active}"${note}`, log: `applied the preset "${active}"`, label: active, note };
         }
 
         // Global conditions affect every following rule, so a rule-scoped
@@ -1075,11 +1075,62 @@ export default class Rules extends ModuleInstance {
             SendBCSMessage({ message: "RuleCommandResult", ok: false, rule: content.rule, reason: result.reason }, senderNumber);
             return;
         }
+        this.record(sender, senderNumber, result);
+        SendBCSMessage({ message: "RuleCommandResult", ok: true, rule: content.rule }, senderNumber);
+        this.ModuleManager.getModule<DataSync>("data-sync")?.categorySync(this, senderNumber);
+    }
+
+    /** Tells the player what someone just did, and logs it. */
+    private record(sender: Character, senderNumber: number, result: { notify: string; log: string }): void {
         BCSNotifyPlayer(`${sender.Name} (#${senderNumber}) ${result.notify}.`);
         this.ModuleManager.getModule<Logging>("logging")
             ?.log("rule", `${sender.Name} (#${senderNumber}) ${result.log}`);
-        SendBCSMessage({ message: "RuleCommandResult", ok: true, rule: content.rule }, senderNumber);
+    }
+
+    /** Whether this person may put the player in presets. */
+    mayOrderPresets(senderNumber: number): boolean {
+        return this.ModuleManager.getModule<Authority>("authority")?.hasPermission(senderNumber, "rules.edit", "_global_") === true;
+    }
+
+    /**
+     * A preset ordered by whisper (null = off), with the same checks and the
+     * same question as one sent from the BCS window.
+     * @param tell - answers the one who ordered it, who may not have BCS
+     */
+    async orderPreset(sender: Character, senderNumber: number, preset: ActivePreset | null, tell: (text: string) => void): Promise<void> {
+        const before = this.ActivePreset;
+        const anyOn = Object.keys(before?.rules ?? {}).some((id) => this.peekRuleState(id).active);
+        if (preset === null && this.mayOrderPresets(senderNumber) && !anyOn) {
+            tell("No preset is on.");
+            return;
+        }
+        const content = { message: "RuleCommand", action: "applyPreset", rule: "", value: preset };
+        const core = this.ModuleManager.getModule<Core>("core");
+        const question = this.questionFor(sender, senderNumber, [content]);
+        if (question !== null && core) {
+            let refusal = core.askRefusal(senderNumber);
+            if (refusal === null) {
+                tell(`${Player.Nickname || Player.Name} gets to choose first. You will hear the answer here.`);
+                refusal = await core.askFirst(sender, senderNumber, question);
+            }
+            if (refusal !== null) {
+                tell(`Not done: ${refusal}.`);
+                return;
+            }
+        }
+        const result = this.applyRemoteCommand(sender, senderNumber, content);
+        if (!result.ok) {
+            tell(`Not done: ${result.reason}.`);
+            return;
+        }
+        this.record(sender, senderNumber, result);
         this.ModuleManager.getModule<DataSync>("data-sync")?.categorySync(this, senderNumber);
+        if (preset !== null) {
+            tell(`${result.label} is on${result.note ?? ""}. Whisper "!bcs off" to end it.`);
+            return;
+        }
+        const left = [...this.registry.keys()].filter((id) => this.peekRuleState(id).active).length;
+        tell(`${before?.name} is off.${left === 0 ? "" : ` ${left} other rule${left === 1 ? " is" : "s are"} still on.`}`);
     }
 
     /**

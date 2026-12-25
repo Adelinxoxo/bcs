@@ -4,6 +4,8 @@ import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
 import { Role } from "@/system/Roles";
 import { COMMAND_DEFINITIONS, CommandDefinition } from "@/system/commands/CommandTypes";
 import { BindLineTaskStore, GetLineTask, LineTask, NormalizeLineText, SetLineTask } from "@/system/commands/LineTask";
+import { RULE_PRESETS, resolvePreset } from "@/system/rules/RulePresets";
+import type { ActivePreset } from "@/system/rules/RulePresets";
 import { err } from "@/system/Console";
 import { meantText } from "@/rules/speechUtils";
 import { AnySetting } from "@/system/gui/Settings";
@@ -12,6 +14,10 @@ import type { BCSCharacter } from "@/utils/BCSCharacter";
 import type Authority from "@/modules/Authority";
 import type Logging from "@/modules/Logging";
 import type Core from "@/modules/Core";
+import type Rules from "@/modules/Rules";
+
+/** How a preset's name is compared: "Owner's property" is also found as "owners property". */
+const plain = (text: string): string => text.toLocaleLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
 /** One-shot orders executed on the target's client after validation. */
 export default class Commands extends ModuleInstance {
@@ -185,6 +191,19 @@ export default class Commands extends ModuleInstance {
         SendBCSMessage({ message: "CommandInvokeResult", ok: true }, senderNumber);
     }
 
+    /** The presets that can be ordered by whisper: the built-in ones and what the player saved. */
+    private get whisperPresets(): { names: string[]; say: string; preset: ActivePreset }[] {
+        const rules = this.ModuleManager.getModule<Rules>("rules");
+        const own = this.ModuleManager.getModule<Core>("core")?.OwnRulePresets ?? [];
+        return [
+            ...RULE_PRESETS.map((p) => ({ names: [plain(p.id), plain(p.name)], say: p.id, preset: { id: p.id } })),
+            ...own.flatMap((raw) => {
+                const name = resolvePreset(raw, (id) => rules?.getDefinition(id) !== undefined)?.name;
+                return name === undefined ? [] : [{ names: [plain(name)], say: name.toLocaleLowerCase(), preset: raw }];
+            }),
+        ];
+    }
+
     /**
      * Whisper command interface: "!bcs <command> [text]" whispered by someone
      * with permission - works even when the sender does not run BCS. Replies
@@ -215,16 +234,33 @@ export default class Commands extends ModuleInstance {
             return true;
         }
         const reply = (message: string): void => SendAction(`BCS: ${message}`, sender);
+        const rules = this.ModuleManager.getModule<Rules>("rules");
 
         if (commandId === "" || commandId === "help" || commandId === "commands") {
             const authority = this.ModuleManager.getModule<Authority>("authority");
             const usable = this.Definitions.filter((d) => authority?.hasPermission(senderNumber, "commands.use", d.id));
-            reply(usable.length === 0
-                ? "You are not permitted to use any commands here."
-                : `Commands you may whisper: ${usable.map((d) => `!bcs ${d.id}`).join(", ")}. Add any text after the command.`);
+            const parts: string[] = [];
+            if (rules?.mayOrderPresets(senderNumber)) {
+                parts.push(`Presets you may whisper: ${this.whisperPresets.map((p) => `!bcs ${p.say}`).join(", ")}. End it with !bcs off.`);
+            }
+            if (usable.length > 0) {
+                parts.push(`Commands you may whisper: ${usable.map((d) => `!bcs ${d.id}`).join(", ")}. Add any text after the command.`);
+            }
+            reply(parts.length === 0 ? "You are not permitted to use any commands here." : parts.join(" "));
             return true;
         }
-        const definition = this.Definitions.find((d) => d.id.toLocaleLowerCase() === commandId);
+        // "!bcs preset x" also reaches a saved preset that is named like a command
+        const asPreset = commandId === "preset";
+        const definition = asPreset ? undefined : this.Definitions.find((d) => d.id.toLocaleLowerCase() === commandId);
+        if (!definition && rules) {
+            const wanted = plain(asPreset ? argument : `${commandId} ${argument}`);
+            const preset = wanted === "off" ? null : this.whisperPresets.find((p) => p.names.includes(wanted))?.preset;
+            if (preset !== undefined) {
+                rules.orderPreset(sender, senderNumber, preset, reply)
+                    .catch((e) => err("Whispered preset failed:", e));
+                return true;
+            }
+        }
         if (!definition) {
             reply(`Unknown command "!bcs ${commandId}" - whisper "!bcs help" for the list.`);
             return true;

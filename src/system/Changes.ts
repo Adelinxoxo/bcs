@@ -15,6 +15,7 @@ export const CHANGES: VersionNotes[] = [
             "Strict mode, for when there should be no easy way back",
             "Hand someone your keys and they control your BCS until they give them back",
             "Eternal collar: belong to your owner for good",
+            "Your owner does not need BCS: whispering \"!bcs doll\" is enough, and \"!bcs off\" ends it",
             "Statistics and logs have their own tabs",
         ],
     },

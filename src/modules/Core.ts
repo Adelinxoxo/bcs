@@ -349,16 +349,22 @@ export default class Core extends ModuleInstance {
     private asking = false;
     private readonly saidNo = new Map<number, number>();
 
+    /** Why this person cannot ask the player anything right now, or null. */
+    askRefusal(senderNumber: number): string | null {
+        if (Date.now() < (this.saidNo.get(senderNumber) ?? 0)) {
+            return "they said no a moment ago";
+        }
+        return this.asking ? "they still have another question to answer" : null;
+    }
+
     /**
      * Asks the player on behalf of someone else, one question at a time.
      * Resolves to null for a yes, otherwise to the reason for the other side.
      */
     async askFirst(sender: Character, senderNumber: number, question: string): Promise<string | null> {
-        if (Date.now() < (this.saidNo.get(senderNumber) ?? 0)) {
-            return "they said no a moment ago";
-        }
-        if (this.asking) {
-            return "they still have another question to answer";
+        const refusal = this.askRefusal(senderNumber);
+        if (refusal !== null) {
+            return refusal;
         }
         this.asking = true;
         SendBCSMessage({ message: "Asked" }, senderNumber);
