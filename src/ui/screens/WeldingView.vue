@@ -218,7 +218,7 @@ function togglePref(key: "announceAnniversary" | "showWeldInfo"): void {
             <div class="flex flex-wrap gap-2">
                 <button
                     class="rounded-lg px-4 py-2 font-semibold disabled:opacity-50"
-                    style="background: var(--bcs-accent); color: var(--bcs-on-accent);"
+                    style="background: var(--bcs-fill); color: var(--bcs-on-accent);"
                     :disabled="!participant || ceremony.accepted.includes(me)"
                     @click="sendOrRun('accept')"
                 >Accept</button>
@@ -250,7 +250,7 @@ function togglePref(key: "announceAnniversary" | "showWeldInfo"): void {
             <div>
                 <button
                     class="rounded-lg px-4 py-2 font-semibold disabled:opacity-50"
-                    style="background: var(--bcs-accent); color: var(--bcs-on-accent);"
+                    style="background: var(--bcs-fill); color: var(--bcs-on-accent);"
                     :disabled="!canInitiate"
                     title="Starts the 10-minute three-way vetting - your owner is asked to accept"
                     @click="run(() => welding.startCeremony(me))"
@@ -264,7 +264,7 @@ function togglePref(key: "announceAnniversary" | "showWeldInfo"): void {
             <div v-if="mirror">
                 <button
                     class="rounded-lg px-4 py-2 font-semibold disabled:opacity-50"
-                    style="background: var(--bcs-accent); color: var(--bcs-on-accent);"
+                    style="background: var(--bcs-fill); color: var(--bcs-on-accent);"
                     :disabled="!isTheirOwner"
                     :title="isTheirOwner
                         ? 'Starts the 10-minute three-way vetting on their client'

@@ -125,7 +125,7 @@ function chooseManual(): void {
             <button
                 v-if="request.multi"
                 class="rounded-lg px-4 py-1.5 font-semibold"
-                style="background: var(--bcs-accent); color: var(--bcs-on-accent);"
+                style="background: var(--bcs-fill); color: var(--bcs-on-accent);"
                 @click="emit('finish', [...selected])"
             >Done ({{ selected.length }})</button>
             <button

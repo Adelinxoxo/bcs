@@ -104,7 +104,7 @@ function remove(preset: RulePreset): void {
                 <button
                     v-if="!isActive(preset) || changes(preset) > 0"
                     class="rounded-lg px-4 py-1.5 font-semibold disabled:opacity-50"
-                    style="background: var(--bcs-accent); color: var(--bcs-on-accent);"
+                    style="background: var(--bcs-fill); color: var(--bcs-on-accent);"
                     :disabled="!canEdit"
                     @click="apply(preset)"
                 >{{ isActive(preset) ? "Put back" : "Use" }}</button>

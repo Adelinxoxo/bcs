@@ -158,8 +158,8 @@ const current = computed(() => nav.stack[nav.stack.length - 1]);
 
 <template>
     <div
-        class="@container relative flex h-full flex-col overflow-hidden bg-bg text-fg"
-        style="border: 1px solid var(--bcs-border); border-radius: 10px;"
+        class="@container relative flex h-full flex-col overflow-hidden text-fg"
+        style="background: var(--bcs-page); border: 1px solid var(--bcs-border); border-radius: 10px;"
     >
         <div class="flex min-h-0 flex-1">
             <!-- People -->
@@ -170,17 +170,17 @@ const current = computed(() => nav.stack[nav.stack.length - 1]);
                 style="background: var(--bcs-ground);"
                 aria-label="People"
             >
-                <div class="cursor-move select-none px-2.5 pb-3 pt-3.5 text-xl" style="font-family: var(--bcs-display);" @pointerdown="win.startDrag($event)">BCS</div>
+                <div class="cursor-move select-none px-2.5 pb-3 pt-3.5 text-2xl font-semibold" style="font-family: var(--bcs-display); color: var(--bcs-heading);" @pointerdown="win.startDrag($event)">BCS</div>
                 <button
                     v-for="person in people"
                     :key="person.member ?? 'me'"
                     class="rounded-md px-2.5 py-2 text-left hover:bg-bg"
-                    :style="person.member === member ? 'background: var(--bcs-surface);' : person.usesBcs ? '' : 'opacity: 0.55;'"
+                    :style="person.member === member ? 'background: var(--bcs-surface); box-shadow: inset 3px 0 var(--bcs-accent-hover);' : person.usesBcs ? '' : 'opacity: 0.55;'"
                     :aria-current="person.member === member"
                     @click="choose(person.member)"
                 >
                     <span class="block truncate">{{ person.name }}</span>
-                    <small class="block truncate text-fg-dim" style="font-size: 13px;">{{ person.note }}</small>
+                    <small class="block truncate" :class="person.note === 'Yours' ? '' : 'text-fg-dim'" :style="`font-size: 13px;${person.note === 'Yours' ? ' color: var(--bcs-owner);' : ''}`">{{ person.note }}</small>
                 </button>
             </nav>
 
@@ -226,7 +226,7 @@ const current = computed(() => nav.stack[nav.stack.length - 1]);
                             :aria-selected="entry.id === tab"
                             class="pb-2 pt-1 hover:text-fg"
                             :class="entry.id === tab ? '' : 'text-fg-dim'"
-                            :style="`margin-bottom: -1px; border-bottom: 2px solid ${entry.id === tab ? 'var(--bcs-accent)' : 'transparent'};`"
+                            :style="`margin-bottom: -1px; border-bottom: 3px solid ${entry.id === tab ? 'var(--bcs-accent-hover)' : 'transparent'};`"
                             @click="show(entry.id)"
                         >{{ entry.label }}</button>
                     </div>

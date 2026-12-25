@@ -130,7 +130,7 @@ function refresh(): void {
                     :key="entry[0]"
                     class="rounded-full px-3 py-1"
                     :style="tab === entry[0]
-                        ? 'background: var(--bcs-accent); color: var(--bcs-on-accent);'
+                        ? 'background: var(--bcs-fill); color: var(--bcs-on-accent);'
                         : 'background: var(--bcs-surface); border: 1px solid var(--bcs-border);'"
                     @click="tab = entry[0]"
                 >{{ entry[1] }}</button>

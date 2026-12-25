@@ -191,7 +191,7 @@ function discard(): void {
                 class="rounded-md px-3.5 py-1.5 disabled:opacity-50"
                 :class="isCurrent(p) ? 'font-semibold' : 'hover:bg-surface-hover'"
                 :style="isCurrent(p)
-                    ? 'background: var(--bcs-accent); border: 1px solid var(--bcs-accent); color: var(--bcs-on-accent);'
+                    ? 'background: var(--bcs-fill); border: 1px solid transparent; background-origin: border-box; color: var(--bcs-on-accent);'
                     : 'border: 1px solid var(--bcs-border);'"
                 :aria-pressed="isCurrent(p)"
                 :title="p.description"
@@ -221,7 +221,7 @@ function discard(): void {
 
         <div v-if="pendingCount > 0" class="flex shrink-0 items-center gap-3 rounded-md bg-surface px-3 py-2">
             <span class="min-w-0 flex-1">{{ pendingCount }} change{{ pendingCount === 1 ? "" : "s" }} not sent yet</span>
-            <button class="rounded-md px-4 py-1.5 font-semibold" style="background: var(--bcs-accent); color: var(--bcs-on-accent);" @click="send()">Send</button>
+            <button class="rounded-md px-4 py-1.5 font-semibold" style="background: var(--bcs-fill); color: var(--bcs-on-accent);" @click="send()">Send</button>
             <button class="rounded-md px-3 py-1.5 hover:bg-surface-hover" style="border: 1px solid var(--bcs-border);" @click="discard()">Undo</button>
         </div>
 
@@ -232,7 +232,7 @@ function discard(): void {
                 </p>
                 <div style="columns: 270px; column-gap: 30px;">
                     <section v-for="group in groups" :key="group.category" class="mb-5" style="break-inside: avoid;">
-                        <h3 class="flex items-baseline justify-between pb-1 text-base font-semibold" style="border-bottom: 1px solid var(--bcs-border);">
+                        <h3 class="flex items-baseline justify-between pb-1 text-base font-semibold" style="border-bottom: 1px solid; border-image: linear-gradient(90deg, var(--bcs-accent-hover), var(--bcs-border) 45%) 1;">
                             {{ group.category }}
                             <small class="text-fg-dim" style="font: 13px system-ui, sans-serif;">{{ group.on }} of {{ group.total }}</small>
                         </h3>
@@ -248,7 +248,7 @@ function discard(): void {
                                 :title="`${definition.description}\n\nClick to adjust`"
                                 @click="openRule = openRule === definition.id ? null : definition.id"
                             >{{ definition.name }}</button>
-                            <small v-if="noteFor(definition.id)" class="shrink-0 text-accent" style="font-size: 12px;">{{ noteFor(definition.id) }}</small>
+                            <small v-if="noteFor(definition.id)" class="shrink-0 text-accent" :style="`font-size: 12px;${noteFor(definition.id) === 'Owner only' ? ' color: var(--bcs-owner);' : ''}`">{{ noteFor(definition.id) }}</small>
                             <input
                                 type="checkbox"
                                 role="switch"

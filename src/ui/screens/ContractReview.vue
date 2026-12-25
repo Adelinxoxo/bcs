@@ -151,7 +151,7 @@ function release(): void {
                 class="rounded-lg px-5 py-2.5 font-semibold"
                 :style="now < signArmedUntil
                     ? 'background: #e05252; color: #fff;'
-                    : 'background: var(--bcs-accent); color: var(--bcs-on-accent);'"
+                    : 'background: var(--bcs-fill); color: var(--bcs-on-accent);'"
                 title="Apply and seal every listed rule"
                 @click="sign()"
             >{{ now < signArmedUntil ? "Click again to SIGN" : "Sign the contract" }}</button>

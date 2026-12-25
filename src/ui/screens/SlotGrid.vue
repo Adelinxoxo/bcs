@@ -46,7 +46,7 @@ const groups = computed(() => {
                 :key="tab[0]"
                 class="rounded-full px-4 py-1"
                 :style="category === tab[0]
-                    ? 'background: var(--bcs-accent); color: var(--bcs-on-accent);'
+                    ? 'background: var(--bcs-fill); color: var(--bcs-on-accent);'
                     : 'background: var(--bcs-surface); border: 1px solid var(--bcs-border);'"
                 @click="category = tab[0]"
             >{{ tab[1] }}</button>

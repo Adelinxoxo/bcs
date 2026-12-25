@@ -683,7 +683,7 @@ export default class Core extends ModuleInstance {
             // needs a bright backplate to read at this size
             MainCanvas.beginPath();
             MainCanvas.arc(lockX + lock / 2, lockY + lock / 2, lock * 0.62, 0, Math.PI * 2);
-            MainCanvas.fillStyle = "#e9e6df";
+            MainCanvas.fillStyle = "#f0e8f8";
             MainCanvas.fill();
             MainCanvas.lineWidth = Math.max(1.5, 2 * Zoom);
             MainCanvas.strokeStyle = "#7a1010";

@@ -139,7 +139,7 @@ const SECONDARY = "rounded-lg bg-surface px-4 py-2 hover:bg-surface-hover";
             </p>
             <p class="text-fg-dim">Whatever you choose, your owner in the game always has full control.</p>
             <div class="flex flex-wrap gap-3">
-                <button :class="PRIMARY" style="background: var(--bcs-accent); color: var(--bcs-on-accent);" @click="page = 'choose'">Get started</button>
+                <button :class="PRIMARY" style="background: var(--bcs-fill); color: var(--bcs-on-accent);" @click="page = 'choose'">Get started</button>
                 <button
                     v-if="canBringOver"
                     :class="SECONDARY"
@@ -196,7 +196,7 @@ const SECONDARY = "rounded-lg bg-surface px-4 py-2 hover:bg-surface-hover";
             <div class="flex flex-wrap gap-3">
                 <button
                     :class="PRIMARY"
-                    style="background: var(--bcs-accent); color: var(--bcs-on-accent);"
+                    style="background: var(--bcs-fill); color: var(--bcs-on-accent);"
                     :disabled="problem !== ''"
                     @click="confirm()"
                 >{{ chosen.plan.self ? "Use this setup" : "Yes, lock me out" }}</button>

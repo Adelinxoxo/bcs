@@ -161,7 +161,7 @@ function migrate(): void {
                     class="rounded-lg px-4 py-1.5 font-semibold disabled:opacity-50"
                     :style="now < migrateArmedUntil
                         ? 'background: #e05252; color: #fff;'
-                        : 'background: var(--bcs-accent); color: var(--bcs-on-accent);'"
+                        : 'background: var(--bcs-fill); color: var(--bcs-on-accent);'"
                     :disabled="!canEdit || selected.size === 0"
                     :title="canEdit
                         ? 'Apply every ticked item to your BCS configuration (BCX is not changed)'

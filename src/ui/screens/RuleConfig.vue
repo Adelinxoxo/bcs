@@ -232,7 +232,7 @@ function pickMembers(setting: AnySetting): void {
             <span class="min-w-0 flex-1 text-sm font-semibold" style="color: #d09030;">{{ pendingCount }} unsaved change{{ pendingCount === 1 ? "" : "s" }}</span>
             <button
                 class="rounded-lg px-4 py-1.5 font-semibold"
-                style="background: var(--bcs-accent); color: var(--bcs-on-accent);"
+                style="background: var(--bcs-fill); color: var(--bcs-on-accent);"
                 title="Send every pending change in one batch - discard from the rules list"
                 @click="saveEdits()"
             >Save</button>

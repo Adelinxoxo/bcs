@@ -122,7 +122,7 @@ function toggleAnnounce(): void {
             <button
                 v-if="canEdit"
                 class="rounded-lg px-4 py-2 font-semibold"
-                style="background: var(--bcs-accent); color: var(--bcs-on-accent);"
+                style="background: var(--bcs-fill); color: var(--bcs-on-accent);"
                 @click="addCurse()"
             >Curse a slot...</button>
             <label v-if="local" class="flex cursor-pointer items-center gap-2" :class="{ 'opacity-50': !canEdit }">

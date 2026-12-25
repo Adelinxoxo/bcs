@@ -156,7 +156,7 @@ function sendEntry(): void {
             >
             <button
                 class="rounded-lg px-4 py-1.5 font-semibold"
-                style="background: var(--bcs-accent); color: var(--bcs-on-accent);"
+                style="background: var(--bcs-fill); color: var(--bcs-on-accent);"
                 @click="sendEntry()"
             >Send</button>
         </div>
