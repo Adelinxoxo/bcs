@@ -113,7 +113,10 @@ const FILL = "background: var(--bcs-fill); color: var(--bcs-on-accent);";
                 <p class="text-2xl font-semibold" style="font-family: var(--bcs-font-display, inherit);" role="status">{{ result.won ? "You win" : "You lose" }}</p>
                 <div class="max-w-xl text-center">
                     <p v-if="result.lost.length === 0">{{ result.won ? `${result.loserName} had nothing to lose.` : "You had nothing to lose." }}</p>
-                    <p v-for="(text, i) in result.lost" v-else :key="i">{{ result.won ? `${result.loserName} loses` : "You lose" }} {{ text }}.</p>
+                    <template v-else>
+                        <p class="text-fg-dim">{{ result.won ? `${result.loserName} pays with:` : "You pay with:" }}</p>
+                        <p v-for="(text, i) in result.lost" :key="i" class="first-letter:uppercase">{{ text }}</p>
+                    </template>
                 </div>
                 <button class="rounded-md px-5 py-2 font-semibold" :style="FILL" @click="bets.edit({ again: true }); touch()">Another round</button>
             </template>

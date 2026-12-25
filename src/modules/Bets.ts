@@ -516,13 +516,13 @@ export default class Bets extends ModuleInstance {
         const loser = table.seats[1 - outcome.winner]!;
         const won = winner.member === this.me;
         const lost = table.stakes.filter((stake) => stake.who === loser.member);
-        this.Result = { ...outcome, won, loserName: loser.name, lost: lost.map((stake) => stakeText(stake, true, !won)), at: Date.now() };
+        this.Result = { ...outcome, won, loserName: loser.name, lost: lost.map((stake) => stakeText(stake, true, !won, true)), at: Date.now() };
         this.setPhase("done");
 
         // Paid at once, so leaving during the show helps nobody; told when it is over
         const told: string[] = won ? this.collect(table.stakes, loser) : this.pay(lost, winner);
         this.Events.emit("betEnded", { won });
-        const toRoom = lost.length > 0 ? lost.map((stake) => stakeText(stake, false)).join("; ") : "nothing";
+        const toRoom = lost.length > 0 ? lost.map((stake) => stakeText(stake, false, false, true)).join("; ") : "nothing";
         this.record(`You ${won ? "won against" : "lost to"} ${won ? loser.name : winner.name} (#${won ? loser.member : winner.member}). `
             + `At stake for ${won ? "them" : "you"}: ${toRoom}`);
         const host = this.hosting;
@@ -531,7 +531,7 @@ export default class Bets extends ModuleInstance {
                 const how = outcome.rolls
                     ? `roll the dice: ${table.seats.map((seat, i) => `${seat.name} has ${outcome.rolls![i as 0 | 1].reduce((a, b) => a + b)}`).join(", ")}`
                     : `flip a coin: ${outcome.heads ? "heads" : "tails"}`;
-                this.tellRoom(`${table.seats[0].name} and ${table.seats[1].name} ${how}. ${winner.name} wins, and ${loser.name} loses: ${toRoom}.`);
+                this.tellRoom(`${table.seats[0].name} and ${table.seats[1].name} ${how}. ${winner.name} wins${lost.length > 0 ? `, and ${loser.name} pays with ${toRoom}` : ""}.`);
             }
             for (const line of told) {
                 BCSNotifyPlayer(line);
@@ -581,7 +581,7 @@ export default class Bets extends ModuleInstance {
                     this.freedomLost = { to: to.member, name: to.name, until: Date.now() + MINUTE };
                     break;
             }
-            told.push(`You lost: ${stakeText(stake, true, true)}.`);
+            told.push(`You lost the bet and pay with ${stakeText(stake, true, true, true)}.`);
         }
         return told;
     }

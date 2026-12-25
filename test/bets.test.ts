@@ -131,7 +131,7 @@ test("a lost rule stays on until its time is over, for everyone but the owner", 
     assert.equal(command(STRANGER, "setActive", TALK, false).ok, false);
     assert.notEqual(core.setupRefusal("Dominant"), null);
     show();
-    assert.ok(roomHeard("Sub loses"));
+    assert.ok(roomHeard("Sub pays with"));
     later(HOUR + SHOW_MS);
     bets.tick();
     assert.equal(rules.peekRuleState(TALK).active, false);

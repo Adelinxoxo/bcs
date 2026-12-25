@@ -11,6 +11,8 @@
 - With BCX next to it, you choose at setup which of the two handles what both can do
 - Export codes from BC+ can be imported
 - Eternal collar instead of the welded one: only owner and submissive, no witness, and the owner can take it off
+- Bets: sit down with someone and play for rules, presets, restraints (also crafted, cursed or a mystery), time or your freedom, by coin or dice. Both suggest, both agree, and the owner can undo any of it
+- Contracts and punishments are gone
 - New rules: Forbid talking openly, Forbid touching others, Forbid viewing other profiles, Forbid changing facial expression, Forbid using room buttons, Forbid walking on the map, Forbid wardrobe use while restrained, Forbid mainhall maid services, Prevent working as club slave
 
 ---

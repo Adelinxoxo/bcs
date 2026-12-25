@@ -84,8 +84,8 @@ export function lengthText(minutes: number): string {
 
 const howLong = (minutes: number): string => (minutes === 0 ? "until the winner lets go" : `for ${lengthText(minutes)}`);
 
-/** A stake in words. `open` also says what is in a hidden one; `own` speaks to the one who pays it. */
-export function stakeText(stake: Stake, open: boolean, own = false): string {
+/** A stake in words. `open` also says what is in a hidden one; `own` speaks to the one who pays it, `lost` is after the toss. */
+export function stakeText(stake: Stake, open: boolean, own = false, lost = false): string {
     switch (stake.kind) {
         case "rules": {
             const count = Object.keys(stake.rules).length;
@@ -97,12 +97,16 @@ export function stakeText(stake: Stake, open: boolean, own = false): string {
             }
             const count = `${stake.items.length} item${stake.items.length === 1 ? "" : "s"}`;
             const cursed = stake.items.find((item) => item.group === stake.cursed);
-            return `${cursed ? `the cursed "${cursed.name}", which brings "${stake.name}" along` : `the set "${stake.name}"`} (${count}), ${howLong(stake.minutes)}`;
+            const others = stake.items.length - 1;
+            const what = !cursed ? `the set "${stake.name}" (${count})`
+                : `the cursed "${cursed.name}"${others > 0 ? `, which brings ${others} more item${others === 1 ? "" : "s"} along` : ""}`;
+            return `${what}, ${howLong(stake.minutes)}`;
         }
         case "time":
-            return `${lengthText(stake.minutes)} more on everything with a timer. Winning takes ${lengthText(stake.minutes)} off`;
+            return `${lengthText(stake.minutes)} more on everything with a timer${lost ? "" : `. Winning takes ${lengthText(stake.minutes)} off`}`;
         case "double":
-            return `double or nothing: what ${own ? "you" : "they"} still owe lasts twice as long. Winning ends it`;
+            return lost ? `twice the time for what ${own ? "you" : "they"} still owed`
+                : `double or nothing: what ${own ? "you" : "they"} still owe lasts twice as long. Winning ends it`;
         case "freedom":
             return own ? "your freedom: you become the winner's submissive" : "their freedom: they become the winner's submissive";
     }

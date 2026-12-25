@@ -1,6 +1,6 @@
 # BCS (Bondage Club Submission)
 
-An add-on for the web game *Bondage Club*: rules, curses, punishments, roles and ready-made presets, for yourself or for the people you control. It runs on its own or next to [BCX](https://github.com/Jomshir98/bondage-club-extended).
+An add-on for the web game *Bondage Club*: rules, curses, bets, roles and ready-made presets, for yourself or for the people you control. It runs on its own or next to [BCX](https://github.com/Jomshir98/bondage-club-extended).
 
 BCS is based on [BC+](https://github.com/Seles84/bc-plus) by Seles84 (MIT license, see `LICENSE`). It keeps its own save under `BCS`; an existing BC+ setup can be copied over on first start and is never changed. Do not run both at once.
 
@@ -8,7 +8,7 @@ The Pet module goes back to [MPA (Maya's Petplay Additions)](https://github.com/
 
 ## Principles
 
-- **The owner is always in control.** The player's owner in the game passes every permission, is never blocked by a setting, contract or other person, and can lock single rules so nobody else can change them.
+- **The owner is always in control.** The player's owner in the game passes every permission, is never blocked by a setting, bet or other person, and can lock single rules so nobody else can change them.
 - **Setups** decide who controls the player (`src/system/setup/Setups.ts`).
 - **Rule presets** switch a set of rules on in one click (`src/system/rules/RulePresets.ts`). Every rule stays adjustable.
 - **Strict mode** takes the player's own say away for at least 7 days (`src/modules/Strict.ts`). Whoever is under control waits 24 hours for a full reset, 7 days in strict mode.
