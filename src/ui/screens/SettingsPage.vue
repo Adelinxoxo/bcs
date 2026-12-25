@@ -59,7 +59,7 @@ const GROUPS: { title: string; rows: Row[] }[] = [
             { label: "Rooms", note: "Save a room and open it again", module: "rooms", component: RoomsView },
             { label: "Typing indicator", note: "Show when someone is typing", module: "typing" },
             { label: "Export and import", note: "Copy rules and curses, or bring them over from BCX", component: ExportImport },
-            { label: "BCS itself", note: "Window, parts you use, and reset", module: "core" },
+            { label: "BCS itself", note: "Being asked first, window, parts you use, and reset", module: "core" },
         ],
     },
 ];

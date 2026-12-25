@@ -100,6 +100,16 @@ export default class Core extends ModuleInstance {
             },
             {
                 type: "checkbox",
+                name: "askPresets",
+                category: "Being controlled",
+                label: "Ask me before someone puts a preset on me",
+                hoverText: "You get a yes or no question first, also when someone switches on "
+                    + "many rules at once. Switched off, everyone you allow to change your rules "
+                    + "can do it right away. Your owner never has to ask. Only you can change this.",
+                default: true,
+            },
+            {
+                type: "checkbox",
                 name: "floatingButton",
                 category: "Appearance",
                 label: "Floating BCS button",

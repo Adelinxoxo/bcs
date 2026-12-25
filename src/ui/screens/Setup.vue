@@ -59,6 +59,7 @@ const page = ref<"intro" | "choose" | "guide" | "check">(firstRun ? "intro" : "c
 const answers = ref<number[]>([]);
 const chosen = ref<{ id: SetupId; name: string; plan: SetupPlan } | null>(null);
 const problem = ref("");
+const askFirst = ref(coreModule.getSetting<boolean>("askPresets") !== false);
 
 /** The questions that still make sense after the answers so far. */
 function questionsFor(plan: SetupPlan): Question[] {
@@ -107,6 +108,7 @@ const lines = computed(() => (chosen.value
 
 function confirm(): void {
     if (chosen.value && coreModule.applySetup(chosen.value.id, chosen.value.plan)) {
+        coreModule.setSetting("askPresets", askFirst.value);
         nav.home();
     }
 }
@@ -192,6 +194,15 @@ const SECONDARY = "rounded-lg bg-surface px-4 py-2 hover:bg-surface-hover";
             <ul class="flex list-disc flex-col gap-1.5 pl-5">
                 <li v-for="line in lines" :key="line">{{ line }}</li>
             </ul>
+            <label v-if="chosen.plan.who !== Role.BCOwner" class="flex cursor-pointer items-center gap-4 rounded-lg bg-surface p-4" style="border: 1px solid var(--bcs-border);">
+                <span class="flex min-w-0 flex-1 flex-col gap-1">
+                    <span class="font-semibold">Ask me before someone puts a preset on me</span>
+                    <span class="text-sm text-fg-dim">
+                        Also when they switch on many rules at once. Your owner never has to ask. You can change this later under Settings, BCS itself.
+                    </span>
+                </span>
+                <input v-model="askFirst" type="checkbox">
+            </label>
             <p v-if="problem" class="text-accent">{{ problem }}</p>
             <div class="flex flex-wrap gap-3">
                 <button

@@ -10,6 +10,12 @@ interface ModalOptions {
     /** Button labels; the first is the affirmative (Enter), the last cancels (Escape) */
     buttons: string[];
     input?: { value?: string; maxLength?: number };
+    /**
+     * The question comes from someone else and pops up out of nowhere: it
+     * must not take the focus (an Enter meant for the chat would answer it),
+     * and without an answer it counts as the last button after this long.
+     */
+    unansweredAfter?: number;
     /** Style the affirmative button red for destructive actions */
     danger?: boolean;
 }
@@ -66,7 +72,9 @@ function buildModal(options: ModalOptions, resolve: (result: ModalResult) => voi
     const row = document.createElement("div");
     row.style.cssText = "display:flex;gap:10px;justify-content:flex-end;";
 
+    let unanswered: ReturnType<typeof setTimeout> | undefined;
     const finish = (button: string): void => {
+        clearTimeout(unanswered);
         openModals--;
         document.removeEventListener("keydown", onKey, true);
         overlay.remove();
@@ -93,7 +101,7 @@ function buildModal(options: ModalOptions, resolve: (result: ModalResult) => voi
         if (!overlay.contains(document.activeElement)) {
             return;
         }
-        if (event.key === "Enter" && options.danger !== true) {
+        if (event.key === "Enter" && options.danger !== true && options.unansweredAfter === undefined) {
             event.stopPropagation();
             finish(options.buttons[0]!);
         } else if (event.key === "Escape") {
@@ -106,6 +114,10 @@ function buildModal(options: ModalOptions, resolve: (result: ModalResult) => voi
     overlay.appendChild(card);
     document.body.appendChild(overlay);
     openModals++;
+    if (options.unansweredAfter !== undefined) {
+        unanswered = setTimeout(() => finish(options.buttons[options.buttons.length - 1]!), options.unansweredAfter);
+        return;
+    }
     (input ?? card).focus();
     input?.select();
 }
@@ -124,6 +136,11 @@ export function modalInfo(text: string): Promise<void> {
 /** confirm() replacement; true when confirmed. */
 export function modalConfirm(text: string, danger = false): Promise<boolean> {
     return showModal({ text, buttons: ["Yes", "Cancel"], danger }).then((r) => r.button === "Yes");
+}
+
+/** A yes/no question on behalf of someone else; no answer within the time means no. */
+export function modalAsk(text: string, unansweredAfter: number): Promise<boolean> {
+    return showModal({ text, buttons: ["Yes", "No"], unansweredAfter }).then((r) => r.button === "Yes");
 }
 
 /** prompt() replacement; null when cancelled. */

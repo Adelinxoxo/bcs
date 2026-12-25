@@ -10,6 +10,7 @@ import { jsonClone } from "@/utils/BCUtils";
 import { ConditionData, conditionsExpired, conditionsMet, sanitizeConditions } from "@/system/conditions/Conditions";
 import { sanitizePunishConfig } from "@/system/punishments/PunishmentTypes";
 import { debug, warn } from "@/system/Console";
+import { modalAsk } from "@/gui/Modal";
 import type { Originator } from "@/system/module/ModuleTypes";
 import type Roles from "@/modules/Roles";
 import { presetPayload, resolvePreset } from "@/system/rules/RulePresets";
@@ -26,6 +27,12 @@ import type Welding from "@/modules/Welding";
 export type BCXEquivalentStatus = "none" | "active" | "inEffect";
 
 type RemoteCommandResult = { ok: true; notify: string; log: string; label: string } | { ok: false; reason: string };
+
+/** Switching on this many rules in one go is as big a step as a preset. */
+const MANY_RULES = 5;
+const ANSWER_TIME = 2 * 60_000;
+/** After a no, the same person cannot ask again for this long. */
+const NO_LASTS = 5 * 60_000;
 
 export default class Rules extends ModuleInstance {
 
@@ -421,6 +428,9 @@ export default class Rules extends ModuleInstance {
             this.installRule(id);
         } else {
             delete state.addedBy;
+            // The timer belonged to this time only, not to the next
+            delete state.conditions?.timerEnd;
+            delete state.conditions?.timerAction;
             this.uninstallRule(id);
         }
         this.Events.emit("ruleChanged", { rule: id, active });
@@ -635,10 +645,9 @@ export default class Rules extends ModuleInstance {
         this.timerCheck = setInterval(() => {
             for (const id of this.registry.keys()) {
                 const state = this.peekRuleState(id);
-                // Rules following the global set have no live timer (it is
-                // stripped from global conditions); a stale timer in their
-                // dormant custom conditions must not expire them
-                if (state.useGlobal === true || this.isRuleWeldLocked(id)
+                // A rule's timer is its own, also when it follows the global
+                // conditions (which never have one)
+                if (this.isRuleWeldLocked(id)
                     || this.isRulePunishmentForced(id) || this.isRuleContractBound(id)) {
                     continue;
                 }
@@ -663,6 +672,9 @@ export default class Rules extends ModuleInstance {
         // requester's UI is never trusted.
         this.addSyncListener("RuleCommand", (sender, content) => this.onRuleCommand(sender, content));
         this.addSyncListener("RuleCommandBatch", (sender, content) => this.onRuleCommandBatch(sender, content));
+        this.addSyncListener("RuleAsked", (sender) => {
+            BCSNotifyPlayer(`${sender.Name} gets to choose first. You hear their answer here.`);
+        });
         this.addSyncListener("RuleCommandResult", (sender, content) => {
             if (content.ok === false) {
                 BCSNotifyPlayer(`${sender.Name} rejected the rule change${SafeReasonSuffix(content.reason)}`);
@@ -977,6 +989,82 @@ export default class Rules extends ModuleInstance {
         if (typeof senderNumber !== "number") {
             return;
         }
+        const question = this.questionFor(sender, senderNumber, [content]);
+        if (question === null) {
+            this.runSingleCommand(sender, senderNumber, content);
+            return;
+        }
+        void this.askFirst(sender, senderNumber, question).then((refusal) => {
+            if (refusal === null) {
+                this.runSingleCommand(sender, senderNumber, content);
+            } else {
+                SendBCSMessage({ message: "RuleCommandResult", ok: false, rule: content.rule, reason: refusal }, senderNumber);
+            }
+        });
+    }
+
+    /** What to ask the player before these commands run, or null when nothing has to be asked. */
+    private questionFor(sender: Character, senderNumber: number, commands: BCSMessageContent[]): string | null {
+        const authority = this.ModuleManager.getModule<Authority>("authority");
+        const core = this.ModuleManager.getModule<Core>("core");
+        if (core?.getSetting<boolean>("askPresets") === false || authority?.isOwner(senderNumber) === true
+            || this.Preset === "Dominant" || core?.hardcoreSenderBlock(senderNumber)) {
+            return null;
+        }
+        // Whoever may not do it is refused anyway, without bothering the player
+        if (authority?.hasPermission(senderNumber, "rules.edit", "_global_")) {
+            for (const { action, value } of commands) {
+                const preset = action === "applyPreset" ? resolvePreset(value, (id) => this.registry.has(id)) : null;
+                if (preset !== null) {
+                    return `${sender.Name} (#${senderNumber}) wants to put you in the preset "${preset.name}" `
+                        + `(${Object.keys(preset.rules).length} rules).\n\nDo you let them?`;
+                }
+            }
+        }
+        const added = new Set(commands
+            .filter((c) => c.action === "setActive" && c.value === true && typeof c.rule === "string"
+                && this.registry.has(c.rule) && !this.peekRuleState(c.rule).active
+                && authority?.hasPermission(senderNumber, "rules.edit", c.rule))
+            .map((c) => this.registry.get(c.rule as string)!.name));
+        if (added.size < MANY_RULES) {
+            return null;
+        }
+        const names = [...added];
+        const more = names.length > 8 ? ` and ${names.length - 8} more` : "";
+        return `${sender.Name} (#${senderNumber}) wants to switch on ${names.length} rules for you: `
+            + `${names.slice(0, 8).join(", ")}${more}.\n\nDo you let them?`;
+    }
+
+    /** Shows the question; replaceable, so the tests can answer. */
+    askPlayer: (text: string) => Promise<boolean> = (text) => modalAsk(text, ANSWER_TIME);
+    private asking = false;
+    private readonly saidNo = new Map<number, number>();
+
+    /** Asks the player. Resolves to null for a yes, otherwise to the reason for the other side. */
+    private async askFirst(sender: Character, senderNumber: number, question: string): Promise<string | null> {
+        if (Date.now() < (this.saidNo.get(senderNumber) ?? 0)) {
+            return "they said no a moment ago";
+        }
+        if (this.asking) {
+            return "they still have another question to answer";
+        }
+        this.asking = true;
+        SendBCSMessage({ message: "RuleAsked" }, senderNumber);
+        try {
+            const yes = await this.askPlayer(question);
+            this.ModuleManager.getModule<Logging>("logging")
+                ?.log("rule", `You said ${yes ? "yes" : "no"} to ${sender.Name} (#${senderNumber}), who wanted to change many of your rules`);
+            if (yes) {
+                return null;
+            }
+            this.saidNo.set(senderNumber, Date.now() + NO_LASTS);
+            return "they said no";
+        } finally {
+            this.asking = false;
+        }
+    }
+
+    private runSingleCommand(sender: Character, senderNumber: number, content: BCSMessageContent): void {
         const result = this.applyRemoteCommand(sender, senderNumber, content);
         if (!result.ok) {
             SendBCSMessage({ message: "RuleCommandResult", ok: false, rule: content.rule, reason: result.reason }, senderNumber);
@@ -1000,15 +1088,28 @@ export default class Rules extends ModuleInstance {
         if (typeof senderNumber !== "number" || !Array.isArray(content.commands)) {
             return;
         }
-        const commands = content.commands.slice(0, 100);
+        const commands = content.commands.slice(0, 100)
+            .filter((c): c is BCSMessageContent => typeof c === "object" && c !== null);
+        const question = this.questionFor(sender, senderNumber, commands);
+        if (question === null) {
+            this.runCommandBatch(sender, senderNumber, commands);
+            return;
+        }
+        void this.askFirst(sender, senderNumber, question).then((refusal) => {
+            if (refusal === null) {
+                this.runCommandBatch(sender, senderNumber, commands);
+            } else {
+                const failures = commands.map((c) => ({ rule: c.rule, reason: refusal }));
+                SendBCSMessage({ message: "RuleCommandBatchResult", ok: false, applied: 0, failures }, senderNumber);
+            }
+        });
+    }
+
+    private runCommandBatch(sender: Character, senderNumber: number, commands: BCSMessageContent[]): void {
         let applied = 0;
         const touched: string[] = [];
         const failures: { rule: unknown; reason: string }[] = [];
-        for (const raw of commands) {
-            if (typeof raw !== "object" || raw === null) {
-                continue;
-            }
-            const command = raw as BCSMessageContent;
+        for (const command of commands) {
             const result = this.applyRemoteCommand(sender, senderNumber, command);
             if (result.ok) {
                 applied++;

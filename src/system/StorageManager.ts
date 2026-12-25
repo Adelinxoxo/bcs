@@ -1,3 +1,4 @@
+import type { RuleStateData } from "@/system/rules/RuleTypes";
 import { AUTH_STRING_SIZE, SAVE_FILE_VERSION, SaveFile, StorageType, defaultSaveFile } from "@/system/storage/SaveFile";
 import { BCPLUS_STORAGE, BCS_STORAGE, BCS_VERSION } from "@/system/Constants";
 import { debug, err, info, log } from "@/system/Console";
@@ -164,6 +165,13 @@ export default class StorageManager {
             const setup = core["preset"];
             core["setup"] = typeof setup === "string" ? setup : "Switch";
             core["firstRun"] = false;
+            // BC+ ignored the timer of a rule that follows the global conditions; ours counts
+            const rules = this.Data.modules["rules"]?.["rules"] as Record<string, RuleStateData> | undefined;
+            for (const rule of Object.values(rules ?? {})) {
+                if (rule.useGlobal === true) {
+                    delete rule.conditions?.timerEnd;
+                }
+            }
             this.Data.version = BCS_VERSION;
             await this.sync();
             this.wiped = true; // nothing of the old session may overwrite it before the reload

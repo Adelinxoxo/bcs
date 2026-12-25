@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject } from "vue";
 import { NAV_KEY } from "@/ui/nav";
-import { useBcsVersion } from "@/ui/composables";
+import { useBcsVersion, useNow } from "@/ui/composables";
 import SettingRow from "@/ui/components/SettingRow.vue";
 import Conditions from "@/ui/screens/Conditions.vue";
 import { PICKER_KEY } from "@/ui/picker";
@@ -11,7 +11,7 @@ import { bcsCharacter } from "@/ui/composables";
 import type { RuleAccess } from "@/system/rules/RuleAccess";
 import type Authority from "@/modules/Authority";
 import type { PunishmentDefinition } from "@/system/punishments/PunishmentTypes";
-import { describeConditions } from "@/system/conditions/Conditions";
+import { describeConditions, formatDuration } from "@/system/conditions/Conditions";
 import { defaultPunishConfig } from "@/system/punishments/PunishmentTypes";
 import { membersValue } from "@/system/gui/Settings";
 import type { AnySetting } from "@/system/gui/Settings";
@@ -130,11 +130,42 @@ function saveEdits(): void {
 // --- Conditions ---
 const usesGlobal = computed(() => state.value.useGlobal === true);
 const conditionsSummary = computed(() => {
+    version.value;
     if (usesGlobal.value) {
         return isDraft ? "Follows the signer's global conditions" : `Global: ${describeConditions(access.globalConditions())}`;
     }
     return describeConditions(state.value.conditions);
 });
+
+// --- Timer ---
+const HOUR = 3_600_000;
+const TIMES: { label: string; ms: number }[] = [
+    { label: "15 minutes", ms: HOUR / 4 }, { label: "1 hour", ms: HOUR }, { label: "3 hours", ms: 3 * HOUR },
+    { label: "12 hours", ms: 12 * HOUR }, { label: "1 day", ms: 24 * HOUR }, { label: "3 days", ms: 72 * HOUR },
+    { label: "1 week", ms: 168 * HOUR }, { label: "30 days", ms: 720 * HOUR },
+];
+const now = useNow();
+const timerLeft = computed(() => {
+    version.value; // the rule is changed in place, so its state alone does not tell
+    const end = state.value.conditions?.timerEnd;
+    return typeof end === "number" ? Math.max(0, end - now.value) : null;
+});
+
+function setTimer(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    const ms = Number(select.value);
+    const next = { ...(state.value.conditions ?? {}) };
+    delete next.timerEnd;
+    delete next.timerAction;
+    if (ms > 0) {
+        next.timerEnd = Date.now() + ms;
+        next.timerAction = "deactivate";
+    }
+    access.setConditions(props.ruleId, next);
+    // Back to the line that says how it stands
+    select.value = "";
+    touch();
+}
 
 function toggleUseGlobal(): void {
     if (canEdit.value && !locked.value) {
@@ -162,6 +193,7 @@ function openConditions(): void {
             title: `Conditions - ${definition?.name ?? ""}`,
             props: {
                 removeLabel: "Deactivate & clear",
+                hideTimer: !isDraft,
                 get: () => access.state(props.ruleId).conditions ?? {},
                 set: (c: unknown) => access.setConditions(props.ruleId, c as never),
                 canEdit: () => canEdit.value,
@@ -294,6 +326,16 @@ function pickMembers(setting: AnySetting): void {
                 Set by {{ state.addedBy.name }} (#{{ state.addedBy.member }})
             </p>
         </section>
+
+        <!-- Timer -->
+        <label v-if="!isDraft && state.active" class="flex flex-wrap items-center gap-3 px-3" :class="{ 'opacity-50': !canEdit || locked }">
+            <span class="min-w-0 flex-1">Switch off by itself</span>
+            <select :disabled="!canEdit || locked" @change="setTimer($event)">
+                <option value="">{{ timerLeft === null ? "Never" : `In ${formatDuration(timerLeft)}` }}</option>
+                <option v-if="timerLeft !== null" value="0">Never</option>
+                <option v-for="time in TIMES" :key="time.ms" :value="time.ms">After {{ time.label }}</option>
+            </select>
+        </label>
 
         <!-- Conditions -->
         <section class="flex flex-col gap-2 rounded-lg bg-surface p-3" style="border: 1px solid var(--bcs-border);">
