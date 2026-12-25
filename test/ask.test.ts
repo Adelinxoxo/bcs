@@ -14,7 +14,7 @@ const switchOn = (count: number) => RULE_DEFINITIONS.slice(0, count).map((d) => 
 /** Answers every question the same way and keeps them. */
 function answer(yes: boolean): string[] {
     const asked: string[] = [];
-    rules.askPlayer = (text) => { asked.push(text); return Promise.resolve(yes); };
+    core.askPlayer = (text) => { asked.push(text); return Promise.resolve(yes); };
     return asked;
 }
 

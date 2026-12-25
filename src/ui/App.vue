@@ -21,7 +21,7 @@ import type Core from "@/modules/Core";
 
 const nav = inject(NAV_KEY)!;
 const win = inject(WINDOW_KEY)!;
-const { version, core } = useBcsVersion();
+const { version, touch, core } = useBcsVersion();
 
 /** One member-picker modal serves every screen in this window. */
 const picker = new PickerService();
@@ -91,6 +91,36 @@ const owned = computed(() => {
     return character !== null && authority?.isOwnerOf(character) === true;
 });
 
+const character = computed(() => {
+    version.value;
+    return member.value === null ? null : getChatroomCharacter(member.value);
+});
+/** Who has the keys of the person on screen. */
+const keys = computed(() => {
+    version.value;
+    return (character.value ? authority?.remoteKeyHolder(character.value) : authority?.KeyHolder) ?? null;
+});
+const holding = computed(() => character.value !== null && keys.value?.member === Player.MemberNumber);
+const ownerOnly = computed(() => {
+    version.value;
+    return (character.value ? authority?.remoteOwnerOnly(character.value) : authority?.OwnerOnly) === true;
+});
+/** The switch that shuts everyone else out, as the player set it. */
+const onlyMe = computed(() => (owned.value ? ownerOnly.value : holding.value && keys.value?.only === true));
+
+function flipOnlyMe(): void {
+    if (character.value) {
+        authority?.setRemoteOnlyMe(character.value, !onlyMe.value);
+        touch();
+    }
+}
+function returnKeys(): void {
+    if (character.value) {
+        authority?.returnKeys(character.value);
+        touch();
+    }
+}
+
 // Yours to pick even while someone else controls your BCS: it only changes how it looks to you
 const light = win.light;
 function switchTheme(): void {
@@ -101,19 +131,33 @@ function switchTheme(): void {
 const status = computed(() => {
     version.value;
     if (member.value === null) {
+        if (ownerOnly.value) {
+            return "Only your owner controls your BCS right now. You can look, but not change anything.";
+        }
+        if (keys.value) {
+            return `${keys.value.name} has your keys${keys.value.only ? " and locked you out. You can look, but not change anything." : "."}`;
+        }
         const setup = coreModule?.getPreset() ?? "Switch";
         return `${Player.Ownership ? `Owned by ${Player.Ownership.Name}. ` : ""}`
             + `Your setup: ${setup === "Custom" ? "your own" : setup}. `
             + (coreModule?.isLockedOut() ? "You can look, but not change anything." : "You can change things yourself.");
     }
-    const character = getChatroomCharacter(member.value);
-    if (!character) {
+    if (!character.value) {
         return "Not in this room any more.";
     }
-    if (authority?.isOwnerOf(character)) {
-        return "You own them. You can change anything.";
+    if (owned.value) {
+        return `You own them. You can change anything.${keys.value ? ` ${keys.value.name} has their keys.` : ""}`;
     }
-    return authority?.remoteHasPermission(character, "rules.edit")
+    if (ownerOnly.value) {
+        return "Their owner keeps them to themselves right now. You can look, but not change anything.";
+    }
+    if (holding.value) {
+        return "You have their keys. Only their owner stands above you.";
+    }
+    if (keys.value) {
+        return `${keys.value.name} has their keys${keys.value.only ? ". You can look, but not change anything." : "."}`;
+    }
+    return authority?.remoteHasPermission(character.value, "rules.edit")
         ? "They let you change their rules."
         : "You can look, but not change their rules.";
 });
@@ -158,6 +202,23 @@ const current = computed(() => nav.stack[nav.stack.length - 1]);
                 </header>
 
                 <template v-if="!win.minimized.value">
+                    <div v-if="character" class="mx-6 mb-1 flex flex-wrap items-center gap-x-5 gap-y-1">
+                        <label
+                            v-if="owned || (holding && !ownerOnly)"
+                            class="flex cursor-pointer items-center gap-3"
+                            title="Everyone else, also the person themselves, can look but change nothing. Their own permissions stay as they are and count again when you switch this off."
+                        >
+                            <input type="checkbox" role="switch" :checked="onlyMe" @change="flipOnlyMe()">
+                            <span>Only I control their BCS</span>
+                        </label>
+                        <button v-if="keys && (owned || holding)" class="underline underline-offset-2" @click="returnKeys()">{{ holding ? "Give the keys back" : `Take the keys from ${keys.name}` }}</button>
+                        <button
+                            v-if="!owned && !keys && !ownerOnly"
+                            class="underline underline-offset-2"
+                            title="With their keys you control their BCS until you give them back. They get a yes or no question."
+                            @click="authority?.askForKeys(character)"
+                        >Ask for their keys</button>
+                    </div>
                     <div v-if="!welcome" class="mx-6 flex shrink-0 gap-6" style="border-bottom: 1px solid var(--bcs-border);" role="tablist">
                         <button
                             v-for="entry in tabs"

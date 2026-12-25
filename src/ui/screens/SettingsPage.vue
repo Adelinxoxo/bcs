@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, inject } from "vue";
 import { NAV_KEY } from "@/ui/nav";
+import { PICKER_KEY } from "@/ui/picker";
+import { modalConfirm, modalInfo } from "@/gui/Modal";
 import { useBcsVersion } from "@/ui/composables";
 import Authority from "@/ui/screens/Authority.vue";
 import CommandsView from "@/ui/screens/CommandsView.vue";
@@ -16,11 +18,13 @@ import StatsView from "@/ui/screens/StatsView.vue";
 import WeldingView from "@/ui/screens/WeldingView.vue";
 import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
 import { getChatroomCharacter } from "@/utils/BCSCharacter";
+import type AuthorityModule from "@/modules/Authority";
 import type { Component } from "vue";
 
 const props = defineProps<{ member?: number }>();
 const nav = inject(NAV_KEY)!;
-const { version, core } = useBcsVersion();
+const { version, touch, core } = useBcsVersion();
+const picker = inject(PICKER_KEY)!;
 const local = props.member === undefined;
 
 interface Row {
@@ -30,6 +34,34 @@ interface Row {
     module?: string;
     /** Its own page; without one the module's plain settings open */
     component?: Component;
+    /** Does something right away instead of opening a page */
+    action?: () => Promise<void>;
+}
+
+async function giveKeys(): Promise<void> {
+    const authority = core.ModuleManager.getModule<AuthorityModule>("authority");
+    if (!authority) {
+        return;
+    }
+    if (authority.keysRefusal() !== null) {
+        await modalInfo(authority.KeyHolder ? `${authority.KeyHolder.name} already has your keys.` : "You can't give your keys away right now.");
+        return;
+    }
+    const member = await picker.pickPerson({ title: "Who gets your keys?" });
+    const person = member === null ? null : getChatroomCharacter(member);
+    if (member === null) {
+        return;
+    }
+    if (!person || person.isPlayer() || person.BCSVersion === null || authority.isOwner(member)) {
+        await modalInfo(member === Player.Ownership?.MemberNumber
+            ? "Your owner doesn't need your keys: they can always change everything."
+            : "They have to be in this room and use BCS.");
+        return;
+    }
+    if (await modalConfirm(`Give ${person.Nickname} the keys of your BCS?\n\n${authority.keysQuestion()}`)) {
+        authority.giveKeys(member, person.Nickname);
+        touch();
+    }
 }
 
 const GROUPS: { title: string; rows: Row[] }[] = [
@@ -37,6 +69,7 @@ const GROUPS: { title: string; rows: Row[] }[] = [
         title: "Who is in control",
         rows: [
             { label: "Setup", note: "Pick who controls you, or let a few questions decide", component: Setup },
+            { label: "Give someone your keys", note: "They control your BCS until they give them back", action: giveKeys },
             { label: "Permissions", note: "Exactly who may do what", module: "authority", component: Authority },
             { label: "Roles", note: "Co-owners, mistresses and roles of your own", module: "roles", component: RolesView },
             { label: "Names", note: "What people are called", module: "relationships", component: Relationships },
@@ -79,6 +112,10 @@ const groups = computed(() => {
 });
 
 function open(row: Row): void {
+    if (row.action) {
+        void row.action();
+        return;
+    }
     if (!local && !getChatroomCharacter(props.member!)) {
         return;
     }

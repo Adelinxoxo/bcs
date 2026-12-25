@@ -6,7 +6,7 @@ import { InfoBeep } from "@/utils/BCUtils";
 import { BCSVersionCompare, parseBCSVersion } from "@/utils/Version";
 import { AnySetting } from "@/system/gui/Settings";
 
-import { BCSNotifyLines, BCSNotifyPlayer, EscapeHtml, SendAction } from "@/utils/Messaging";
+import { BCSNotifyLines, BCSNotifyPlayer, EscapeHtml, SendAction, SendBCSMessage } from "@/utils/Messaging";
 import { getChatroomCharacter } from "@/utils/BCSCharacter";
 import { KnownMember, bindMemberCache, rememberCharacter } from "@/utils/MemberCache";
 import { drawPetRings, ringEntriesFromMirror } from "@/system/pet/PetHud";
@@ -17,7 +17,9 @@ import { planPermissions, setupById } from "@/system/setup/Setups";
 import { MAX_OWN_PRESETS, presetPayload } from "@/system/rules/RulePresets";
 import type { ActivePreset, RulePreset } from "@/system/rules/RulePresets";
 import type { SetupId, SetupPlan } from "@/system/setup/Setups";
+import { modalAsk } from "@/gui/Modal";
 import type Authority from "@/modules/Authority";
+import type Logging from "@/modules/Logging";
 import type Welding from "@/modules/Welding";
 import type Rules from "@/modules/Rules";
 import type Contracts from "@/modules/Contracts";
@@ -27,6 +29,10 @@ import type { GUI as GUIModule } from "@/modules/GUI";
 export const HARDCORE_RULE = "protect.hardcore";
 /** The two hardcore options; personal Core settings, never editable remotely. */
 const HARDCORE_SETTINGS = ["hardcoreSelf", "hardcoreOthers"] as const;
+
+const ANSWER_TIME = 2 * 60_000;
+/** After a no, the same person cannot ask again for this long. */
+const NO_LASTS = 5 * 60_000;
 
 /** Update re-check choices; null ms means the login-time check only. */
 const UPDATE_INTERVALS: readonly { label: string; ms: number | null }[] = [
@@ -223,7 +229,8 @@ export default class Core extends ModuleInstance {
     }
 
     private hasOwnerLocks(): boolean {
-        return (this.ModuleManager.getModule<Rules>("rules")?.OwnerLocks.length ?? 0) > 0;
+        return this.ModuleManager.getModule<Authority>("authority")?.OwnerOnly === true
+            || (this.ModuleManager.getModule<Rules>("rules")?.OwnerLocks.length ?? 0) > 0;
     }
 
     /** Why the Rules module cannot be switched off right now, or null when it can. */
@@ -312,6 +319,38 @@ export default class Core extends ModuleInstance {
         return null;
     }
 
+    /** Shows the question; replaceable, so the tests can answer. */
+    askPlayer: (text: string) => Promise<boolean> = (text) => modalAsk(text, ANSWER_TIME);
+    private asking = false;
+    private readonly saidNo = new Map<number, number>();
+
+    /**
+     * Asks the player on behalf of someone else, one question at a time.
+     * Resolves to null for a yes, otherwise to the reason for the other side.
+     */
+    async askFirst(sender: Character, senderNumber: number, question: string): Promise<string | null> {
+        if (Date.now() < (this.saidNo.get(senderNumber) ?? 0)) {
+            return "they said no a moment ago";
+        }
+        if (this.asking) {
+            return "they still have another question to answer";
+        }
+        this.asking = true;
+        SendBCSMessage({ message: "Asked" }, senderNumber);
+        try {
+            const yes = await this.askPlayer(question);
+            this.ModuleManager.getModule<Logging>("logging")
+                ?.log("authority", `You said ${yes ? "yes" : "no"} to ${sender.Name} (#${senderNumber}): ${question.split("\n")[0]}`);
+            if (yes) {
+                return null;
+            }
+            this.saidNo.set(senderNumber, Date.now() + NO_LASTS);
+            return "they said no";
+        } finally {
+            this.asking = false;
+        }
+    }
+
     /** The setup the player chose. */
     getPreset(): SetupId {
         const value = super.getSetting<string>("setup");
@@ -379,6 +418,13 @@ export default class Core extends ModuleInstance {
      * every rule off, so it must not become a way out of what others hold.
      */
     setupRefusal(id: SetupId): string | null {
+        if (this.ModuleManager.getModule<Authority>("authority")?.OwnerOnly) {
+            return "Only your owner controls your BCS right now.";
+        }
+        const holder = this.ModuleManager.getModule<Authority>("authority")?.KeyHolder;
+        if (holder?.only) {
+            return `Only ${holder.name} controls your BCS right now: they have your keys.`;
+        }
         if (this.isLockedOut()) {
             return "You gave your control away. Only the people who hold it can change this.";
         }
@@ -535,6 +581,9 @@ export default class Core extends ModuleInstance {
     }
 
     override Load(): void {
+        this.addSyncListener("Asked", (sender) => {
+            BCSNotifyPlayer(`${sender.Name} gets to choose first. You hear their answer here.`);
+        });
         this.checkForUpdate();
         void this.fetchLatestVersion("login");
         this.updateCheckTimer = setInterval(() => this.maybeRecheckUpdates(), 60_000);

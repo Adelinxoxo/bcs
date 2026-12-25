@@ -2,7 +2,7 @@ import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import type Roles from "@/modules/Roles";
 import type Contracts from "@/modules/Contracts";
-import { CO_OWNER, OWNER, STRANGER, SUMMON, TALK, authority, command, contracts, core, g, modules, openToAll, person, rules, runHook } from "./world";
+import { CO_OWNER, ME, OWNER, STRANGER, SUMMON, TALK, authority, command, contracts, core, g, modules, openToAll, person, rules, runHook } from "./world";
 
 test("the owner passes every permission, whatever the settings and lists say", () => {
     const player = g.Player as { BlackList: number[]; GhostList: number[] };
@@ -177,4 +177,61 @@ test("the owner's summons always count", () => {
     (Player as unknown as { GetGenders: () => string[] }).GetGenders = () => ["F"];
     assert.equal(beep(OWNER), true, "no list entry needed");
     assert.equal(beep(STRANGER), false);
+});
+
+const ownerOnly = (member: number, value: boolean) => (authority as unknown as { onOnlyMe(s: Character, n: number, on: boolean): void })
+    .onOnlyMe(person(member), member, value);
+
+test("the owner's switch shuts out everyone else at once, and gives everything back as it was", () => {
+    openToAll();
+    (modules.roles as Roles).Data.owners = [CO_OWNER];
+    const everyone = [STRANGER, CO_OWNER, ME];
+    core.Data.firstRun = false;
+    const before = everyone.map((m) => authority.PermissionDefs.map((d) => authority.hasPermission(m, d.id)));
+    command(OWNER, "applyPreset", "", { id: "doll" });
+    ownerOnly(OWNER, true);
+    for (const member of everyone) {
+        for (const def of authority.PermissionDefs.filter((d) => !d.id.endsWith(".view"))) {
+            assert.equal(authority.hasPermission(member, def.id), false, `${member} ${def.id}`);
+        }
+    }
+    assert.equal(command(STRANGER, "applyPreset", "", null).ok, false);
+    assert.equal(command(STRANGER, "setActive", SUMMON, true).ok, false);
+    assert.equal(core.isLockedOut(), true);
+    assert.equal(core.canFactoryReset(), false);
+    assert.equal(rules.canEdit(), false);
+    assert.equal(command(OWNER, "setActive", SUMMON, true).ok, true);
+    ownerOnly(OWNER, false);
+    assert.deepEqual(everyone.map((m) => authority.PermissionDefs.map((d) => authority.hasPermission(m, d.id))), before);
+    assert.equal(command(STRANGER, "setActive", SUMMON, false).ok, true);
+});
+
+test("only the owner has that switch, and it ends with the ownership", () => {
+    openToAll();
+    (modules.roles as Roles).Data.owners = [CO_OWNER];
+    ownerOnly(STRANGER, true);
+    ownerOnly(CO_OWNER, true);
+    assert.equal(authority.OwnerOnly, false);
+    ownerOnly(OWNER, true);
+    ownerOnly(CO_OWNER, false);
+    assert.equal(authority.OwnerOnly, true);
+    const player = g.Player as { Ownership: unknown };
+    player.Ownership = { MemberNumber: STRANGER, Name: "New", Stage: 0, Start: 0 };
+    assert.equal(authority.OwnerOnly, false, "a new owner starts fresh");
+    player.Ownership = null;
+    assert.equal(authority.OwnerOnly, false);
+});
+
+test("contracts are no way around that switch", () => {
+    const payload = {
+        title: "T", text: "", author: STRANGER, authorName: "S", policy: "author", durationMin: 0,
+        rules: { [TALK]: { active: true, enforce: true, log: true, announce: true, useGlobal: true, settings: {} } },
+    } as unknown as Parameters<Contracts["sign"]>[0];
+    assert.equal(contracts.sign(payload), true);
+    const id = Object.keys(contracts.Signed)[0]!;
+    ownerOnly(OWNER, true);
+    (contracts as unknown as { onContractCommand(s: Character, c: unknown): void }).onContractCommand(person(STRANGER), { action: "release", id });
+    assert.ok(contracts.Signed[id], "its author cannot change the rules by releasing it");
+    contracts.endContract(id, "released");
+    assert.match(String(contracts.sign(payload)), /only one person/);
 });

@@ -150,6 +150,22 @@ function flip(definition: RuleDefinition): void {
     touch();
 }
 
+// --- For the owner: keep the rules that are on to themselves ---
+const lockable = computed(() => {
+    version.value;
+    return access.definitions().filter((d) => isOn(d.id) && !access.ownerLocked(d.id));
+});
+const lockedByMe = computed(() => {
+    version.value;
+    return access.definitions().filter((d) => access.ownerLocked(d.id));
+});
+function lockRules(list: RuleDefinition[], locked: boolean): void {
+    for (const definition of list) {
+        access.setOwnerLock(definition.id, locked);
+    }
+    touch();
+}
+
 const opened = computed(() => (openRule.value === null ? undefined : rules.getDefinition(openRule.value)));
 
 function openGlobalConditions(): void {
@@ -217,6 +233,12 @@ function discard(): void {
                 <button class="px-3 py-1" :class="showAll ? 'text-fg-dim' : 'bg-surface-hover font-semibold'" :aria-pressed="!showAll" @click="setView(false)">Active</button>
                 <button class="px-3 py-1" :class="showAll ? 'bg-surface-hover font-semibold' : 'text-fg-dim'" :aria-pressed="showAll" @click="setView(true)">All rules</button>
             </span>
+        </div>
+
+        <div v-if="access.isOwner() && (lockable.length > 0 || lockedByMe.length > 0)" class="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1" style="color: var(--bcs-owner);">
+            <span>{{ lockedByMe.length === 0 ? "No rule is owner only" : `${lockedByMe.length} rule${lockedByMe.length === 1 ? "" : "s"} owner only` }}</span>
+            <button v-if="lockable.length > 0" class="underline underline-offset-2" title="Nobody but you can change the rules that are on now" @click="lockRules(lockable, true)">Make all active rules owner only</button>
+            <button v-if="lockedByMe.length > 0" class="underline underline-offset-2" @click="lockRules(lockedByMe, false)">Undo for all</button>
         </div>
 
         <div v-if="pendingCount > 0" class="flex shrink-0 items-center gap-3 rounded-md bg-surface px-3 py-2">

@@ -10,7 +10,6 @@ import { jsonClone } from "@/utils/BCUtils";
 import { ConditionData, conditionsExpired, conditionsMet, sanitizeConditions } from "@/system/conditions/Conditions";
 import { sanitizePunishConfig } from "@/system/punishments/PunishmentTypes";
 import { debug, warn } from "@/system/Console";
-import { modalAsk } from "@/gui/Modal";
 import type { Originator } from "@/system/module/ModuleTypes";
 import type Roles from "@/modules/Roles";
 import { presetPayload, resolvePreset } from "@/system/rules/RulePresets";
@@ -30,9 +29,6 @@ type RemoteCommandResult = { ok: true; notify: string; log: string; label: strin
 
 /** Switching on this many rules in one go is as big a step as a preset. */
 const MANY_RULES = 5;
-const ANSWER_TIME = 2 * 60_000;
-/** After a no, the same person cannot ask again for this long. */
-const NO_LASTS = 5 * 60_000;
 
 export default class Rules extends ModuleInstance {
 
@@ -672,9 +668,6 @@ export default class Rules extends ModuleInstance {
         // requester's UI is never trusted.
         this.addSyncListener("RuleCommand", (sender, content) => this.onRuleCommand(sender, content));
         this.addSyncListener("RuleCommandBatch", (sender, content) => this.onRuleCommandBatch(sender, content));
-        this.addSyncListener("RuleAsked", (sender) => {
-            BCSNotifyPlayer(`${sender.Name} gets to choose first. You hear their answer here.`);
-        });
         this.addSyncListener("RuleCommandResult", (sender, content) => {
             if (content.ok === false) {
                 BCSNotifyPlayer(`${sender.Name} rejected the rule change${SafeReasonSuffix(content.reason)}`);
@@ -989,12 +982,13 @@ export default class Rules extends ModuleInstance {
         if (typeof senderNumber !== "number") {
             return;
         }
+        const core = this.ModuleManager.getModule<Core>("core");
         const question = this.questionFor(sender, senderNumber, [content]);
-        if (question === null) {
+        if (question === null || !core) {
             this.runSingleCommand(sender, senderNumber, content);
             return;
         }
-        void this.askFirst(sender, senderNumber, question).then((refusal) => {
+        void core.askFirst(sender, senderNumber, question).then((refusal) => {
             if (refusal === null) {
                 this.runSingleCommand(sender, senderNumber, content);
             } else {
@@ -1008,7 +1002,7 @@ export default class Rules extends ModuleInstance {
         const authority = this.ModuleManager.getModule<Authority>("authority");
         const core = this.ModuleManager.getModule<Core>("core");
         if (core?.getSetting<boolean>("askPresets") === false || authority?.isOwner(senderNumber) === true
-            || this.Preset === "Dominant" || core?.hardcoreSenderBlock(senderNumber)) {
+            || authority?.KeyHolder?.member === senderNumber || this.Preset === "Dominant" || core?.hardcoreSenderBlock(senderNumber)) {
             return null;
         }
         // Whoever may not do it is refused anyway, without bothering the player
@@ -1035,35 +1029,6 @@ export default class Rules extends ModuleInstance {
             + `${names.slice(0, 8).join(", ")}${more}.\n\nDo you let them?`;
     }
 
-    /** Shows the question; replaceable, so the tests can answer. */
-    askPlayer: (text: string) => Promise<boolean> = (text) => modalAsk(text, ANSWER_TIME);
-    private asking = false;
-    private readonly saidNo = new Map<number, number>();
-
-    /** Asks the player. Resolves to null for a yes, otherwise to the reason for the other side. */
-    private async askFirst(sender: Character, senderNumber: number, question: string): Promise<string | null> {
-        if (Date.now() < (this.saidNo.get(senderNumber) ?? 0)) {
-            return "they said no a moment ago";
-        }
-        if (this.asking) {
-            return "they still have another question to answer";
-        }
-        this.asking = true;
-        SendBCSMessage({ message: "RuleAsked" }, senderNumber);
-        try {
-            const yes = await this.askPlayer(question);
-            this.ModuleManager.getModule<Logging>("logging")
-                ?.log("rule", `You said ${yes ? "yes" : "no"} to ${sender.Name} (#${senderNumber}), who wanted to change many of your rules`);
-            if (yes) {
-                return null;
-            }
-            this.saidNo.set(senderNumber, Date.now() + NO_LASTS);
-            return "they said no";
-        } finally {
-            this.asking = false;
-        }
-    }
-
     private runSingleCommand(sender: Character, senderNumber: number, content: BCSMessageContent): void {
         const result = this.applyRemoteCommand(sender, senderNumber, content);
         if (!result.ok) {
@@ -1088,14 +1053,15 @@ export default class Rules extends ModuleInstance {
         if (typeof senderNumber !== "number" || !Array.isArray(content.commands)) {
             return;
         }
-        const commands = content.commands.slice(0, 100)
+        const commands = content.commands.slice(0, 300)
             .filter((c): c is BCSMessageContent => typeof c === "object" && c !== null);
+        const core = this.ModuleManager.getModule<Core>("core");
         const question = this.questionFor(sender, senderNumber, commands);
-        if (question === null) {
+        if (question === null || !core) {
             this.runCommandBatch(sender, senderNumber, commands);
             return;
         }
-        void this.askFirst(sender, senderNumber, question).then((refusal) => {
+        void core.askFirst(sender, senderNumber, question).then((refusal) => {
             if (refusal === null) {
                 this.runCommandBatch(sender, senderNumber, commands);
             } else {

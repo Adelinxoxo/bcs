@@ -189,6 +189,11 @@ export default class Contracts extends ModuleInstance {
         if (this.Preset === "Dominant") {
             return "your Dominant preset does not accept rules";
         }
+        const authority = this.ModuleManager.getModule<Authority>("authority");
+        const sole = authority?.SoleControl ?? null;
+        if (sole !== null && sole !== payload.author && !authority?.isOwner(payload.author)) {
+            return "only one person controls your BCS right now, and it is not them";
+        }
         if (payload.author === Player.MemberNumber) {
             return "you cannot sign your own contract";
         }
@@ -381,8 +386,8 @@ export default class Contracts extends ModuleInstance {
             SendAction("BCS: That contract no longer exists.", FindCharacterInRoom(senderNumber, { MemberNumber: true, Nickname: false, Name: false }) ?? undefined);
             return;
         }
-        if (contract.author !== senderNumber
-            && !this.ModuleManager.getModule<Authority>("authority")?.isOwner(senderNumber)) {
+        const authority = this.ModuleManager.getModule<Authority>("authority");
+        if (!authority?.isOwner(senderNumber) && (contract.author !== senderNumber || ![null, senderNumber].includes(authority?.SoleControl ?? null))) {
             debug(`Contract release from #${senderNumber} denied - not the author`);
             return;
         }

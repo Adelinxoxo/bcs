@@ -4,6 +4,7 @@ import { BCS_KEY, NAV_KEY } from "@/ui/nav";
 import { SETUPS, describePlan } from "@/system/setup/Setups";
 import { Role } from "@/system/Roles";
 import type { SetupId, SetupPlan } from "@/system/setup/Setups";
+import type Authority from "@/modules/Authority";
 import type Core from "@/modules/Core";
 
 const core = inject(BCS_KEY)!;
@@ -13,6 +14,7 @@ const coreModule = core.ModuleManager.getModule<Core>("core")!;
 const firstRun = coreModule.isFirstRun();
 const current = coreModule.getPreset();
 const lockedOut = coreModule.isLockedOut();
+const sole = (core.ModuleManager.getModule<Authority>("authority")?.SoleControl ?? null) !== null;
 const hasOwner = Boolean(Player.Ownership);
 const canBringOver = firstRun && core.Storage.findBCPlusSave() !== null;
 
@@ -129,8 +131,9 @@ const SECONDARY = "rounded-lg bg-surface px-4 py-2 hover:bg-surface-hover";
 <template>
     <div class="mx-auto flex max-w-3xl flex-col gap-4">
         <p v-if="lockedOut" class="text-fg-dim">
-            Your setup is {{ current === "Custom" ? "your own" : current }}, and you gave your control away.
-            Only the people who hold it can change this.
+            <template v-if="sole">{{ coreModule.setupRefusal("Switch") }}</template>
+            <template v-else>Your setup is {{ current === "Custom" ? "your own" : current }}, and you gave your control away.
+            Only the people who hold it can change this.</template>
         </p>
 
         <template v-else-if="page === 'intro'">

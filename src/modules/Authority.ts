@@ -4,7 +4,9 @@ import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
 import { Role, RoleNames, roleFromName } from "@/system/Roles";
 import { AnySetting } from "@/system/gui/Settings";
 import { warn } from "@/system/Console";
-import { BCSNotifyPlayer } from "@/utils/Messaging";
+import { BCSNotifyPlayer, SafeReasonSuffix, SendBCSMessage } from "@/utils/Messaging";
+import type Core from "@/modules/Core";
+import type Logging from "@/modules/Logging";
 import type Roles from "@/modules/Roles";
 import type { BCSCharacter } from "@/utils/BCSCharacter";
 
@@ -28,6 +30,27 @@ function matchGrants(grants: Set<string>, permissionId: string, scope?: string):
     }
     return false;
 }
+
+/** Someone the player handed the keys of their BCS. */
+export interface KeyHolder {
+    member: number;
+    name: string;
+    /** Nobody else but the owner may change anything while they have them. */
+    only: boolean;
+}
+
+/** Keys are lent: whoever has them does not decide who is in control once they are back. */
+const NOT_WITH_KEYS = ["authority.edit", "roles.assign", "roles.revoke", "core.modules"];
+
+function readKeys(raw: unknown): KeyHolder | null {
+    const keys = raw as Partial<KeyHolder> | null | undefined;
+    return typeof keys?.member === "number"
+        ? { member: keys.member, name: String(keys.name ?? `#${keys.member}`), only: keys.only === true }
+        : null;
+}
+
+/** Looking stays as it was while one person keeps someone to themselves; everything else is theirs. */
+const isLooking = (permissionId: string): boolean => permissionId.endsWith(".view");
 
 /**
  * Central permission checks. Modules register PermissionDefinitions
@@ -83,14 +106,41 @@ export default class Authority extends ModuleInstance {
             }
         }
 
+        this.addSyncListener("OnlyMe", (sender, content) => {
+            if (typeof sender.MemberNumber === "number" && typeof content.value === "boolean") {
+                this.onOnlyMe(sender, sender.MemberNumber, content.value);
+            }
+        });
+        this.addSyncListener("KeysAsk", (sender) => {
+            if (typeof sender.MemberNumber === "number") {
+                void this.onKeysAsk(sender, sender.MemberNumber);
+            }
+        });
+        this.addSyncListener("KeysBack", (sender) => {
+            if (typeof sender.MemberNumber === "number") {
+                this.onKeysBack(sender, sender.MemberNumber);
+            }
+        });
+        this.addSyncListener("KeysAnswer", (sender, content) => {
+            BCSNotifyPlayer(content.ok === true
+                ? `${sender.Name} gave you the keys of their BCS. Open it from their profile.`
+                : `${sender.Name} did not give you their keys${SafeReasonSuffix(content.reason)}`);
+        });
+
         // The owner is never shut out: they cannot be blacklisted or ghosted
         // while the ownership lasts (ending it in the club lifts this)
         this.addHook("ChatRoomListUpdate", 10, (args, next) => {
             const [list, adding, memberNumber] = args;
             if (adding && (list === Player.BlackList || list === Player.GhostList)
-                && typeof memberNumber === "number" && this.isOwner(memberNumber)) {
-                BCSNotifyPlayer("You cannot blacklist or ghost your owner.");
-                return;
+                && typeof memberNumber === "number") {
+                if (this.isOwner(memberNumber)) {
+                    BCSNotifyPlayer("You cannot blacklist or ghost your owner.");
+                    return;
+                }
+                // Blocking someone always works, and then they hold nothing of yours
+                if (this.KeyHolder?.member === memberNumber) {
+                    this.Data.keys = null;
+                }
             }
             return next(args);
         });
@@ -99,6 +149,148 @@ export default class Authority extends ModuleInstance {
     /** Whether the member is the player's BC Owner (trial or full collar) - read from the game, never from settings. */
     isOwner(memberNumber: number): boolean {
         return memberNumber !== Player.MemberNumber && Player.Ownership?.MemberNumber === memberNumber;
+    }
+
+    /**
+     * The owner keeps the player to themselves: nobody else, the player and
+     * whoever has their keys included, can change anything, and every permission waits untouched
+     * until they switch it off. Bound to this one owner, so it ends with the
+     * ownership.
+     */
+    get OwnerOnly(): boolean {
+        const owner = Player.Ownership?.MemberNumber;
+        return typeof owner === "number" && this.Data.ownerOnly === owner;
+    }
+
+    /** Who was handed the keys, or null. The owner stands above them in everything. */
+    get KeyHolder(): KeyHolder | null {
+        return readKeys(this.Data.keys);
+    }
+
+    /** The only person who may change anything right now, or null when the permissions count. */
+    get SoleControl(): number | null {
+        const keys = this.KeyHolder;
+        return this.OwnerOnly ? Player.Ownership!.MemberNumber! : keys?.only ? keys.member : null;
+    }
+
+    /** An open window follows right away. */
+    private refreshWindow(): void {
+        this.Events.emit("characterSyncReceived", { memberNumber: Player.MemberNumber! });
+    }
+
+    private tell(sender: Character, notice: string): void {
+        this.refreshWindow();
+        BCSNotifyPlayer(notice);
+        this.ModuleManager.getModule<Logging>("logging")?.log("authority", `${notice} (${sender.Name}, #${sender.MemberNumber})`);
+    }
+
+    /** The switch that shuts everyone else out: the owner's, or that of whoever has the keys. */
+    private onOnlyMe(sender: Character, senderNumber: number, on: boolean): void {
+        const keys = this.KeyHolder;
+        if (this.isOwner(senderNumber)) {
+            if (on === this.OwnerOnly) {
+                return;
+            }
+            this.Data.ownerOnly = on ? senderNumber : null;
+        } else if (keys?.member === senderNumber && keys.only !== on) {
+            this.Data.keys = { ...keys, only: on };
+        } else {
+            return;
+        }
+        this.tell(sender, on
+            ? `${sender.Name} keeps you to themselves: only they control your BCS now.`
+            : `${sender.Name} opened your BCS again. Everyone you allow can use it as before.`);
+    }
+
+    /** Why the keys cannot be handed over right now, or null. */
+    keysRefusal(): string | null {
+        if (this.OwnerOnly) {
+            return "only their owner controls their BCS right now";
+        }
+        if (this.KeyHolder) {
+            return "someone else has their keys";
+        }
+        return this.ModuleManager.getModule<Core>("core")?.getPreset() === "Dominant" && !Player.Ownership
+            ? "nobody controls them in their Dominant setup"
+            : null;
+    }
+
+    /** The player hands someone their keys. Only ever after the player said yes. */
+    giveKeys(member: number, name: string): boolean {
+        if (this.keysRefusal() !== null || member === Player.MemberNumber || this.isOwner(member)) {
+            return false;
+        }
+        this.Data.keys = { member, name, only: false };
+        this.refreshWindow();
+        BCSNotifyPlayer(`${name} has the keys of your BCS now.`);
+        this.ModuleManager.getModule<Logging>("logging")?.log("authority", `You gave ${name} (#${member}) your keys`);
+        SendBCSMessage({ message: "KeysAnswer", ok: true }, member);
+        return true;
+    }
+
+    /** What handing over the keys means, for the question before it. */
+    keysQuestion(): string {
+        return "With your keys they can change your rules, curses and punishments, and lock everyone else out, also you. "
+            + (Player.Ownership
+                ? "They keep them until they or your owner end it."
+                : "They keep them until they give them back.");
+    }
+
+    /** This question cannot be switched off: keys are always handed over by the player. */
+    private async onKeysAsk(sender: Character, senderNumber: number): Promise<void> {
+        const core = this.ModuleManager.getModule<Core>("core");
+        if (!core || this.isOwner(senderNumber) || !this.hasPermission(senderNumber, "gui.view")) {
+            return;
+        }
+        const refusal = this.keysRefusal() ?? await core.askFirst(sender, senderNumber,
+            `${sender.Name} (#${senderNumber}) asks for the keys of your BCS.\n\n${this.keysQuestion()}\n\nDo you give them?`);
+        if (refusal !== null || !this.giveKeys(senderNumber, sender.Name)) {
+            SendBCSMessage({ message: "KeysAnswer", ok: false, reason: refusal ?? this.keysRefusal() }, senderNumber);
+        }
+    }
+
+    /** Whoever has the keys gives them back, or the owner takes them away. */
+    private onKeysBack(sender: Character, senderNumber: number): void {
+        const keys = this.KeyHolder;
+        if (!keys || (keys.member !== senderNumber && !this.isOwner(senderNumber))) {
+            return;
+        }
+        this.Data.keys = null;
+        this.tell(sender, keys.member === senderNumber
+            ? `${sender.Name} gave you your keys back.`
+            : `${sender.Name} took your keys from ${keys.name}.`);
+    }
+
+    /** Whether someone else's owner keeps them to themselves. */
+    remoteOwnerOnly(character: BCSCharacter): boolean {
+        const owner = character.Character.Ownership?.MemberNumber;
+        return typeof owner === "number" && character.BCSData?.["authority"]?.["ownerOnly"] === owner;
+    }
+
+    remoteKeyHolder(character: BCSCharacter): KeyHolder | null {
+        return readKeys(character.BCSData?.["authority"]?.["keys"]);
+    }
+
+    /** Flips the switch on someone the PLAYER owns or has the keys of. Shown right away; their client decides. */
+    setRemoteOnlyMe(character: BCSCharacter, on: boolean): void {
+        SendBCSMessage({ message: "OnlyMe", value: on }, character.MemberNumber);
+        character.BCSData ??= {};
+        const data = (character.BCSData["authority"] ??= {});
+        if (this.isOwnerOf(character)) {
+            data["ownerOnly"] = on ? Player.MemberNumber : null;
+        } else {
+            data["keys"] = { ...this.remoteKeyHolder(character), only: on };
+        }
+    }
+
+    askForKeys(character: BCSCharacter): void {
+        SendBCSMessage({ message: "KeysAsk" }, character.MemberNumber);
+    }
+
+    returnKeys(character: BCSCharacter): void {
+        SendBCSMessage({ message: "KeysBack" }, character.MemberNumber);
+        character.BCSData ??= {};
+        (character.BCSData["authority"] ??= {})["keys"] = null;
     }
 
     /** Whether the PLAYER is the BC Owner of another character. */
@@ -153,6 +345,10 @@ export default class Authority extends ModuleInstance {
             warn(`Checked unknown permission: ${permissionId}`);
             return false;
         }
+        const sole = this.SoleControl;
+        if (sole !== null && memberNumber !== sole && !this.isOwner(memberNumber) && !isLooking(permissionId)) {
+            return false;
+        }
         if (memberNumber === Player.MemberNumber) {
             return this.getSetting<boolean>(`${permissionId}.self`);
         }
@@ -161,6 +357,9 @@ export default class Authority extends ModuleInstance {
         }
         if (Player.BlackList.includes(memberNumber) || Player.GhostList.includes(memberNumber)) {
             return false;
+        }
+        if (this.KeyHolder?.member === memberNumber && !NOT_WITH_KEYS.includes(permissionId)) {
+            return true;
         }
         const roles = this.ModuleManager.getModule<Roles>("roles");
         if (!roles) {
@@ -189,6 +388,16 @@ export default class Authority extends ModuleInstance {
         const def = this.registry.get(permissionId);
         if (!def) {
             return false;
+        }
+        if (!this.isOwnerOf(character)) {
+            const keys = this.remoteKeyHolder(character);
+            const mine = keys?.member === Player.MemberNumber;
+            if ((this.remoteOwnerOnly(character) || (keys?.only && !mine)) && !isLooking(permissionId)) {
+                return false;
+            }
+            if (mine && !NOT_WITH_KEYS.includes(permissionId)) {
+                return true;
+            }
         }
         const authorityData = character.BCSData?.["authority"];
         const storedName = authorityData?.[`${permissionId}.role`];
