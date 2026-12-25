@@ -71,7 +71,7 @@ function describeDefinition(definition: PunishmentDefinition): string {
         <section class="flex flex-col gap-1">
             <h3 class="px-3 font-semibold text-accent">Punishments applied when this rule is broken</h3>
             <p v-if="available.length === 0" class="px-3 text-fg-dim">
-                No punishments defined yet - create them on the Punishments page.
+                No punishments defined yet - create them under Settings, Punishments.
             </p>
             <label
                 v-for="definition in available"

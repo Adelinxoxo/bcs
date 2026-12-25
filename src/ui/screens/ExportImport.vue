@@ -135,7 +135,7 @@ function openMigration(): void {
 <template>
     <div class="mx-auto flex max-w-3xl flex-col gap-3">
         <p class="px-3 text-sm text-fg-dim">
-            Export copies a shareable BCS1 code to your clipboard; Import applies a pasted code.
+            Export copies a code to your clipboard that you can share. Import reads such a code, also one from BC+.
             Importing requires the matching edit permission.
         </p>
         <div
@@ -168,7 +168,7 @@ function openMigration(): void {
                 <input
                     v-model="importDraft"
                     type="text" class="flex-1"
-                    placeholder="Paste a BCS1 code..."
+                    placeholder="Paste a code from BCS or BC+"
                     @keydown.enter.prevent="applyImport(section)"
                 >
                 <button

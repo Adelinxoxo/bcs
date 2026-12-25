@@ -160,7 +160,7 @@ export default class Contracts extends ModuleInstance {
             return false;
         }
         SendBCSMessage({ message: "ContractOffer", payload: this.draftPayload(draft) }, member);
-        SendAction(`BCS: ${Player.Nickname || Player.Name} offers you the contract "${draft.title}" - review it on your BCS Contracts page.`, character);
+        SendAction(`BCS: ${Player.Nickname || Player.Name} offers you the contract "${draft.title}" - read it in BCS under Settings, Contracts.`, character);
         BCSNotifyPlayer(`Contract "${draft.title}" offered to ${character.Name} (#${member}).`);
         return true;
     }
@@ -348,7 +348,7 @@ export default class Contracts extends ModuleInstance {
             payload.authorName = sender.Name;
             this.pendingOffer = { payload, receivedAt: Date.now() };
             BCSNotifyPlayer(`${sender.Name} (#${sender.MemberNumber}) offers you the contract "${payload.title}" - `
-                + "review it on the BCS Contracts page.");
+                + "read it in BCS under Settings, Contracts.");
         });
 
         // The author asks which of their contracts bind us - identity-based,

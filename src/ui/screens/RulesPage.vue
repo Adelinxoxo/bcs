@@ -9,6 +9,7 @@ const showAll = moduleRef(false);
 <script setup lang="ts">
 import { computed, inject, ref } from "vue";
 import { NAV_KEY } from "@/ui/nav";
+import { modalConfirm } from "@/gui/Modal";
 import { bcsCharacter, useBcsVersion } from "@/ui/composables";
 import Conditions from "@/ui/screens/Conditions.vue";
 import RuleConfig from "@/ui/screens/RuleConfig.vue";
@@ -166,6 +167,26 @@ function lockRules(list: RuleDefinition[], locked: boolean): void {
     touch();
 }
 
+// --- Everything off at once ---
+const removable = computed(() => {
+    version.value;
+    return access.definitions().filter((d) => isOn(d.id) && !fixed(d.id));
+});
+async function allOff(): Promise<void> {
+    const ids = removable.value.map((d) => d.id);
+    if (await modalConfirm(`Switch ${ids.length === 1 ? "the one rule" : `all ${ids.length} rules`} off? How they are set up is kept.`)) {
+        linger.value = new Set([...linger.value, ...ids]);
+        ids.forEach((id) => access.setActive(id, false));
+        touch();
+    }
+}
+
+/** Has conditions or a timer of its own, or follows the shared ones. */
+function limited(id: string): boolean {
+    const state = access.state(id);
+    return state.active && Object.keys((state.useGlobal ? access.globalConditions() : state.conditions) ?? {}).length > 0;
+}
+
 const opened = computed(() => (openRule.value === null ? undefined : rules.getDefinition(openRule.value)));
 
 function openGlobalConditions(): void {
@@ -227,6 +248,7 @@ function discard(): void {
                 @click="usePreset(preset)"
             >Put back</button>
             <span class="flex-1"></span>
+            <button v-if="removable.length > 0" class="text-fg-dim underline underline-offset-2 hover:text-fg" @click="allOff()">Switch all off</button>
             <button class="text-fg-dim underline underline-offset-2 hover:text-fg" title="Place, time and company in which the rules count" @click="openGlobalConditions()">When they apply</button>
             <input v-model="search" type="text" class="w-40" placeholder="Find a rule" aria-label="Find a rule">
             <span class="inline-flex overflow-hidden rounded-md" style="border: 1px solid var(--bcs-border);" role="group" aria-label="Which rules to show">
@@ -271,6 +293,7 @@ function discard(): void {
                                 @click="openRule = openRule === definition.id ? null : definition.id"
                             >{{ definition.name }}</button>
                             <small v-if="noteFor(definition.id)" class="shrink-0 text-accent" :style="`font-size: 12px;${noteFor(definition.id) === 'Owner only' ? ' color: var(--bcs-owner);' : ''}`">{{ noteFor(definition.id) }}</small>
+                            <small v-if="limited(definition.id)" class="shrink-0 text-fg-dim" title="Only counts at certain times or places. Click the rule to see them.">&#9201;</small>
                             <input
                                 type="checkbox"
                                 role="switch"

@@ -164,7 +164,7 @@ export default class Welding extends ModuleInstance {
                 deadline: typeof content.deadline === "number" ? content.deadline : Date.now() + CEREMONY_MS,
             };
             BCSNotifyPlayer(`${sender.Name} (#${sender.MemberNumber}) asks you to take part in welding their collar. `
-                + "Accept with /bcs accept, or on their BCS Welding page.");
+                + "Accept with /bcs accept, or in their BCS under Settings, Welded collar.");
         });
 
         // Whisper interface so the owner and witness need no BCS at all.
@@ -243,7 +243,7 @@ export default class Welding extends ModuleInstance {
                 + "Now choose a witness: a BC friend of yours in this room.");
         } else {
             BCSNotifyPlayer(`Your owner ${ownership.Name} has initiated the welding of your collar! `
-                + "Accept on the Welding page or with /bcs accept, and choose a witness: "
+                + "Accept with /bcs accept, or under Settings, Welded collar, and choose a witness: "
                 + "a BC friend of yours in this room.");
         }
         this.log(`Welding initiated by ${initiator === sub ? subName : ownership.Name} (#${initiator})`);

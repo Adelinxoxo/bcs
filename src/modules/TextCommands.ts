@@ -1,6 +1,6 @@
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig } from "@/system/module/ModuleTypes";
-import { BCS_APP_NAME, BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
+import { BCS_APP_NAME, BCS_AUTHOR, BCS_VERSION, BCS_VERSION_ENDPOINT } from "@/system/Constants";
 import { LOG_MAX_ENTRIES, formatLogTime } from "@/system/logging/LogTypes";
 import { STATE_LABELS, formatStatDuration } from "@/system/statistics/StatTypes";
 import { EscapeHtml, ListSyncListeners, NotifyPlayer } from "@/utils/Messaging";
@@ -160,7 +160,7 @@ export default class TextCommands extends ModuleInstance {
                     `- Play time: ${formatStatDuration(stats.play)}`,
                     ...topStates.map((state) => `- ${state.label}: ${formatStatDuration(state.ms)}`),
                     `- Rules violated: ${stats.counters.violations ?? 0} (plus ${stats.counters.blocked ?? 0} blocked attempts)`,
-                    "See the BCS Statistics page for everything else.",
+                    "Everything else is in BCS under Settings, Statistics.",
                 ];
                 this.reply(lines.join("<br>"));
             },
@@ -171,7 +171,7 @@ export default class TextCommands extends ModuleInstance {
             handler: (args) => {
                 const pet = this.ModuleManager.getModule<Pet>("pet");
                 if (!pet || !pet.Config.Active) {
-                    this.reply("The Pet module is off - switch it on via the BCS General page.");
+                    this.reply("The Pet module is off - switch it on in BCS under Settings, BCS itself.");
                     return;
                 }
                 if ((args[0] ?? "").toLowerCase() === "refill") {
@@ -221,7 +221,7 @@ export default class TextCommands extends ModuleInstance {
                 if (query === "") {
                     const names = rooms.Templates.map((t) => `- ${EscapeHtml(t.room.Name)}`);
                     this.reply(names.length === 0
-                        ? "No room templates saved - see the Rooms page in the BCS window."
+                        ? "No room templates saved - save one in BCS under Settings, Rooms."
                         : ["Saved rooms (/bcs room <name> to go):", ...names].join("<br>"));
                     return;
                 }
@@ -243,10 +243,11 @@ export default class TextCommands extends ModuleInstance {
                 this.reply("Sync sent to the room.");
             },
         },
-        {
+        // Pointless while there is no address to ask for updates
+        ...(BCS_VERSION_ENDPOINT === "" ? [] : [{
             name: "updates",
             description: "Turn update notifications on or off (updates on|off)",
-            handler: (args) => {
+            handler: (args: string[]) => {
                 const core = this.ModuleManager.getModule<Core>("core");
                 if (!core) {
                     return;
@@ -255,21 +256,21 @@ export default class TextCommands extends ModuleInstance {
                 if (value !== "on" && value !== "off") {
                     if (core.getSetting<boolean>("updateChecks") === false) {
                         this.reply("Online update checks are switched off entirely - BCS makes no "
-                            + "update requests at all (checkbox on the General page). Usage: /bcs updates on|off");
+                            + "update requests at all (Settings, BCS itself). Usage: /bcs updates on|off");
                         return;
                     }
                     this.reply(`Update notifications are ${core.getSetting<boolean>("updateNotify") !== false ? "on" : "off"}, `
                         + `re-checking every ${core.getSetting<string>("updateCheckInterval")?.toLowerCase() ?? "1 hour"} `
-                        + "(configurable on the General page). Usage: /bcs updates on|off");
+                        + "(Settings, BCS itself). Usage: /bcs updates on|off");
                     return;
                 }
                 core.setSetting("updateNotify", value === "on");
                 this.reply(value === "on"
                     ? "Update notifications are on."
                     : "Update notifications are off. Turn them back on with /bcs updates on "
-                        + "or the checkbox on the BCS General page.");
+                        + "or under Settings, BCS itself.");
             },
-        },
+        }]),
         {
             name: "weld",
             description: "Show or initiate the welding of your collar",
@@ -287,13 +288,13 @@ export default class TextCommands extends ModuleInstance {
                 const ceremony = welding.Ceremony;
                 if (ceremony) {
                     this.reply(`A welding is in progress (${ceremony.accepted.length}/3 accepted). `
-                        + "See the BCS Welding page for details.");
+                        + "More in BCS under Settings, Welded collar.");
                     return;
                 }
                 const result = welding.startCeremony(Player.MemberNumber ?? -1);
                 this.reply(result === true
                     ? "Welding initiated - all three of you must accept within 10 minutes. "
-                        + "Choose your witness on the BCS Welding page."
+                        + "Choose your witness in BCS under Settings, Welded collar."
                     : `Cannot start a welding: ${EscapeHtml(result)}.`);
             },
         },

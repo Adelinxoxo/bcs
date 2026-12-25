@@ -128,7 +128,7 @@ function reviewCode(): void {
         <h3 class="px-3 font-semibold text-accent">Contracts you authored on {{ MemberNumberToName(props.member!) }}</h3>
         <p v-if="authored === undefined" class="px-3 text-fg-dim">Asking their client...</p>
         <p v-else-if="authored.length === 0" class="px-3 text-fg-dim">
-            None - offer one from a draft on your own Contracts page.
+            None - offer one from a draft under Contracts in your own BCS.
         </p>
         <div v-else class="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
             <div
