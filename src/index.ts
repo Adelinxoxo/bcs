@@ -60,6 +60,13 @@ export class BCS {
         }, 10_000);
     }
 
+    /** Takes everything out of the game again; only test builds can be told to. */
+    stop(): void {
+        this.moduleManager.unload();
+        this.sdk.API.unload();
+        delete window.BCS;
+    }
+
     /**
      * Detects BCX and sets the run mode:
      * `tandem` (BCX present, defer overlapping features) or `control` (standalone).
@@ -91,6 +98,11 @@ if (window.BCS !== undefined) {
             version,
             loaded: true,
         };
-        new BCS().start().catch((e) => err("Failed to start:", e));
+        const app = new BCS();
+        app.start().catch((e) => err("Failed to start:", e));
+        if (BCS_DEV_ENV) {
+            // Test builds only: lets the next build replace this one without a new login
+            Object.assign(window.BCS, { stop: () => app.stop() });
+        }
     }
 }

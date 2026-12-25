@@ -10,6 +10,7 @@ import { BCSMessageContent, BCSNotifyPlayer, MemberNumberToName, SafeReasonSuffi
 import { decodeExport, encodeExport } from "@/utils/ExportImport";
 import { jsonClone } from "@/utils/BCUtils";
 import { conditionsExpired, conditionsMet, sanitizeConditions } from "@/system/conditions/Conditions";
+import type Rules from "@/modules/Rules";
 import type Roles from "@/modules/Roles";
 import { debug, err } from "@/system/Console";
 import type { Originator } from "@/system/module/ModuleTypes";
@@ -549,6 +550,7 @@ export default class Curses extends ModuleInstance {
         this.tickRelocks = [];
         if ((restores.length === 0 && removals.length === 0 && relocks.length === 0)
             || this.Data.announce === false
+            || this.ModuleManager.getModule<Rules>("rules")?.Unheard === true
             || !ServerPlayerIsInChatRoom()
             || Date.now() - this.lastAnnounce < NOTIFY_COOLDOWN_MS) {
             return;

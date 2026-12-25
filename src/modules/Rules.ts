@@ -2,7 +2,7 @@ import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig, PermissionDefinition } from "@/system/module/ModuleTypes";
 import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
 import { Role } from "@/system/Roles";
-import { RuleContext, RuleDefinition, RuleStateData, defaultRuleState } from "@/system/rules/RuleTypes";
+import { RuleContext, RuleDefinition, RuleStateData, UNHEARD, defaultRuleState } from "@/system/rules/RuleTypes";
 import { RULE_DEFINITIONS } from "@/rules/index";
 import { BCSMessageContent, BCSNotifyPlayer, EscapeHtml, SafeReasonSuffix, SendAction, SendBCSMessage } from "@/utils/Messaging";
 import { decodeExport, encodeExport } from "@/utils/ExportImport";
@@ -810,9 +810,15 @@ export default class Rules extends ModuleInstance {
         this.Events.emit("ruleTriggered", { rule, type, target });
     }
 
+    /** Whether the room hears nothing about what this player tries in vain. */
+    get Unheard(): boolean {
+        return this.Config.Active && this.peekRuleState(UNHEARD).enforce && this.ruleInEffect(UNHEARD);
+    }
+
     /** Announces a breach to the room as an action message, when the rule wants it. */
     private announceBreach(definition: RuleDefinition, type: "trigger" | "triggerAttempt"): void {
-        if (!this.peekRuleState(definition.id).announce || !ServerPlayerIsInChatRoom()) {
+        if (!this.peekRuleState(definition.id).announce || !ServerPlayerIsInChatRoom()
+            || (type === "triggerAttempt" && this.Unheard)) {
             return;
         }
         const template = type === "triggerAttempt"
@@ -990,6 +996,7 @@ export default class Rules extends ModuleInstance {
         }
         void core.askFirst(sender, senderNumber, question).then((refusal) => {
             if (refusal === null) {
+                SendBCSMessage({ message: "SaidYes" }, senderNumber);
                 this.runSingleCommand(sender, senderNumber, content);
             } else {
                 SendBCSMessage({ message: "RuleCommandResult", ok: false, rule: content.rule, reason: refusal }, senderNumber);
@@ -1063,6 +1070,7 @@ export default class Rules extends ModuleInstance {
         }
         void core.askFirst(sender, senderNumber, question).then((refusal) => {
             if (refusal === null) {
+                SendBCSMessage({ message: "SaidYes" }, senderNumber);
                 this.runCommandBatch(sender, senderNumber, commands);
             } else {
                 const failures = commands.map((c) => ({ rule: c.rule, reason: refusal }));

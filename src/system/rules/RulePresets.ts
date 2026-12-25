@@ -1,4 +1,5 @@
 import type { RuleDefinition, RuleStateData } from "@/system/rules/RuleTypes";
+import { UNHEARD } from "@/system/rules/RuleTypes";
 
 /**
  * Rule presets: one click switches a ready-made set of rules on. Rules that
@@ -80,6 +81,20 @@ const RELATIONS: PresetRules = {
     "protect.whitelist": {},
 };
 
+const COMPLETE: PresetRules = {
+    ...DOLL,
+    ...RELATIONS,
+    "control.activities": { allowSelf: false },
+    "other.summon": {},
+    "sensory.sound": { strength: "Heavy" },
+    "sensory.sight": { strength: "Heavy" },
+    "settings.sensdep": { value: "Heavy" },
+    "social.friendListChanges": { blockAdding: true, blockRemoving: true },
+    "protect.breakup": {},
+    "protect.disowning": {},
+    "protect.hardcore": {},
+};
+
 export const RULE_PRESETS: readonly RulePreset[] = [
     {
         id: "doll",
@@ -130,19 +145,14 @@ export const RULE_PRESETS: readonly RulePreset[] = [
         name: "Complete Submission",
         description: "No mercy. Silent, deaf, blind and helpless, with every relationship sealed. They can't speak, move, "
             + "touch anyone, play with themselves or leave. Only their owner can still be reached. Turns the game's safeword off.",
-        rules: {
-            ...DOLL,
-            ...RELATIONS,
-            "control.activities": { allowSelf: false },
-            "other.summon": {},
-            "sensory.sound": { strength: "Heavy" },
-            "sensory.sight": { strength: "Heavy" },
-            "settings.sensdep": { value: "Heavy" },
-            "social.friendListChanges": { blockAdding: true, blockRemoving: true },
-            "protect.breakup": {},
-            "protect.disowning": {},
-            "protect.hardcore": {},
-        },
+        rules: COMPLETE,
+    },
+    {
+        id: "unheard",
+        name: "Unheard",
+        description: "Complete Submission, and nobody notices. Every attempt to talk, emote, use OOC or struggle stays "
+            + "between them and the rules, so no one comes to help. Only cheating, like resetting BCS, is told to the room.",
+        rules: { ...COMPLETE, [UNHEARD]: {} },
     },
 ];
 

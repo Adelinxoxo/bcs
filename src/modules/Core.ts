@@ -584,6 +584,9 @@ export default class Core extends ModuleInstance {
         this.addSyncListener("Asked", (sender) => {
             BCSNotifyPlayer(`${sender.Name} gets to choose first. You hear their answer here.`);
         });
+        this.addSyncListener("SaidYes", (sender) => {
+            BCSNotifyPlayer(`${sender.Name} said yes.`);
+        });
         this.checkForUpdate();
         void this.fetchLatestVersion("login");
         this.updateCheckTimer = setInterval(() => this.maybeRecheckUpdates(), 60_000);

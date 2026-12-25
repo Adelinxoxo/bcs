@@ -177,7 +177,7 @@ const current = computed(() => nav.stack[nav.stack.length - 1]);
                         <h1 class="truncate text-2xl font-semibold leading-tight">{{ welcome ? "BCS" : name }}</h1>
                         <p v-if="!welcome && !win.minimized.value" :class="owned ? '' : 'text-fg-dim'" :style="owned ? 'color: var(--bcs-owner);' : ''">{{ status }}</p>
                     </div>
-                    <span class="px-1 pt-1 text-sm text-fg-dim">BCS</span>
+                    <span v-if="!welcome" class="px-1 pt-1 text-sm text-fg-dim">BCS</span>
                     <button
                         class="rounded px-2 py-0.5 text-fg-dim hover:bg-surface-hover hover:text-fg"
                         :title="light ? 'Switch to dark' : 'Switch to light'"

@@ -76,6 +76,7 @@ import {
 import {
     ForbidClubSlaveWork,
     ForbidMaidRescue,
+    Unheard,
     ForbidMapMovement,
     ForbidRoomButtons,
     ForbidTalking,
@@ -112,6 +113,7 @@ export const RULE_DEFINITIONS: readonly RuleDefinition[] = [
     RestrictRoomEntry,
     ForbidRoomAdminUI,
     ForbidMapMovement,
+    Unheard,
     ForbidMaidRescue,
     ForbidClubSlaveWork,
     GreetRoom,

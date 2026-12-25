@@ -16,6 +16,9 @@ import { describeWeldLine } from "@/modules/Welding";
 import appLogo from "@/images/logo.svg";
 import RoomsView from "@/ui/screens/RoomsView.vue";
 
+const PROFILE_BUTTON = "bcs-profile-button";
+const WELD_LINE = "bcs-weld-line";
+
 /**
  * Owns the in-club GUI entry points: the BCS button and weld line on the
  * information sheet, and the BCS window (the Vue app in UIWindow) they open.
@@ -24,20 +27,6 @@ import RoomsView from "@/ui/screens/RoomsView.vue";
 export class GUI extends ModuleInstance {
 
     private uiWindow: UIWindow | null = null;
-    private cachedSlot: [number, number, number, number] | null = null;
-    private cachedSlotAt = 0;
-
-    /**
-     * Known information-sheet button homes of other mods (all 90x90 on the
-     * y685 row). When such a mod is loaded its rectangle counts as occupied,
-     * whether or not it draws on this particular sheet - their draw
-     * conditions vary per character, and a stable slot beats a "sometimes
-     * free" one (#166). BCX (1815, 685) is handled via bcxInstalled().
-     */
-    private static readonly FOREIGN_BUTTONS: { mod: string; rect: [number, number, number, number] }[] = [
-        { mod: "Littlish Club", rect: [1700, 685, 90, 90] },
-        { mod: "ABCL", rect: [1590, 685, 90, 90] },
-    ];
 
     protected readonly SystemConfig: ModuleConfig = {
         Name: "GUI",
@@ -263,59 +252,11 @@ export class GUI extends ModuleInstance {
     }
 
     override Load(): void {
-        if (!this.bcxInstalled()) {
-            // Control: we may take the slot BCX would occupy. Like BCX,
-            // nudge BC's next-page arrow (natively at y765, 10px into that
-            // slot) down. If BCX loads late it re-applies the same patch -
-            // a harmless duplicate warning - and the slot moves off 1815
-            // at draw time.
-            this.patchFunction("InformationSheetRun", {
-                "DrawButton(1815, 765, 90, 90,": "DrawButton(1815, 800, 90, 90,",
-            });
-            this.patchFunction("InformationSheetClick", {
-                "MouseIn(1815, 765, 90, 90)": "MouseIn(1815, 800, 90, 90)",
-            });
-        }
-
+        // Every frame, because the game rebuilds its profile page at will
         this.addHook("InformationSheetRun", 14, (args, next) => {
-            // Measure where BC's left text column actually ends this frame
-            // (see drawWeldLine); cleared before our own drawing so the weld
-            // line never measures itself
-            this.measuringSheet = true;
-            this.sheetLeftMaxY = 0;
-            let result;
-            try {
-                result = next(args);
-            } finally {
-                this.measuringSheet = false;
-            }
-            if (!window.bcx?.inBcxSubscreen()) {
-                this.drawBCSButton();
-            }
+            const result = next(args);
+            this.placeProfileButton();
             return result;
-        });
-
-        // Passive observer for the measurement above - only active during
-        // the sheet's own draw call, a no-op flag check otherwise
-        this.addHook("DrawTextFit", 0, (args, next) => {
-            if (this.measuringSheet && args[1] === 550
-                && typeof args[2] === "number" && args[2] < 790) {
-                this.sheetLeftMaxY = Math.max(this.sheetLeftMaxY, args[2]);
-            }
-            return next(args);
-        });
-
-        this.addHook("InformationSheetClick", 10, (args, next) => {
-            const character = this.getInformationSheetCharacter();
-            if (character && this.canOpenMenuFor(character) && MouseIn(...this.buttonSlot())
-                && !window.bcx?.inBcxSubscreen()) {
-                debug(`Opening the BCS window for ${character.toString()}`);
-                // Leave the sheet so the club stays visible behind the window
-                InformationSheetExit();
-                this.openWindow(character.isPlayer() ? undefined : character.MemberNumber);
-                return;
-            }
-            next(args);
         });
 
         this.hardcoreTimer = setInterval(() => this.hardcoreSweep(), 2000);
@@ -329,91 +270,71 @@ export class GUI extends ModuleInstance {
         }
         this.floatButton?.remove();
         this.floatButton = null;
+        document.getElementById(PROFILE_BUTTON)?.remove();
+        document.getElementById(WELD_LINE)?.remove();
         this.uiWindow?.close();
         this.uiWindow = null;
         super.Unload();
     }
 
     /**
-     * The BCS button's information-sheet slot, decided at draw time so a
-     * late-loading BCX (load order is not ours to control) or another mod's
-     * known home never ends up underneath us: first free candidate on the
-     * y685 row, scanning right to left from BCX's slot.
+     * Puts the BCS button into the menu column of the game's profile page,
+     * under whatever else is there, and keeps its tooltip and state current.
      */
-    private buttonSlot(): [number, number, number, number] {
-        if (this.cachedSlot !== null && Date.now() - this.cachedSlotAt < 2000) {
-            return this.cachedSlot;
-        }
-        const occupied: [number, number, number, number][] = [];
-        if (this.bcxInstalled()) {
-            occupied.push([1815, 685, 90, 90]);
-        }
-        for (const { mod, rect } of GUI.FOREIGN_BUTTONS) {
-            if (this.SDK.modInstalled(mod)) {
-                occupied.push(rect);
-            }
-        }
-        let slot: [number, number, number, number] = [1355, 685, 90, 90];
-        for (const x of [1815, 1700, 1585, 1470, 1355]) {
-            const overlaps = occupied.some(([ox, oy, ow, oh]) =>
-                x < ox + ow && ox < x + 90 && 685 < oy + oh && oy < 685 + 90);
-            if (!overlaps) {
-                slot = [x, 685, 90, 90];
-                break;
-            }
-        }
-        this.cachedSlot = slot;
-        this.cachedSlotAt = Date.now();
-        return slot;
-    }
-
-    private drawBCSButton(): void {
+    private placeProfileButton(): void {
+        const menu = document.getElementById("information-sheet-screen-menu");
         const character = this.getInformationSheetCharacter();
-        if (!character || character.BCSVersion === null) {
+        const existing = document.getElementById(PROFILE_BUTTON);
+        if (!menu || !character || character.BCSVersion === null) {
+            existing?.remove();
             return;
         }
-        const canOpen = this.canOpenMenuFor(character);
-        DrawButton(
-            ...this.buttonSlot(),
-            "",
-            "White",
-            appLogo,
-            character.isPlayer()
-                ? `${BCS_SHORT_NAME} Settings${canOpen ? "" : " - your hands are bound"}`
-                : `${character.Nickname} runs ${BCS_SHORT_NAME} v${character.BCSVersion}`
-                    + (canOpen ? "" : ` - ${this.remoteViewBlockReason(character) ?? "no permission to view"}`),
-            !canOpen,
-        );
-        this.drawWeldLine(character);
+        const open = this.canOpenMenuFor(character);
+        const tooltip = character.isPlayer()
+            ? `${BCS_SHORT_NAME}${open ? "" : " - your hands are bound"}`
+            : `${character.Nickname} uses ${BCS_SHORT_NAME}${open ? "" : ` - ${this.remoteViewBlockReason(character) ?? "no permission to view"}`}`;
+        const state = `${character.MemberNumber}:${tooltip}`;
+        if (existing?.dataset["state"] === state) {
+            return;
+        }
+        existing?.remove();
+        const button = ElementButton.Create(PROFILE_BUTTON, () => this.openFromProfile(), {
+            image: appLogo,
+            tooltip,
+            tooltipPosition: "left",
+            role: "menuitem",
+        });
+        button.dataset["state"] = state;
+        button.setAttribute("aria-disabled", String(!open));
+        menu.append(button);
+        this.placeWeldLine(character);
     }
 
-    /**
-     * The optional "welded by" line on the information sheet, drawn one line
-     * (55px) under the LAST line BC actually drew in the left text column
-     * this frame - measured via the DrawTextFit observer, never predicted.
-     * Prediction history: replicating BC's conditional line-count overlapped
-     * the ownership text whenever it missed by one line, and a fixed y910
-     * hid under the own sheet's DOM "Allowed interactions" dropdown (DOM
-     * renders above canvas). BC's block never reaches past ~770 before its
-     * hard reset to y800, so the measured slot always clears both the
-     * others-sheet text pair (800/855) and the own-sheet dropdown.
-     */
-    private measuringSheet = false;
-    private sheetLeftMaxY = 0;
-
-    private drawWeldLine(character: BCSCharacter): void {
-        const data = character.isPlayer()
-            ? this.ModuleManager.getModule<Welding>("welding")?.Data
-            : character.BCSData?.["welding"];
-        const line = describeWeldLine(data);
-        if (!line) {
+    private openFromProfile(): void {
+        const character = this.getInformationSheetCharacter();
+        if (!character || !this.canOpenMenuFor(character)) {
             return;
         }
-        const y = this.sheetLeftMaxY >= 125 ? this.sheetLeftMaxY + 55 : 745;
-        const prevAlign = MainCanvas.textAlign;
-        MainCanvas.textAlign = "left";
-        DrawTextFit(line, 550, y, 450, "Black", "Gray");
-        MainCanvas.textAlign = prevAlign;
+        debug(`Opening the BCS window for ${character.toString()}`);
+        // Leave the sheet so the club stays visible behind the window
+        InformationSheetExit();
+        this.openWindow(character.isPlayer() ? undefined : character.MemberNumber);
+    }
+
+    /** The optional "welded by" line, under the owner on the profile page. */
+    private placeWeldLine(character: BCSCharacter): void {
+        document.getElementById(WELD_LINE)?.remove();
+        const line = describeWeldLine(character.isPlayer()
+            ? this.ModuleManager.getModule<Welding>("welding")?.Data
+            : character.BCSData?.["welding"]);
+        const ownership = document.querySelector(".information-sheet-relations-slot section");
+        if (!line || !ownership) {
+            return;
+        }
+        const element = document.createElement("p");
+        element.id = WELD_LINE;
+        element.textContent = line;
+        ownership.append(element);
     }
 
     /** Own menu opens unless hardcore blocks it; others' when they run BCS and permit viewing. */

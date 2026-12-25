@@ -119,6 +119,9 @@ export interface RuleStateData {
     internal?: Record<string, unknown>;
 }
 
+/** The rule that keeps blocked attempts from the room. */
+export const UNHEARD = "speech.unheard";
+
 export function defaultRuleState(definition: RuleDefinition): RuleStateData {
     return {
         active: false,

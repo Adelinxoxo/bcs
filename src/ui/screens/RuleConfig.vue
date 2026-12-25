@@ -102,7 +102,7 @@ const toggles = computed<Toggle[]>(() => [
     { label: isDraft ? "Included in the contract" : "Rule is active", value: state.value.active, lockable: true, set: (v) => access.setActive(props.ruleId, v) },
     { label: "Enforce (block the action)", value: state.value.enforce, lockable: true, set: (v) => access.setEnforce(props.ruleId, v) },
     { label: "Log violations", value: state.value.log, lockable: false, set: (v) => access.setLog(props.ruleId, v) },
-    { label: "Announce breaches in chat", value: state.value.announce, lockable: false, set: (v) => access.setAnnounce(props.ruleId, v) },
+    { label: "Tell the room when they try", value: state.value.announce, lockable: false, set: (v) => access.setAnnounce(props.ruleId, v) },
 ]);
 
 function flipOwnerLock(): void {

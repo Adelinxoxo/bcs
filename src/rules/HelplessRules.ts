@@ -1,4 +1,4 @@
-import { RuleContext, RuleDefinition } from "@/system/rules/RuleTypes";
+import { RuleContext, RuleDefinition, UNHEARD } from "@/system/rules/RuleTypes";
 import { isRuleSend, spokenText } from "@/rules/speechUtils";
 
 /**
@@ -171,6 +171,27 @@ export const ForbidWardrobeRestrained: RuleDefinition = {
         ctx.hook("Player.CanChangeClothesOn", 2, (args, next) => {
             const C = args[0] as Character;
             return C?.IsPlayer?.() && ctx.isEnforced() && wearsRestraints(Player) ? false : next(args);
+        });
+    },
+};
+
+/** The game's own messages about someone trying, and failing, to get out. */
+const STRUGGLE_ATTEMPTS = /^(ChatRoomStruggle(Start|GiveUp|Interrupt)|ActionInterrupted\w+|LockPickBreak)$/;
+
+export const Unheard: RuleDefinition = {
+    id: UNHEARD,
+    name: "Nobody notices their attempts",
+    description: "Trying to talk, emote, use OOC, struggle or anything else a rule stops tells the room nothing. "
+        + "Resetting BCS is still told, and so is everything that succeeds.",
+    category: "Speech",
+    load(ctx) {
+        ctx.hook("ServerSend", 5, (args, next) => {
+            const [event, data] = args as unknown as [string, { Type?: string; Content?: string }];
+            if (event === "ChatRoomChat" && data?.Type === "Action" && typeof data.Content === "string"
+                && STRUGGLE_ATTEMPTS.test(data.Content) && ctx.isEnforced()) {
+                return;
+            }
+            return next(args);
         });
     },
 };

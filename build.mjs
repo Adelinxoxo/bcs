@@ -44,7 +44,10 @@ function buildTailwind() {
     if (result.status !== 0) {
         throw new Error(`Tailwind build failed (exit ${result.status})`);
     }
-    const fresh = readFileSync(`${output}.tmp`, "utf8");
+    // The club scales its root font size with the window, so rem would make our
+    // text and spacing twice as large in the game: use fixed pixels instead
+    const fresh = readFileSync(`${output}.tmp`, "utf8")
+        .replace(/(?<![\w-])(\d*\.?\d+)rem\b/g, (_, n) => `${+(n * 16).toFixed(3)}px`);
     if (!existsSync(output) || readFileSync(output, "utf8") !== fresh) {
         writeFileSync(output, fresh);
     }

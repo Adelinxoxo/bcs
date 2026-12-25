@@ -27,14 +27,7 @@ const ROOM_FIELDS = [
     "Admin", "Whitelist", "Ban", "Limit", "Language", "BlockCategory", "Custom", "MapData",
 ] as const;
 
-/**
- * The BCS button on BC's room create/update screen: top-right corner of the
- * background preview image (1300, 75, 600x350). That area is pure canvas -
- * DOM inputs cover canvas buttons everywhere around the form fields, which
- * ruled out the name row. Our click hook runs before BC's, so the click
- * never reaches BC's preview-mode toggle on that same rectangle.
- */
-const ADMIN_BUTTON: [number, number, number, number] = [1846, 81, 48, 48];
+const ADMIN_BUTTON = "bcs-room-templates";
 
 interface PendingVisit {
     name: string;
@@ -106,27 +99,17 @@ export default class RoomTemplates extends ModuleInstance {
             return result;
         });
 
-        // Entry point on BC's room create/update screen. Priority 10 stays
-        // under BCX's second-page hook (priority 11, which returns without
-        // calling next), so this never draws over BCX's template page.
-        // Drawn after next(), so it sits on top of the preview image.
-        this.addHook("ChatAdminRun", 10, (args, next) => {
-            const result = next(args);
-            if (this.adminButtonVisible()) {
-                DrawButton(...ADMIN_BUTTON, "", "White", null, "BCS room templates");
-                // Icon drawn separately: DrawButton blits images at their
-                // natural size (the logo is 96px, the button 48px)
-                DrawImageResize(appLogo, ADMIN_BUTTON[0] + 2, ADMIN_BUTTON[1] + 2, 44, 44);
+        // Entry point on BC's room create/update screen, next to its own import button
+        this.addHook("ChatAdminLoad", 0, async (args, next) => {
+            await next(args);
+            const menu = document.getElementById("chat-admin-screen-menu");
+            if (menu && this.adminScreenOpen() && !document.getElementById(ADMIN_BUTTON)) {
+                menu.append(ElementButton.Create(
+                    ADMIN_BUTTON,
+                    () => this.ModuleManager.getModule<GUIModule>("gui")?.openRoomsScreen(),
+                    { image: appLogo, tooltip: "BCS room templates" },
+                ));
             }
-            return result;
-        });
-
-        this.addHook("ChatAdminClick", 10, (args, next) => {
-            if (this.adminButtonVisible() && MouseIn(...ADMIN_BUTTON)) {
-                this.ModuleManager.getModule<GUIModule>("gui")?.openRoomsScreen();
-                return;
-            }
-            return next(args);
         });
 
         this.addHook("ChatCreateResponse", 5, (args, next) => {
@@ -269,12 +252,7 @@ export default class RoomTemplates extends ModuleInstance {
 
     /** Whether BC's room create/update screen is open and editable. */
     adminScreenOpen(): boolean {
-        return CurrentScreen === "ChatAdmin" && ChatAdminData != null
-            && !ChatAdminPreviewBackgroundMode && ChatAdminCanEdit();
-    }
-
-    private adminButtonVisible(): boolean {
-        return ChatAdminData != null && !ChatAdminPreviewBackgroundMode && ChatAdminCanEdit();
+        return CurrentScreen === "ChatAdmin" && ChatAdminData != null && ChatAdminCanEdit();
     }
 
     /**
@@ -290,43 +268,25 @@ export default class RoomTemplates extends ModuleInstance {
         const room = jsonClone(template.room) as Record<string, unknown>;
         const data = ChatAdminData!;
         const text = (value: unknown): string => (typeof value === "string" ? value : "");
-        const list = (value: unknown): string => (Array.isArray(value) ? value.join(",") : "");
-        ElementValue("InputName", text(room.Name));
-        ElementValue("InputDescription", text(room.Description));
-        ElementValue("InputAdminList", list(room.Admin));
-        ElementValue("InputWhitelist", list(room.Whitelist));
-        ElementValue("InputBanList", list(room.Ban));
-        ElementValue("InputSize", typeof room.Limit === "number" ? String(room.Limit) : "10");
-        if (typeof room.Background === "string") {
-            data.Background = room.Background;
-            const backgroundIndex = ChatAdminBackgroundList?.indexOf(room.Background) ?? -1;
-            if (backgroundIndex >= 0) {
-                ChatAdminBackgroundIndex = backgroundIndex;
-            }
-        }
-        // Mirror BC's own index resolution (ChatAdminLoad): mode buttons
-        // display from the index, not from the data
-        if (Array.isArray(room.Visibility)) {
-            data.Visibility = room.Visibility as ServerChatRoomRole[];
-            ChatAdminVisibilityModeIndex = Math.max(0, ChatAdminVisibilityModeValues.findIndex(
-                (roles) => [...roles].sort().join(",") === [...data.Visibility].sort().join(",")));
-        }
-        if (Array.isArray(room.Access)) {
-            data.Access = room.Access as ServerChatRoomRole[];
-            ChatAdminAccessModeIndex = Math.max(0, ChatAdminAccessModeValues.findIndex(
-                (roles) => [...roles].sort().join(",") === [...data.Access].sort().join(",")));
-        }
-        if (typeof room.Game === "string") {
-            data.Game = room.Game as ServerChatRoomGame;
-        }
-        if (typeof room.Language === "string") {
-            data.Language = room.Language as ServerChatRoomLanguage;
-        }
-        if (Array.isArray(room.BlockCategory)) {
-            data.BlockCategory = room.BlockCategory as ServerChatRoomBlockCategory[];
-        }
-        data.Custom = room.Custom as ServerChatRoomData["Custom"];
-        data.MapData = (room.MapData ?? { Type: "Never" }) as ServerChatRoomMapData;
+        const list = <T>(value: unknown): T[] => (Array.isArray(value) ? value as T[] : []);
+        const background = text(room.Background);
+        // The game's own import fills the form and the data behind it
+        ChatEditorAdminSettingsImport({
+            Name: text(room.Name),
+            Description: text(room.Description),
+            Background: ChatAdminBackgroundList?.includes(background) ? background : data.Background,
+            Limit: typeof room.Limit === "number" ? room.Limit : 10,
+            Admin: list<number>(room.Admin),
+            Whitelist: list<number>(room.Whitelist),
+            Ban: list<number>(room.Ban),
+            BlockCategory: list<ServerChatRoomBlockCategory>(room.BlockCategory),
+            Language: (text(room.Language) || data.Language) as ServerChatRoomLanguage,
+            Game: text(room.Game) as ServerChatRoomGame,
+            Visibility: Array.isArray(room.Visibility) ? room.Visibility as ServerChatRoomRole[] : data.Visibility,
+            Access: Array.isArray(room.Access) ? room.Access as ServerChatRoomRole[] : data.Access,
+            Custom: room.Custom as ServerChatRoomData["Custom"],
+            MapData: (room.MapData ?? { Type: "Never" }) as ServerChatRoomMapData,
+        } as Parameters<typeof ChatEditorAdminSettingsImport>[0]);
         debug(`Filled the room form from template "${text(room.Name)}"`);
         return true;
     }
