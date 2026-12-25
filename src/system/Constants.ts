@@ -5,11 +5,10 @@ export const BCPLUS_AUTHOR = "Seles";
 export const BCPLUS_REPO = "https://github.com/Seles84/bc-plus";
 export const BCPLUS_WEBSITE = "https://seles84.github.io/bc-plus";
 /**
- * Version-manifest endpoint: a worker in front of the Pages manifest whose
- * request count doubles as an anonymous usage figure (see cloudflare/).
- * The client falls back to BCPLUS_WEBSITE when this is unreachable.
+ * Version-manifest endpoint. Empty = no update checks: the original address
+ * belongs to BC+ and counts its users, so this fork must never call it.
  */
-export const BCPLUS_VERSION_ENDPOINT = "https://bcp-version.seles84.workers.dev/version.json";
+export const BCPLUS_VERSION_ENDPOINT: string = "";
 export const BCPLUS_VERSION = BCP_VERSION;
 
 export const BCPLUS_STORAGE = "BCP";

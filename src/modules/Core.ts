@@ -485,7 +485,7 @@ export default class Core extends ModuleInstance {
         // Stamped even when the fetch fails - being offline must not turn the
         // pacing timer into a once-a-minute retry hammer
         this.lastUpdateCheck = Date.now();
-        if (this.getSetting<boolean>("updateChecks") === false) {
+        if (BCPLUS_VERSION_ENDPOINT === "" || this.getSetting<boolean>("updateChecks") === false) {
             return;
         }
         try {
