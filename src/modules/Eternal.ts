@@ -160,7 +160,7 @@ export default class Eternal extends ModuleInstance {
         }
         if (action === "off") {
             if (this.Collar) {
-                this.takeOff(`${sender.Name} took your eternal collar off.`);
+                this.takeOff(`${sender.Name} took your eternal collar off. The rule that keeps you with your owner is still on, but can be changed again.`);
             }
             return null;
         }
@@ -204,9 +204,16 @@ export default class Eternal extends ModuleInstance {
     private takeOff(text: string): void {
         this.Data.collar = null;
         this.Data.years = 0;
-        BCSNotifyPlayer(`${text} The rule that keeps you with your owner is still on, but can be changed again.`);
+        BCSNotifyPlayer(text);
         this.record(text);
         this.changed();
+    }
+
+    /** Let go in the game: what kept them with this owner would only keep them from the next one. */
+    private released(collar: EternalCollar): void {
+        this.takeOff(`${collar.ownerName} released you, so your eternal collar is off.`);
+        const rules = this.ModuleManager.getModule<Rules>("rules");
+        rules?.asOwner(() => COLLAR_RULES.forEach((id) => rules.setRuleActive(id, false)));
     }
 
     private changed(): void {
@@ -241,7 +248,7 @@ export default class Eternal extends ModuleInstance {
             this.celebrate(collar);
         } else if (++this.missed >= GONE_AFTER) {
             this.missed = 0;
-            this.takeOff(`${collar.ownerName} released you, so your eternal collar is off.`);
+            this.released(collar);
         }
     }
 

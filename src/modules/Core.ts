@@ -263,7 +263,7 @@ export default class Core extends ModuleInstance {
         if (rulesLock !== null) {
             // Snap the checkbox back too - the stored setting must match
             this.setSetting("module.rules", true);
-            BCSNotifyPlayer(`The Rules module stays on while ${rulesLock}.`);
+            BCSNotifyPlayer(`Rules stay on while ${rulesLock}.`);
             return;
         }
         module.Config.Active = enabled;

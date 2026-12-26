@@ -35,6 +35,16 @@ export const ForbidOwnerChanges: RuleDefinition = {
             ctx.hook(fn, 5, (args, next) => !ctx.isEnforced() && next(args));
         }
         ctx.hook("ManagementCannotBeReleasedExtreme", 5, (args, next) => ctx.isEnforced() || next(args));
+        // Every way out ends here. Being released by the owner arrives with push = false and goes through
+        ctx.hook("CharacterClearOwnership", 5, (args, next) => {
+            const [C, push] = args as [Character, boolean | undefined];
+            if (ctx.isEnforced() && C?.IsPlayer() && push !== false) {
+                ctx.triggerAttempt(Player.Ownership?.MemberNumber);
+                ctx.notify("A rule forbids changing your club owner.");
+                return;
+            }
+            return next(args);
+        });
         ctx.hook("ChatRoomSendOwnershipRequest", 5, (args, next) => {
             if (ctx.isEnforced()
                 && ((args[0] === "Accept" && ChatRoomOwnershipOption === "CanStartTrial") || args[0] === "Break")) {

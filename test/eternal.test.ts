@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { COLLAR_RULES, collarLine } from "@/modules/Eternal";
 import type { CollarCommand } from "@/modules/Eternal";
 import { DAY } from "@/utils/Duration";
-import { ME, OWNER, STRANGER, command, core, eternal, g, person, rules, sent } from "./world";
+import { ME, OWNER, STRANGER, command, core, eternal, g, person, rules, runHook, sent } from "./world";
 
 const [RULE] = COLLAR_RULES as [string];
 const send = (member: number, action: CollarCommand, sender = person(member)): Promise<string | null> => (eternal as unknown as {
@@ -40,6 +40,20 @@ test("the owner locks it, the wearer says yes once, and only the owner opens it"
     assert.equal(await send(OWNER, "off"), null);
     assert.equal(eternal.Collar, null);
     assert.equal(command(OWNER, "setActive", RULE, false).ok, true);
+});
+
+test("no way out in the game either, but the owner can let go", async () => {
+    together(true);
+    g.CurrentCharacter = null;
+    const body = { IsPlayer: () => true };
+    const leaves = (push?: boolean): boolean => runHook("CharacterClearOwnership", push === undefined ? [body] : [body, push]);
+    assert.equal(leaves(), true);
+    await send(OWNER, "on");
+    assert.equal(leaves(), false);
+    assert.equal(runHook("ChatRoomSendOwnershipRequest", ["Break"]), false);
+    assert.equal(runHook("ManagementCanBeReleasedOnline", []), false);
+    assert.equal(leaves(false), true, "released by the owner");
+    await send(OWNER, "off");
 });
 
 test("no collar without a yes, on trial, apart, or from anyone but the owner", async () => {
@@ -106,6 +120,7 @@ test("a release in the game opens it, a hiccup does not", async () => {
         eternal.tick();
     }
     assert.equal(eternal.Collar, null);
+    assert.equal(rules.peekRuleState(RULE).active, false, "free for a new owner");
 });
 
 test("every full year is told once, and the profile line counts days", async () => {
