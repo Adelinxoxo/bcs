@@ -133,7 +133,7 @@ export default class TextCommands extends ModuleInstance {
                 }
                 this.reply([
                     `Newest ${entries.length} log entr${entries.length === 1 ? "y" : "ies"} (of max ${LOG_MAX_ENTRIES}):`,
-                    ...entries.map((e) => `- ${formatLogTime(e.time)} [${e.category}] ${EscapeHtml(e.message)}`),
+                    ...entries.map((e) => `- ${formatLogTime(e.time)} [${EscapeHtml(e.category)}] ${EscapeHtml(e.message)}`),
                 ].join("<br>"));
             },
         },
