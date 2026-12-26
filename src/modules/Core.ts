@@ -1,6 +1,6 @@
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig, PermissionDefinition } from "@/system/module/ModuleTypes";
-import { BCS_APP_NAME, BCS_SHORT_NAME, BCS_AUTHOR, BCS_VERSION, BCS_VERSION_ENDPOINT, BCS_WEBSITE, PET_PART } from "@/system/Constants";
+import { BCS_APP_NAME, BCS_SHORT_NAME, BCS_AUTHOR, BCS_VERSION, BCS_VERSION_ENDPOINT, PET_PART } from "@/system/Constants";
 import { log, warn } from "@/system/Console";
 import { InfoBeep } from "@/utils/BCUtils";
 import { BCSVersionCompare, parseBCSVersion } from "@/utils/Version";
@@ -42,13 +42,8 @@ const ANSWER_TIME = 2 * 60_000;
 const NO_LASTS = 5 * 60_000;
 
 /** Update re-check choices; null ms means the login-time check only. */
-const UPDATE_INTERVALS: readonly { label: string; ms: number | null }[] = [
-    { label: "30 minutes", ms: 30 * 60_000 },
-    { label: "1 hour", ms: 60 * 60_000 },
-    { label: "3 hours", ms: 180 * 60_000 },
-    { label: "6 hours", ms: 360 * 60_000 },
-    { label: "Login only", ms: null },
-];
+/** How often BCS looks for a newer version while the club stays open. */
+const UPDATE_CHECK_EVERY = 3 * 60 * 60_000;
 
 /**
  * Core housekeeping module: run preset, update notifications and, in tandem
@@ -193,6 +188,16 @@ export default class Core extends ModuleInstance {
                 default: "BCX leads",
                 active: () => !this.isHeld(),
             }] : []),
+            // Pointless while there is no address to ask
+            ...(BCS_VERSION_ENDPOINT === "" ? [] : [{
+                type: "checkbox" as const,
+                name: "updateNotify",
+                category: "New versions",
+                label: "Tell me when there is a new version",
+                hoverText: "BCS asks its own page for the newest version number. Nothing about you is sent. Off, it never asks.",
+                default: true,
+                onSet: () => void this.fetchLatestVersion(),
+            }]),
             ...this.moduleToggleSettings(),
         ];
     }
@@ -474,40 +479,16 @@ export default class Core extends ModuleInstance {
         return this.latestVersion;
     }
 
-    /** Fetches the manifest again once the configured re-check interval has elapsed. */
-    private maybeRecheckUpdates(): void {
-        const chosen = UPDATE_INTERVALS.find((interval) => interval.label === this.getSetting<string>("updateCheckInterval"));
-        const ms = chosen !== undefined ? chosen.ms : 60 * 60_000;
-        if (ms === null) {
-            return;
-        }
-        if (Date.now() - this.lastUpdateCheck >= ms) {
-            void this.fetchLatestVersion("interval");
-        }
-    }
-
-    private async fetchLatestVersion(kind: "login" | "relog" | "interval"): Promise<void> {
+    /** Asks our page for the newest version number. Nothing about the player goes along. */
+    private async fetchLatestVersion(): Promise<void> {
         // Stamped even when the fetch fails - being offline must not turn the
         // pacing timer into a once-a-minute retry hammer
         this.lastUpdateCheck = Date.now();
-        if (BCS_VERSION_ENDPOINT === "" || this.getSetting<boolean>("updateChecks") === false) {
+        if (BCS_VERSION_ENDPOINT === "" || !this.getSetting<boolean>("updateNotify")) {
             return;
         }
         try {
-            // The endpoint's request count is the anonymous usage metric; only
-            // the running version and the check kind travel with it. Dev
-            // builds tag themselves so they can be filtered out of the counts.
-            const params = `?v=${encodeURIComponent(BCS_VERSION)}&t=${BCS_DEV_ENV ? "dev" : kind}`;
-            let response: Response | null = null;
-            try {
-                response = await fetch(`${BCS_VERSION_ENDPOINT}${params}`, { cache: "no-store" });
-            } catch {
-                response = null;
-            }
-            if (response === null || !response.ok) {
-                // Metrics endpoint down - update checks fall back to the source
-                response = await fetch(`${BCS_WEBSITE}/version.json`, { cache: "no-store" });
-            }
+            const response = await fetch(BCS_VERSION_ENDPOINT, { cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
             if (!response.ok) {
                 return;
             }
@@ -517,8 +498,7 @@ export default class Core extends ModuleInstance {
                 this.notifyIfOutdated();
             }
         } catch {
-            // Offline or the manifest is not deployed yet - the menu just
-            // omits the latest-version line
+            // Offline: the next check tries again
         }
     }
 
@@ -575,7 +555,7 @@ export default class Core extends ModuleInstance {
         if (!BCS_DEV_ENV) {
             return;
         }
-        void this.fetchLatestVersion("interval");
+        void this.fetchLatestVersion();
     }
 
     /** DEV builds only: fakes the latest-version manifest; null re-fetches the real one. */
@@ -585,7 +565,7 @@ export default class Core extends ModuleInstance {
         }
         this.latestVersion = version;
         if (version === null) {
-            void this.fetchLatestVersion("interval");
+            void this.fetchLatestVersion();
         } else {
             this.notifyIfOutdated();
         }
@@ -599,18 +579,18 @@ export default class Core extends ModuleInstance {
             BCSNotifyPlayer(`${sender.Name} said yes.`);
         });
         this.checkForUpdate();
-        void this.fetchLatestVersion("login");
-        this.updateCheckTimer = setInterval(() => this.maybeRecheckUpdates(), 60_000);
+        void this.fetchLatestVersion();
+        this.updateCheckTimer = setInterval(() => {
+            if (Date.now() - this.lastUpdateCheck >= UPDATE_CHECK_EVERY) {
+                void this.fetchLatestVersion();
+            }
+        }, 60_000);
 
-        // BCS boots once per page load, so "login" means a fresh session.
-        // Later successful logins in the same tab (BC's relog screen after a
-        // disconnect) report as "relog" - the usage counts can then tell
-        // fresh sessions and reconnects apart. Failed attempts carry an
-        // error string instead of a payload object and are skipped.
+        // A reconnect in the same tab also looks for a new version
         this.addHook("LoginResponse", 0, (args, next) => {
             const result = next(args);
             if (typeof args[0] === "object" && args[0] !== null) {
-                void this.fetchLatestVersion("relog");
+                void this.fetchLatestVersion();
             }
             return result;
         });

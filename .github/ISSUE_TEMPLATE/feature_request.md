@@ -1,12 +1,12 @@
 ---
 name: Feature request
-about: Suggest an idea or improvement for BC+
+about: Suggest an idea or improvement for BCS
 title: ""
 labels: idea
 assignees: ""
 ---
 
-**What would you like BC+ to do?**
+**What would you like BCS to do?**
 Describe the feature or change.
 
 **Why?**

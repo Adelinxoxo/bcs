@@ -10,6 +10,8 @@ export default tseslint.config(
             "node_modules/",
             "static-stable/",
             "static-dev/",
+            "site/",
+            "docs/",
             // Cloudflare worker: different runtime globals, deployed separately
             "cloudflare/",
         ],

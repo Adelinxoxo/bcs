@@ -6,6 +6,13 @@ BCS is based on [BC+](https://github.com/Seles84/bc-plus) by Seles84 (MIT licens
 
 The pet part is switched off for now (`PET_PART` in `src/system/Constants.ts`). Its code goes back to [MPA (Maya's Petplay Additions)](https://github.com/MayaTheFoxy/MPA) by Maya, whose ideas BC+ built on, with thanks.
 
+## Good to know
+
+- BCS is for adults, like the game itself.
+- You are asked before somebody puts you in a preset, unless it is your owner.
+- Strict mode, the setup "Complete slave" and some presets are meant to be hard to get out of, and some switch the game's safeword off. Loading the club without BCS always works; the room may be told that it was missing.
+- BCS sends nothing about you to its page. It only asks for the newest version number, and that can be switched off.
+
 ## Principles
 
 - **The owner is always in control.** The player's owner in the game passes every permission, is never blocked by a setting, bet or other person, and can lock single rules so nobody else can change them.
@@ -19,6 +26,7 @@ The pet part is switched off for now (`PET_PART` in `src/system/Constants.ts`). 
 
 ```
 npm install
+npm run release     # everything the public page serves, into docs/
 npm run serve       # http://localhost:3045/bcsLoader.user.js
 npm run typecheck
 npm run lint

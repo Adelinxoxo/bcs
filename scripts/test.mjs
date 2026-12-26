@@ -19,7 +19,9 @@ await esbuild.build({
     plugins: [Vue({ isProduction: true })],
     banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
     define: {
-        BCS_BUILD: '"test"',
+        BCS_BUILD: '"0.1.0"',
+        BCS_HOME_URL: '"https://bcs.test"',
+        BCS_SOURCE_URL: '""',
         BCS_DEV_ENV: "false",
         BCS_STABLE: "true",
         "process.env.NODE_ENV": '"production"',

@@ -10,11 +10,10 @@ export const BCS_AUTHOR = `${BCS_MAKER}, based on BC+ by Seles84`;
  * Saved pet settings stay in the save. Typed as boolean so the code behind it keeps being checked.
  */
 export const PET_PART: boolean = false;
-/** Our own page; empty until BCS has a public home (links to it stay hidden). */
-export const BCS_REPO: string = "";
-/** Version-manifest addresses; empty = no update checks. Never point these at BC+'s, which count its users. */
-export const BCS_WEBSITE: string = "";
-export const BCS_VERSION_ENDPOINT: string = "";
+/** Our own pages, from package.json ("repository" and "homepage"); empty = links and update checks stay off. */
+export const BCS_REPO: string = BCS_SOURCE_URL;
+/** Only a file with the newest version number: nobody is counted, unlike with BC+. */
+export const BCS_VERSION_ENDPOINT: string = BCS_HOME_URL === "" ? "" : `${BCS_HOME_URL}/version.json`;
 export const BCS_VERSION = BCS_BUILD;
 
 export const BCS_STORAGE = "BCS";

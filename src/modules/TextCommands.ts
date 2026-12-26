@@ -247,7 +247,7 @@ export default class TextCommands extends ModuleInstance {
         // Pointless while there is no address to ask for updates
         ...(BCS_VERSION_ENDPOINT === "" ? [] : [{
             name: "updates",
-            description: "Turn update notifications on or off (updates on|off)",
+            description: "Turn news about new versions on or off (updates on|off)",
             handler: (args: string[]) => {
                 const core = this.ModuleManager.getModule<Core>("core");
                 if (!core) {
@@ -255,21 +255,13 @@ export default class TextCommands extends ModuleInstance {
                 }
                 const value = (args[0] ?? "").toLowerCase();
                 if (value !== "on" && value !== "off") {
-                    if (core.getSetting<boolean>("updateChecks") === false) {
-                        this.reply("Online update checks are switched off entirely - BCS makes no "
-                            + "update requests at all (Settings, BCS itself). Usage: /bcs updates on|off");
-                        return;
-                    }
-                    this.reply(`Update notifications are ${core.getSetting<boolean>("updateNotify") !== false ? "on" : "off"}, `
-                        + `re-checking every ${core.getSetting<string>("updateCheckInterval")?.toLowerCase() ?? "1 hour"} `
-                        + "(Settings, BCS itself). Usage: /bcs updates on|off");
+                    this.reply(`Update notices are ${core.getSetting<boolean>("updateNotify") ? "on" : "off"}. Usage: /bcs updates on|off`);
                     return;
                 }
                 core.setSetting("updateNotify", value === "on");
                 this.reply(value === "on"
-                    ? "Update notifications are on."
-                    : "Update notifications are off. Turn them back on with /bcs updates on "
-                        + "or under Settings, BCS itself.");
+                    ? "You will hear about new versions."
+                    : "You will no longer hear about new versions. Turn it back on with /bcs updates on.");
             },
         }]),
         {

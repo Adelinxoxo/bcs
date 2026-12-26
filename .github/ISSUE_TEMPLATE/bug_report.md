@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: Something in BC+ is broken or behaving oddly
+about: Something in BCS is broken or behaving oddly
 title: ""
 labels: bug
 assignees: ""
@@ -18,10 +18,12 @@ A clear description of the problem.
 3.
 
 **Setup**
-- BC+ version (see `/bcp version`):
+- BCS version (see `/bcs version`):
 - Running alongside BCX? (yes/no):
-- Other mods loaded (FBC/EBC, themes, etc.):
+- Other mods loaded (WCE, LSCG, themes and so on):
 - Browser:
 
 **Anything else?**
-Screenshots, console errors (F12 → Console, look for `BC+` lines), or the situation it happened in.
+Screenshots, console errors (F12 → Console, look for `BCS` lines), or the situation it happened in.
+
+Please leave out names and member numbers of other players: everyone can read this page.

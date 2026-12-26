@@ -3,6 +3,8 @@ export {};
 declare global {
     // Injected at build time by build.mjs
     const BCS_BUILD: string;
+    const BCS_HOME_URL: string;
+    const BCS_SOURCE_URL: string;
     const BCS_DEV_ENV: boolean;
     const BCS_STABLE: boolean;
 

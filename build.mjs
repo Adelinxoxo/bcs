@@ -96,6 +96,8 @@ const options = {
     ],
     define: {
         BCS_BUILD: JSON.stringify(dev ? pkg.displayVersion : pkg.version),
+        BCS_HOME_URL: JSON.stringify(pkg.homepage ?? ""),
+        BCS_SOURCE_URL: JSON.stringify(pkg.repository ?? ""),
         BCS_DEV_ENV: JSON.stringify(dev),
         BCS_STABLE: JSON.stringify(!dev),
         "process.env.NODE_ENV": JSON.stringify(dev ? "development" : "production"),
