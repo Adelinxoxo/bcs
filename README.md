@@ -35,3 +35,7 @@ npm run lint
 npm test
 npm run smoke
 ```
+
+## Want to continue BCS?
+
+You're welcome to. If I ever stop working on it, or you have a better idea, feel free to copy it and build on it, just as BCS was built on BC+. Please keep the credits.
