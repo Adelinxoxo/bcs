@@ -6,6 +6,12 @@ export interface VersionNotes {
 
 export const CHANGES: VersionNotes[] = [
     {
+        version: "0.1.2",
+        changes: [
+            "When a new version is out, BCS shows a beep and tells you in the chat what is new",
+        ],
+    },
+    {
         version: "0.1.1",
         changes: [
             "Bets: anyone but the loser can take lost restraints off by hand, and they stay off (what an owner won, only the owner can)",

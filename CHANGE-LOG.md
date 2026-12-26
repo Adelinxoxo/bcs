@@ -1,5 +1,10 @@
 # BCS change log
 
+## 0.1.2
+
+- News about a new version: a beep wherever the player is (in a room there was only a chat line), with what is new in the chat; looked up every hour instead of every three
+- After an update the chat lists what changed
+
 ## 0.1.1
 
 - Bets: what anyone but the loser takes off by hand is no longer owed, so nobody is stuck when the winner never comes back. What the owner or the one person in sole control won, only they (and the owner) take off; others who try are told why it goes back on

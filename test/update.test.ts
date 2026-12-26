@@ -9,9 +9,15 @@ test("a newer version is told once, and the question says nothing about the play
     const asked: string[] = [];
     g.InfoBeep = () => {};
     g.ServerPlayerIsInChatRoom = () => false;
-    g.fetch = async (url: string) => { asked.push(url); return { ok: true, json: async () => ({ version: "0.2.0" }) }; };
+    const beeps: string[] = [];
+    g.ServerShowBeep = (text: string) => { beeps.push(text); };
+    const news = ["Something <b>new</b>", 5, ...Array(9).fill("more")];
+    g.fetch = async (url: string) => { asked.push(url); return { ok: true, json: async () => ({ version: "0.2.0", news }) }; };
     await check();
     await check();
+    assert.equal(beeps.filter((text) => text.includes("0.2.0")).length, 1);
+    assert.match(notices(), /Something &lt;b&gt;new/);
+    assert.equal(notices().match(/more/g)?.length, 4);
     assert.equal(notices().match(/0\.2\.0/g)?.length, 1);
     assert.deepEqual([...new Set(asked)], ["https://bcs.test/version.json"]);
 });

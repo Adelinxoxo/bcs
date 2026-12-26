@@ -2,6 +2,7 @@ import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig, PermissionDefinition } from "@/system/module/ModuleTypes";
 import { BCS_APP_NAME, BCS_SHORT_NAME, BCS_AUTHOR, BCS_VERSION, BCS_VERSION_ENDPOINT, PET_PART } from "@/system/Constants";
 import { log, warn } from "@/system/Console";
+import { CHANGES } from "@/system/Changes";
 import { InfoBeep } from "@/utils/BCUtils";
 import { BCSVersionCompare, parseBCSVersion } from "@/utils/Version";
 import { AnySetting } from "@/system/gui/Settings";
@@ -43,7 +44,9 @@ const NO_LASTS = 5 * 60_000;
 
 /** Update re-check choices; null ms means the login-time check only. */
 /** How often BCS looks for a newer version while the club stays open. */
-const UPDATE_CHECK_EVERY = 3 * 60 * 60_000;
+const UPDATE_CHECK_EVERY = 60 * 60_000;
+/** News about a version stays up long enough to be read. */
+const UPDATE_BEEP_LASTS = 20_000;
 
 /**
  * Core housekeeping module: run preset, update notifications and, in tandem
@@ -467,6 +470,8 @@ export default class Core extends ModuleInstance {
 
     /** Latest released version per the website's version manifest; null until fetched. */
     private latestVersion: string | null = null;
+    /** What that version brings, as our page tells it. */
+    private latestNews: string[] = [];
 
     /** The version already announced this session; re-checks stay quiet about it. */
     private notifiedVersion: string | null = null;
@@ -492,9 +497,11 @@ export default class Core extends ModuleInstance {
             if (!response.ok) {
                 return;
             }
-            const data = await response.json() as { version?: unknown };
+            const data = await response.json() as { version?: unknown; news?: unknown };
             if (typeof data.version === "string" && parseBCSVersion(data.version) !== null) {
                 this.latestVersion = data.version;
+                this.latestNews = (Array.isArray(data.news) ? data.news : [])
+                    .filter((line): line is string => typeof line === "string").slice(0, 5).map((line) => line.slice(0, 200));
                 this.notifyIfOutdated();
             }
         } catch {
@@ -533,12 +540,12 @@ export default class Core extends ModuleInstance {
             this.notifiedVersion = latestVersion;
             this.queueChatNotice([
                 `&#128276; Update available - v${EscapeHtml(latestVersion)} is out (you have v${BCS_VERSION}).`,
-                "Reload the page to get the latest version.",
+                ...this.latestNews.map((line) => `- ${EscapeHtml(line)}`),
+                "Reload the club to get it. Your settings stay as they are.",
                 "To silence these: /bcs updates off",
             ]);
-            if (!ServerPlayerIsInChatRoom()) {
-                InfoBeep(`${BCS_APP_NAME} v${this.latestVersion} is available - reload the club to update!`, 8000);
-            }
+            // The chat line alone is easily missed
+            InfoBeep(`BCS ${latestVersion} is out! Reload the club when it suits you. What is new is in the chat.`, UPDATE_BEEP_LASTS);
         }
     }
 
@@ -810,6 +817,7 @@ export default class Core extends ModuleInstance {
         if (BCSVersionCompare(current, savedVersion) > 0 && this.getSetting<boolean>("updateNotify")) {
             this.queueChatNotice([
                 `&#128276; ${BCS_APP_NAME} updated to v${BCS_VERSION}.`,
+                ...(CHANGES.find((c) => c.version === BCS_VERSION)?.changes ?? []).slice(0, 5).map((line) => `- ${EscapeHtml(line)}`),
             ]);
             if (!ServerPlayerIsInChatRoom()) {
                 InfoBeep(`${BCS_APP_NAME} updated to v${BCS_VERSION}!`, 8000);
