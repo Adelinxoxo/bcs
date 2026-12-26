@@ -33,7 +33,7 @@ export function SendBCSMessage(message: BCSMessageContent, target?: number): voi
     // ChatRoomData is set before the screen switch finishes during an async
     // room join - accept either signal so announcements are not dropped.
     if (!ServerIsConnected || (!ServerPlayerIsInChatRoom() && ChatRoomData == null)) {
-        err(`Dropped BCS message "${message.message}" - not connected/in a chat room`);
+        debug(`Dropped BCS message "${message.message}" - not connected/in a chat room`);
         return;
     }
     debug(`Sending BCS "${message.message}"${target === undefined ? " to room" : ` to #${target}`}`);
