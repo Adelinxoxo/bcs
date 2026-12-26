@@ -36,6 +36,12 @@ npm test
 npm run smoke
 ```
 
+## Contact
+
+- **Discord:** `adelinxoxo`
+- **Problems and ideas:** [open an issue](https://github.com/Adelinxoxo/bcs/issues). Issues are public, so please leave out names and member numbers of other players.
+- **Security problems:** please write to me on Discord first instead of posting them publicly, so I can fix them before anyone misuses them.
+
 ## Want to continue BCS?
 
 You're welcome to. If I ever stop working on it, or you have a better idea, feel free to copy it and build on it, just as BCS was built on BC+. Please keep the credits.
