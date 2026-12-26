@@ -42,7 +42,7 @@ const sides = computed(() => [
 ].map((side) => ({
     ...side,
     stakes: (table.value?.stakes ?? []).filter((stake) => stake.who === side.member)
-        .map((stake) => ({ id: stake.id, kind: stake.kind, text: stakeText(stake, stake.by === me, stake.who === me), by: stake.by === me ? "you" : other.name })),
+        .map((stake) => ({ id: stake.id, kind: stake.kind, text: stakeText(stake, stake.by === me, stake.who === me), outlook: stake.kind === "time" ? bets.timeOutlook(stake) : "", by: stake.by === me ? "you" : other.name })),
 })));
 
 const adding = ref<number | null>(null);
@@ -112,8 +112,9 @@ const FILL = "background: var(--bcs-fill); color: var(--bcs-on-accent);";
             <template v-if="!showing && result">
                 <p class="text-2xl font-semibold" style="font-family: var(--bcs-font-display, inherit);" role="status">{{ result.won ? "You win" : "You lose" }}</p>
                 <div class="max-w-xl text-center">
-                    <p v-if="result.lost.length === 0">{{ result.won ? `${result.loserName} had nothing to lose.` : "You had nothing to lose." }}</p>
-                    <template v-else>
+                    <p v-for="(text, i) in result.gained" :key="`g${i}`">{{ text }}</p>
+                    <p v-if="result.lost.length === 0 && result.gained.length === 0">{{ result.won ? `${result.loserName} had nothing to lose.` : "You had nothing to lose." }}</p>
+                    <template v-else-if="result.lost.length > 0">
                         <p class="text-fg-dim">{{ result.won ? `${result.loserName} pays with:` : "You pay with:" }}</p>
                         <p v-for="(text, i) in result.lost" :key="i" class="first-letter:uppercase">{{ text }}</p>
                     </template>
@@ -147,6 +148,7 @@ const FILL = "background: var(--bcs-fill); color: var(--bcs-on-accent);";
                     <div v-for="stake in side.stakes" :key="stake.id" class="flex items-start gap-3">
                         <div class="min-w-0 flex-1">
                             <p class="first-letter:uppercase" :style="stake.kind === 'freedom' ? 'color: var(--bcs-owner); font-weight: 600;' : ''">{{ stake.text }}</p>
+                            <p v-if="stake.outlook">{{ stake.outlook }}</p>
                             <p class="text-sm text-fg-dim">Suggested by {{ stake.by }}</p>
                         </div>
                         <button class="shrink-0 text-sm text-fg-dim underline underline-offset-2 hover:text-fg" @click="bets.edit({ remove: stake.id }); touch()">Remove</button>

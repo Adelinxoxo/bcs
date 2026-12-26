@@ -12,6 +12,7 @@
 - Export codes from BC+ can be imported
 - Eternal collar instead of the welded one: only owner and submissive, no witness, and the owner can take it off
 - Bets: sit down with someone and play for rules, presets, restraints (also crafted, cursed, an LSCG curse or a mystery), time or your freedom, by coin or dice. Both suggest, both agree, and the owner can undo any of it
+- Playing for time: a dominant and their submissive bet on how long things stay as they are. Losing adds time or doubles it, winning takes time off or halves it, and both see what it comes to before they agree
 - Contracts and punishments are gone
 - Statistics and Logs (was Record) are tabs of their own, and a new About tab shows the version, what is new and who made BCS
 - The pet part of BC+ (needs, stat rings, pet rules, `/bcs pet`) is switched off until BCS has its own

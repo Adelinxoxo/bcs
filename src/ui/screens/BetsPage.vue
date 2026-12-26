@@ -96,7 +96,7 @@ function flipAsk(): void {
     <div v-else class="flex max-w-4xl flex-col gap-7">
         <section v-if="local" class="flex flex-col gap-3">
             <h2 class="text-lg font-semibold">Make a bet</h2>
-            <p class="text-fg-dim">Rules, restraints, time or your freedom. You both choose what is at stake, and nothing counts before you both agree. Who sits down with you?</p>
+            <p class="text-fg-dim">Rules, restraints, time or your freedom. You both choose what is at stake, and nothing counts before you both agree. With your submissive you can play for how long they stay as they are: longer when they lose, shorter when they win. Who sits down with you?</p>
             <div v-if="people.length > 0" class="flex flex-wrap gap-2">
                 <button
                     v-for="person in people"

@@ -390,6 +390,15 @@ export default class Rules extends ModuleInstance {
         return true;
     }
 
+    /** Gives a rule without an end one; not when it is held by something else. */
+    startTimer(id: string, end: number): void {
+        const state = this.peekRuleState(id);
+        if (state.active && typeof state.conditions?.timerEnd !== "number"
+            && !this.sealedByOwner(id) && !this.isRuleBetHeld(id) && !this.isRuleCollarLocked(id)) {
+            this.ruleState(id).conditions = { ...state.conditions, timerEnd: end, timerAction: "deactivate" };
+        }
+    }
+
     setRuleActive(id: string, active: boolean, by?: Originator): void {
         if (active && this.Preset === "Dominant") {
             BCSNotifyPlayer("Your Dominant preset does not accept rules.");

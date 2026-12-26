@@ -10,7 +10,7 @@ import { jsonClone } from "@/utils/BCUtils";
 import { hex, sha256 } from "@/utils/Crypto";
 import { DAY, MINUTE } from "@/utils/Duration";
 import { curseSleeps, hasOwnCurse, looksCursed } from "@/system/bets/Lscg";
-import { MAX_STAKES, cleanItems, cleanStake, stakeText, toss } from "@/system/bets/BetTypes";
+import { LONGEST, MAX_STAKES, cleanItems, cleanStake, stakeText, timeText, timeWon, toss } from "@/system/bets/BetTypes";
 import type { Game, Outcome, RestraintSet, SetItem, Stake } from "@/system/bets/BetTypes";
 import { captureItemSpec } from "@/system/curses/CurseTypes";
 import { setupById } from "@/system/setup/Setups";
@@ -21,6 +21,7 @@ import type Curses from "@/modules/Curses";
 import type { GUI } from "@/modules/GUI";
 import type Logging from "@/modules/Logging";
 import type Rules from "@/modules/Rules";
+import type { CurseSlotData } from "@/system/curses/CurseTypes";
 import type { RuleStateData } from "@/system/rules/RuleTypes";
 
 const TICK_MS = 1500;
@@ -186,7 +187,7 @@ export default class Bets extends ModuleInstance {
 
     Table: Table | null = null;
     Phase: Phase = "asking";
-    Result: (Outcome & { won: boolean; loserName: string; lost: string[]; at: number }) | null = null;
+    Result: (Outcome & { won: boolean; loserName: string; lost: string[]; gained: string[]; at: number }) | null = null;
     /** Why something was not possible, for the page */
     Note = "";
     private phaseSince = 0;
@@ -422,7 +423,8 @@ export default class Bets extends ModuleInstance {
             case "set":
                 return "items" in stake && stake.items!.every((item) => this.blocked(item)) ? `${name} blocked these items` : null;
             case "time":
-                return this.timers(other.member).total === 0 ? `nothing on ${name} has a timer` : null;
+                return this.timed(other.member).length > 0 || (("start" in stake ? stake.start! : 1) > 0 && this.endless(other.member).length > 0)
+                    ? null : `there is no time on ${name} to play for`;
             case "double":
                 return this.owedTo(other.member).length === 0 ? `${name} owes them nothing with a timer` : null;
             case "freedom":
@@ -442,11 +444,8 @@ export default class Bets extends ModuleInstance {
             case "rules":
                 return them.BCSData?.["bets"]?.["dominant"] === true ? `rules never apply to ${other.name}, who is Dominant` : null;
             case "time": {
-                const rules = Object.values((them.BCSData?.["rules"]?.["rules"] ?? {}) as Record<string, RuleStateData>);
-                const slots = Object.values((them.BCSData?.["curses"]?.["slots"] ?? {}) as Record<string, RuleStateData>);
-                return debts.some((debt) => debt.until !== null)
-                    || [...rules, ...slots].some((thing) => thing.active && typeof thing.conditions?.timerEnd === "number")
-                    ? null : `nothing on ${other.name} has a timer`;
+                const { left, endless } = this.sentence(other.member);
+                return left > 0 || (("start" in stake ? stake.start! : 1) > 0 && endless > 0) ? null : `there is no time on ${other.name} to play for`;
             }
             case "double":
                 return debts.some((debt) => debt.winner === this.me && debt.until !== null) ? null : `${other.name} owes you nothing with a timer`;
@@ -522,11 +521,14 @@ export default class Bets extends ModuleInstance {
         const loser = table.seats[1 - outcome.winner]!;
         const won = winner.member === this.me;
         const lost = table.stakes.filter((stake) => stake.who === loser.member);
-        this.Result = { ...outcome, won, loserName: loser.name, lost: lost.map((stake) => stakeText(stake, true, !won, true)), at: Date.now() };
+        this.Result = { ...outcome, won, loserName: loser.name, lost: lost.map((stake) => stakeText(stake, true, !won, true)), gained: [], at: Date.now() };
         this.setPhase("done");
 
         // Paid at once, so leaving during the show helps nobody; told when it is over
         const told: string[] = won ? this.collect(table.stakes, loser) : this.pay(lost, winner);
+        const them = getChatroomCharacter(winner.member);
+        const owned = !won && them !== null && this.authority.isOwnerOf(them);
+        this.Result.gained = won ? told : table.stakes.flatMap((stake) => (stake.kind === "time" && stake.who === winner.member ? [`${winner.name} gets ${timeWon(stake)}${owned ? "" : ", as far as you may change their rules"}.`] : []));
         this.Events.emit("betEnded", { won });
         const toRoom = lost.length > 0 ? lost.map((stake) => stakeText(stake, false, false, true)).join("; ") : "nothing";
         this.record(`You ${won ? "won against" : "lost to"} ${won ? loser.name : winner.name} (#${won ? loser.member : winner.member}). `
@@ -554,8 +556,8 @@ export default class Bets extends ModuleInstance {
         const told: string[] = [];
         for (const stake of stakes.filter((s) => s.who === this.me)) {
             if (stake.kind === "time") {
-                this.moveTimers(-stake.minutes * MINUTE, from.member);
-                told.push("You won: what is on you ends earlier.");
+                told.push(this.moveTime(stake, true, from.member) ? `You won: ${timeWon(stake)}.`
+                    : `You won, but ${from.name} may not change your rules, so your time stays as it is.`);
             } else if (stake.kind === "double") {
                 this.owedTo(from.member).forEach((debt) => this.endDebt(debt.id));
                 told.push(`You won: you owe ${from.name} nothing any more.`);
@@ -572,7 +574,7 @@ export default class Bets extends ModuleInstance {
         for (const stake of [...stakes].sort((a, b) => order(a) - order(b))) {
             switch (stake.kind) {
                 case "time":
-                    this.moveTimers(stake.minutes * MINUTE, to.member);
+                    this.moveTime(stake, false, to.member);
                     break;
                 case "double":
                     for (const debt of this.owedTo(to.member)) {
@@ -785,46 +787,103 @@ export default class Bets extends ModuleInstance {
         SendBCSMessage({ message: "Bet", action: "letOff", debt }, character.MemberNumber);
     }
 
-    /** Things with a timer the player could win time on or lose time to. */
-    private timers(against: number): { total: number; move: (ms: number) => void } {
+    /** Everything on the player with an end, and whether this person can let them off earlier. */
+    private timed(against: number): { left: number; shorten: boolean; move: (ms: number) => void }[] {
         const owner = this.authority.isOwner(against);
-        const moves: ((ms: number) => void)[] = [];
-        const may = (ms: number, permission: string, scope: string): boolean => ms > 0 || this.authority.hasPermission(against, permission, scope);
+        const may = (permission: string, scope: string): boolean => owner || this.authority.hasPermission(against, permission, scope);
+        const things: { left: number; shorten: boolean; move: (ms: number) => void }[] = [];
         for (const debt of this.Debts) {
             if (debt.until !== null) {
-                moves.push((ms) => {
-                    if (ms > 0 || owner || debt.winner === against) {
-                        debt.until! += ms;
-                    }
-                });
+                things.push({ left: debt.until - clubTime(), shorten: owner || debt.winner === against, move: (ms) => { debt.until! += ms; } });
             }
         }
         for (const { id } of this.rules.Definitions) {
             const state = this.rules.peekRuleState(id);
-            if (state.active && typeof state.conditions?.timerEnd === "number" && !this.holdsRule(id) && (owner || !this.fixedRule(id))) {
-                moves.push((ms) => {
-                    if (may(ms, "rules.edit", id)) {
-                        const move = (): boolean => this.rules.moveTimer(id, ms);
-                        void (owner ? this.rules.asOwner(move) : move());
-                    }
-                });
+            const end = state.conditions?.timerEnd;
+            if (state.active && typeof end === "number" && !this.holdsRule(id) && (owner || !this.fixedRule(id))) {
+                const move = (ms: number): boolean => this.rules.moveTimer(id, ms);
+                things.push({ left: end - Date.now(), shorten: may("rules.edit", id), move: (ms) => void (owner ? this.rules.asOwner(() => move(ms)) : move(ms)) });
             }
         }
-        for (const slot of Object.values(this.ModuleManager.getModule<Curses>("curses")?.Slots ?? {})) {
+        for (const slot of this.curseSlots()) {
             const ownersCurse = slot.addedBy !== undefined && this.authority.isOwner(slot.addedBy.member);
-            if (slot.active && typeof slot.conditions?.timerEnd === "number" && (owner || !ownersCurse)) {
-                moves.push((ms) => {
-                    if (may(ms, "curses.edit", slot.group)) {
-                        slot.conditions!.timerEnd! += ms;
-                    }
-                });
+            const end = slot.conditions?.timerEnd;
+            if (slot.active && typeof end === "number" && (owner || !ownersCurse)) {
+                things.push({ left: end - Date.now(), shorten: may("curses.edit", slot.group), move: (ms) => { slot.conditions!.timerEnd! += ms; } });
             }
         }
-        return { total: moves.length, move: (ms) => moves.forEach((move) => move(ms)) };
+        return things.filter((thing) => thing.left > 0);
     }
 
-    private moveTimers(ms: number, against: number): void {
-        this.timers(against).move(ms);
+    private curseSlots(): CurseSlotData[] {
+        return Object.values(this.ModuleManager.getModule<Curses>("curses")?.Slots ?? {});
+    }
+
+    /** What has no end yet and may get one from this person: an end is a way out, so they need the right to change it. */
+    private endless(against: number): ((end: number) => void)[] {
+        const owner = this.authority.isOwner(against);
+        const may = (permission: string, scope: string): boolean => owner || this.authority.hasPermission(against, permission, scope);
+        const rules = this.rules.Definitions.map((d) => d.id).filter((id) => {
+            const state = this.rules.peekRuleState(id);
+            return state.active && typeof state.conditions?.timerEnd !== "number" && !this.holdsRule(id)
+                && !this.rules.isRuleCollarLocked(id) && (owner || !this.fixedRule(id)) && may("rules.edit", id);
+        }).map((id) => (end: number): void => {
+            const start = (): void => this.rules.startTimer(id, end);
+            void (owner ? this.rules.asOwner(start) : start());
+        });
+        const curses = this.curseSlots().filter((slot) => slot.active && typeof slot.conditions?.timerEnd !== "number"
+            && (owner || !(slot.addedBy !== undefined && this.authority.isOwner(slot.addedBy.member))) && may("curses.edit", slot.group))
+            .map((slot) => (end: number): void => { slot.conditions = { ...slot.conditions, timerEnd: end, timerAction: "deactivate" }; });
+        return [...rules, ...curses];
+    }
+
+    /** The player won or lost time; returns whether anything on them changed. */
+    private moveTime(stake: Stake & { kind: "time" }, won: boolean, against: number): boolean {
+        if (stake.start > 0) {
+            const end = Date.now() + stake.start * MINUTE;
+            this.endless(against).forEach((start) => start(end));
+        }
+        const things = this.timed(against).filter((thing) => !won || thing.shorten);
+        for (const { left, move } of things) {
+            move(won ? -(stake.off === 0 ? left / 2 : stake.off * MINUTE)
+                : Math.min(stake.minutes === 0 ? left : stake.minutes * MINUTE, Math.max(0, LONGEST - left)));
+        }
+        return things.length > 0;
+    }
+
+    /** How much time somebody at the table has left, at most, and how much on them has no end. */
+    sentence(who: number): { left: number; endless: number; shorten: boolean } {
+        const other = this.Other!.member;
+        if (who === this.me) {
+            const things = this.timed(other);
+            return {
+                left: Math.max(0, ...things.map((thing) => thing.left)), endless: this.endless(other).length,
+                shorten: things.length === 0 || things.some((thing) => thing.shorten),
+            };
+        }
+        const them = getChatroomCharacter(who);
+        const active = [
+            ...Object.values((them?.BCSData?.["rules"]?.["rules"] ?? {}) as Record<string, RuleStateData>),
+            ...Object.values((them?.BCSData?.["curses"]?.["slots"] ?? {}) as Record<string, RuleStateData>),
+        ].filter((thing) => thing.active);
+        const ends = active.map((thing) => thing.conditions?.timerEnd).filter((end) => typeof end === "number");
+        const debts = them ? this.remoteDebts(them).flatMap((debt) => (debt.until === null ? [] : [debt.until - clubTime()])) : [];
+        return { left: Math.max(0, ...debts, ...ends.map((end) => end - Date.now())), endless: active.length - ends.length, shorten: true };
+    }
+
+    /** What a time bet means in numbers right now, for the page. */
+    timeOutlook(stake: Pick<Stake & { kind: "time" }, "who" | "minutes" | "off" | "start">): string {
+        const mine = stake.who === this.me;
+        const now = this.sentence(stake.who);
+        const left = Math.max(now.left, now.endless > 0 ? stake.start * MINUTE : 0);
+        const lost = left + Math.min(stake.minutes === 0 ? left : stake.minutes * MINUTE, Math.max(0, LONGEST - left));
+        const won = stake.off === 0 ? left / 2 : left - stake.off * MINUTE;
+        if (left === 0) {
+            return "There is no time to play for yet.";
+        }
+        return `${mine ? "You have" : "They have"} ${timeText(left)} to go. That becomes ${timeText(lost)} when ${mine ? "you lose" : "they lose"}, `
+            + (now.shorten ? `and ${won <= 0 ? "nothing" : timeText(won)} when ${mine ? "you win" : "they win"}.`
+                : `but stays as it is when you win, because ${this.Other!.name} may not change your rules.`);
     }
 
     // --- Restraints ---

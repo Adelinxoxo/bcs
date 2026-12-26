@@ -16,14 +16,15 @@ const { version, core } = useBcsVersion();
 const bets = core.ModuleManager.getModule<Bets>("bets")!;
 const rules = core.ModuleManager.getModule<Rules>("rules")!;
 const mine = props.who === Player.MemberNumber;
+const AMOUNTS = LENGTHS.map((length) => length.minutes).filter((m) => m > 0);
 
 type Choice = "rule" | "preset" | "craft" | Exclude<StakeKind, "rules">;
 const KINDS: { id: Choice; label: string; kind: StakeKind }[] = [
+    { id: "time", label: mine ? "Your time" : "Their time", kind: "time" },
     { id: "rule", label: "Rules", kind: "rules" },
     { id: "preset", label: "A preset", kind: "rules" },
     { id: "craft", label: "Crafted item", kind: "set" },
     { id: "set", label: "Restraints", kind: "set" },
-    { id: "time", label: "Time", kind: "time" },
     { id: "double", label: "Double or nothing", kind: "double" },
     { id: "freedom", label: "Freedom", kind: "freedom" },
 ];
@@ -33,8 +34,17 @@ const kinds = computed(() => {
     return KINDS.filter((k) => bets.stakeRefusal({ kind: k.kind, who: props.who }) === null
         && !bets.Table?.stakes.some((stake) => stake.kind === k.kind && stake.who === props.who && ["time", "double", "freedom"].includes(k.kind)));
 });
-const kind = ref<Choice | null>(null);
 const minutes = ref(60);
+/** Time: what losing and winning do to it, and an end for what has none. */
+const lose = ref(1440);
+const win = ref(0);
+const outlook = computed(() => {
+    version.value;
+    return bets.sentence(props.who);
+});
+const start = ref(outlook.value.left === 0 ? 1440 : 0);
+const time = computed(() => ({ who: props.who, minutes: Number(lose.value), off: Number(win.value), start: outlook.value.endless > 0 ? Number(start.value) : 0 }));
+const kind = ref<Choice | null>(!mine && kinds.value.some((k) => k.id === "time") ? "time" : null);
 
 const search = ref("");
 const chosen = ref<string[]>([]);
@@ -98,6 +108,9 @@ function done(): void {
             emit("add", { ...base, kind: "set", name, items, cursed, hidden: hidden.value });
             break;
         }
+        case "time":
+            emit("add", { ...time.value, kind: "time" });
+            break;
         case null:
             break;
         default:
@@ -161,7 +174,31 @@ function done(): void {
                 </select>
                 <ItemsEditor v-if="set === -1" :items="picked.items" :cursed="picked.cursed" @change="(items, cursed) => picked = { items, cursed }" />
         </template>
-        <p v-else-if="kind === 'time'" class="text-fg-dim">Everything with a timer on {{ mine ? "you" : "them" }} lasts that much longer when {{ mine ? "you lose" : "they lose" }}, and that much shorter when {{ mine ? "you win" : "they win" }}.</p>
+        <template v-else-if="kind === 'time'">
+            <p class="text-fg-dim">Play for how long {{ mine ? "you stay" : `${bets.Other!.name} stays` }} as {{ mine ? "you are" : "they are" }}.</p>
+            <label v-if="outlook.endless > 0" class="flex flex-wrap items-center gap-3">
+                <span class="w-52">{{ outlook.endless === 1 ? "One thing has" : `${outlook.endless} things have` }} no end yet</span>
+                <select v-model="start">
+                    <option v-if="outlook.left > 0" :value="0">Leave it like that</option>
+                    <option v-for="length in AMOUNTS" :key="length" :value="length">First make it {{ lengthText(length) }}</option>
+                </select>
+            </label>
+            <label class="flex flex-wrap items-center gap-3">
+                <span class="w-52">If {{ mine ? "you lose" : "they lose" }}</span>
+                <select v-model="lose">
+                    <option :value="0">Twice the time</option>
+                    <option v-for="length in AMOUNTS" :key="length" :value="length">{{ lengthText(length) }} longer</option>
+                </select>
+            </label>
+            <label class="flex flex-wrap items-center gap-3">
+                <span class="w-52">If {{ mine ? "you win" : "they win" }}</span>
+                <select v-model="win">
+                    <option :value="0">Half the time</option>
+                    <option v-for="length in AMOUNTS" :key="length" :value="length">{{ lengthText(length) }} off</option>
+                </select>
+            </label>
+            <p role="status">{{ bets.timeOutlook(time) }}</p>
+        </template>
         <p v-else-if="kind === 'double'" class="text-fg-dim">What {{ mine ? "you still owe" : "they still owe you" }} from earlier bets lasts twice as long when {{ mine ? "you lose" : "they lose" }}, and is over when {{ mine ? "you win" : "they win" }}.</p>
         <p v-else-if="kind === 'freedom'" style="color: var(--bcs-owner);">{{ mine ? "If you lose, you become their submissive." : "If they lose, they become your submissive." }} It starts as a trial, as always in the club.</p>
 
@@ -172,10 +209,10 @@ function done(): void {
         <p v-if="curseNote" style="color: var(--bcs-owner);">{{ curseNote }}</p>
         <p v-else-if="timeless" class="text-fg-dim">It is put on one time. After that the curse does its work, and the bet is paid.</p>
 
-        <label v-if="kind && !timeless && !['double', 'freedom'].includes(kind)" class="flex items-center gap-3">
-            <span>{{ kind === "time" ? "How much" : "How long" }}</span>
+        <label v-if="kind && !timeless && !['time', 'double', 'freedom'].includes(kind)" class="flex items-center gap-3">
+            <span>How long</span>
             <select v-model="minutes">
-                <option v-for="length in LENGTHS.filter((l) => kind !== 'time' || l.minutes > 0)" :key="length.minutes" :value="length.minutes">{{ kind === "time" ? lengthText(length.minutes) : length.label }}</option>
+                <option v-for="length in LENGTHS" :key="length.minutes" :value="length.minutes">{{ length.label }}</option>
             </select>
         </label>
 

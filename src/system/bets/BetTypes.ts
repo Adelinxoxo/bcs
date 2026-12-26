@@ -45,8 +45,12 @@ export type Stake = StakeBase & (
     | { kind: "rules"; name: string; rules: PresetRules; minutes: number }
     /** Restraints that go on and come back when taken off */
     | { kind: "set"; name: string; items: SetItem[]; cursed?: AssetGroupItemName; hidden: boolean; minutes: number }
-    /** That much longer on everything with a timer when lost, that much shorter when won */
-    | { kind: "time"; minutes: number }
+    /**
+     * Playing for the time that is left on them. Lost: `minutes` more on everything
+     * with a timer, 0 = twice what is left. Won: `off` less, 0 = half of it.
+     * `start` first gives an end to what has none, 0 = leaves that alone.
+     */
+    | { kind: "time"; minutes: number; off: number; start: number }
     /** What they still owe the other one: twice as long when lost, gone when won */
     | { kind: "double" }
     /** They become the other one's submissive */
@@ -64,6 +68,7 @@ export const LENGTHS: readonly { minutes: number; label: string }[] = [
     { minutes: 360, label: "6 hours" },
     { minutes: 720, label: "12 hours" },
     { minutes: 1440, label: "1 day" },
+    { minutes: 2880, label: "2 days" },
     { minutes: 4320, label: "3 days" },
     { minutes: 10080, label: "7 days" },
     { minutes: 0, label: "until the winner lets go" },
@@ -84,7 +89,30 @@ export function lengthText(minutes: number): string {
     return `${minutes} minute${minutes === 1 ? "" : "s"}`;
 }
 
+/** Time left with its two biggest parts: "1 day and 12 hours". */
+export function timeText(ms: number): string {
+    let minutes = Math.max(1, Math.round(ms / MINUTE));
+    // Next to days nobody counts minutes
+    if (minutes >= DAY / MINUTE) {
+        minutes = Math.round(minutes / 60) * 60;
+    }
+    const parts: string[] = [];
+    for (const [unit, size] of [["day", DAY / MINUTE], ["hour", HOUR / MINUTE], ["minute", 1]] as const) {
+        const count = Math.floor(minutes / size);
+        minutes -= count * size;
+        if (count > 0) {
+            parts.push(`${count} ${unit}${count === 1 ? "" : "s"}`);
+        }
+    }
+    return parts.slice(0, 2).join(" and ");
+}
+
 const howLong = (minutes: number): string => (minutes === 0 ? "until the winner lets go" : `for ${lengthText(minutes)}`);
+
+/** What winning takes off the time of whoever plays for it. */
+export function timeWon(stake: Stake & { kind: "time" }): string {
+    return stake.off === 0 ? "half the time off everything with a timer" : `${lengthText(stake.off)} off everything with a timer`;
+}
 
 /** A stake in words. `open` also says what is in a hidden one; `own` speaks to the one who pays it, `lost` is after the toss. */
 export function stakeText(stake: Stake, open: boolean, own = false, lost = false): string {
@@ -110,7 +138,9 @@ export function stakeText(stake: Stake, open: boolean, own = false, lost = false
             return `${what}, ${howLong(stake.minutes)}`;
         }
         case "time":
-            return `${lengthText(stake.minutes)} more on everything with a timer${lost ? "" : `. Winning takes ${lengthText(stake.minutes)} off`}`;
+            return (stake.start === 0 ? "" : `an end for what has none, in ${lengthText(stake.start)}, and then `)
+                + (stake.minutes === 0 ? "twice the time" : `${lengthText(stake.minutes)} more`) + " on everything with a timer"
+                + (lost ? "" : `. Winning ${stake.off === 0 ? "cuts the time in half" : `takes ${lengthText(stake.off)} off`}`);
         case "double":
             return lost ? `twice the time for what ${own ? "you" : "they"} still owed`
                 : `double or nothing: what ${own ? "you" : "they"} still owe lasts twice as long. Winning ends it`;
@@ -173,7 +203,7 @@ export function cleanStake(raw: unknown, players: readonly number[]): Stake | nu
         return null;
     }
     const base = { id: value.id, who: value.who as number, by: value.by as number };
-    const minutes = cleanMinutes(value.minutes, value.kind !== "time");
+    const minutes = cleanMinutes(value.minutes, true);
     switch (value.kind) {
         case "rules": {
             const rules = cleanRules(value.rules);
@@ -187,8 +217,11 @@ export function cleanStake(raw: unknown, players: readonly number[]): Stake | nu
             const cursed = items.find((item) => item.group === value.cursed)?.group;
             return { ...base, kind: "set", name: value.name, items, ...(cursed ? { cursed } : {}), hidden: value.hidden === true, minutes };
         }
-        case "time":
-            return minutes === null ? null : { ...base, kind: "time", minutes };
+        case "time": {
+            const off = cleanMinutes(value.off, true);
+            const start = cleanMinutes(value.start, true);
+            return minutes === null || off === null || start === null ? null : { ...base, kind: "time", minutes, off, start };
+        }
         case "double":
         case "freedom":
             return { ...base, kind: value.kind };

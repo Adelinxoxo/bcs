@@ -285,20 +285,62 @@ test("time: more when lost, less when won, and only what the winner may change g
         rules.setRuleConditions(id, { timerEnd: end });
     }
     await sitDown();
-    await put({ add: { kind: "time", who: ME, minutes: 60 } });
+    await put({ add: { kind: "time", who: ME, minutes: 60, off: 60, start: 0 } });
     await play(true);
     assert.equal(timer(TALK), end, "a stranger may not shorten it");
     openToAll();
     command(OWNER, "setOwnerLock", SUMMON, true);
     await put({ again: true });
-    await put({ add: { kind: "time", who: ME, minutes: 60 } });
+    await put({ add: { kind: "time", who: ME, minutes: 60, off: 60, start: 0 } });
     await play(true);
     assert.equal(timer(TALK), end - HOUR);
     assert.equal(timer(SUMMON), end, "the owner locked it");
     await put({ again: true });
-    await put({ add: { kind: "time", who: ME, minutes: 120 } });
+    await put({ add: { kind: "time", who: ME, minutes: 120, off: 120, start: 0 } });
     await play(false);
     assert.equal(timer(TALK), end + HOUR);
+});
+
+test("a dominant plays for the time of their submissive: longer, or half of it", async () => {
+    openToAll();
+    const near = (id: string, wanted: number): void => {
+        const left = rules.peekRuleState(id).conditions!.timerEnd! - Date.now();
+        assert.ok(Math.abs(left - wanted) < 5000, `${left} is not ${wanted}`);
+    };
+    const time = (minutes: number, off: number, start = 0): TableEdit => ({ add: { kind: "time", who: ME, minutes, off, start } });
+    rules.setRuleActive(TALK, true);
+    await sitDown();
+    await put(time(2880, 0));
+    assert.equal(bets.Table!.stakes.length, 0, "nothing has an end");
+    await put(time(2880, 0, 1440));
+    assert.match(bets.timeOutlook(bets.Table!.stakes[0] as never), /1 day to go.*3 days when you lose.*12 hours when you win/);
+    await play(true);
+    near(TALK, DAY / 2);
+    assert.match(bets.Result!.gained[0]!, /half the time/);
+    await put({ again: true });
+    await put(time(2880, 60));
+    await play(false);
+    near(TALK, 2.5 * DAY);
+    await put({ again: true });
+    await put(time(0, 0));
+    await play(false);
+    near(TALK, 5 * DAY);
+    await put({ again: true });
+    await put(time(43200, 0));
+    await play(false);
+    near(TALK, 30 * DAY);
+});
+
+test("a stranger gives no end to rules they may not change", async () => {
+    rules.setRuleActive(TALK, true);
+    await sitDown();
+    await put({ add: { kind: "time", who: ME, minutes: 60, off: 0, start: 60 } });
+    assert.equal(bets.Table!.stakes.length, 0);
+    rules.setRuleConditions(TALK, { timerEnd: Date.now() + DAY });
+    await put({ add: { kind: "time", who: ME, minutes: 60, off: 0, start: 0 } });
+    assert.match(bets.timeOutlook(bets.Table!.stakes[0] as never), /stays as it is/);
+    await play(true);
+    assert.match(bets.Result!.gained[0]!, /stays as it is/);
 });
 
 test("double or nothing", async () => {
