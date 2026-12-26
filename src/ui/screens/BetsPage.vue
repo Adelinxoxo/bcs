@@ -4,6 +4,7 @@ import { modalConfirm } from "@/gui/Modal";
 import { bcsCharacter, useBcsVersion, useNow } from "@/ui/composables";
 import BetTable from "@/ui/screens/BetTable.vue";
 import RestraintSets from "@/ui/screens/RestraintSets.vue";
+import { timeText } from "@/system/bets/BetTypes";
 import { clubTime } from "@/modules/Strict";
 import { duration } from "@/utils/Duration";
 import type Authority from "@/modules/Authority";
@@ -47,7 +48,7 @@ const debts = computed<DebtInfo[]>(() => {
     return character ? bets.remoteDebts(character) : local ? [...bets.Debts] : [];
 });
 function until(debt: DebtInfo): string {
-    return debt.until === null ? "until they are let off" : `${duration(debt.until - clubTime())} left`;
+    return debt.until === null ? "until they are let off" : `${timeText(debt.until - clubTime())} left`;
 }
 /** Their winner and their owner can end it any time. */
 const mayLetOff = (debt: DebtInfo): boolean => character !== null && (debt.winner === Player.MemberNumber || authority.isOwnerOf(character));

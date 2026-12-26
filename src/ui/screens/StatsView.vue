@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
-import { bcsCharacter, useBcsVersion, useNow } from "@/ui/composables";
+import { computed, ref } from "vue";
+import { bcsCharacter, useBcsVersion, useNow, useFresh } from "@/ui/composables";
 import { COUNTER_LABELS, STATE_LABELS, formatStatDuration } from "@/system/statistics/StatTypes";
 import type Authority from "@/modules/Authority";
 import type Rules from "@/modules/Rules";
@@ -18,17 +18,7 @@ const dead = computed(() => {
     return !local && (character === null || bcsCharacter(props.member) === null);
 });
 
-onMounted(() => {
-    if (!character) {
-        return;
-    }
-    const cached = statistics.getRemoteStats(character.MemberNumber);
-    // Denials and timeouts are retried on open - permissions may have
-    // changed since (a cached denial otherwise sticks for the session)
-    if (cached === undefined || cached === "denied" || cached === "timeout") {
-        statistics.requestStats(character.MemberNumber);
-    }
-});
+useFresh(character === null ? null : () => statistics.requestStats(character.MemberNumber));
 
 const remoteState = computed(() => {
     version.value;

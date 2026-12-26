@@ -73,25 +73,25 @@ export default class TextCommands extends ModuleInstance {
         },
         {
             name: "rules",
-            description: "List your rules and their states",
+            description: "List your rules that are on",
             handler: () => {
                 const rules = this.ModuleManager.getModule<Rules>("rules");
                 if (!rules) {
                     return;
                 }
-                const lines = rules.Definitions.map((definition) => {
-                    const state = rules.peekRuleState(definition.id);
-                    const status = state.active
-                        ? `active${state.enforce ? ", enforced" : ""}${state.log ? ", logged" : ""}`
-                        : "inactive";
-                    return `- ${EscapeHtml(definition.name)}: ${status}`;
-                });
-                this.reply(["Your rules:", ...lines].join("<br>"));
+                const on = rules.Definitions.filter((definition) => rules.peekRuleState(definition.id).active);
+                if (on.length === 0) {
+                    this.reply("None of your rules are on.");
+                    return;
+                }
+                const lines = on.map((definition) =>
+                    `- ${EscapeHtml(definition.name)}${rules.peekRuleState(definition.id).enforce ? "" : " (only recorded)"}`);
+                this.reply([`Your rules (${on.length} of ${rules.Definitions.length} on):`, ...lines].join("<br>"));
             },
         },
         {
             name: "curses",
-            description: "List your cursed slots",
+            description: "List your curses",
             handler: () => {
                 const curses = this.ModuleManager.getModule<Curses>("curses");
                 if (!curses) {
@@ -99,7 +99,7 @@ export default class TextCommands extends ModuleInstance {
                 }
                 const slots = Object.values(curses.Slots);
                 if (slots.length === 0) {
-                    this.reply("No slots are cursed.");
+                    this.reply("Nothing is cursed.");
                     return;
                 }
                 const lines = slots.map((slot) => {

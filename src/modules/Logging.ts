@@ -153,7 +153,10 @@ export default class Logging extends ModuleInstance {
 
     /** Requests another character's log; the result arrives via getRemoteLog. */
     requestLog(memberNumber: number): void {
-        this.remoteLogs.set(memberNumber, "pending");
+        // What came last time stays readable until the answer is here
+        if ([undefined, "timeout"].includes(this.remoteLogs.get(memberNumber) as string | undefined)) {
+            this.remoteLogs.set(memberNumber, "pending");
+        }
         SendBCSMessage({ message: "LogRequest" }, memberNumber);
         setTimeout(() => {
             if (this.remoteLogs.get(memberNumber) === "pending") {

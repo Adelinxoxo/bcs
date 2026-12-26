@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, inject, onMounted, ref } from "vue";
-import { bcsCharacter, useBcsVersion } from "@/ui/composables";
+import { computed, inject, ref } from "vue";
+import { bcsCharacter, useBcsVersion, useFresh } from "@/ui/composables";
 import CommitInput from "@/ui/components/CommitInput.vue";
 import { PICKER_KEY } from "@/ui/picker";
 import { MemberNumberToName } from "@/utils/Messaging";
@@ -20,17 +20,7 @@ const dead = computed(() => {
     return !local && (character === null || bcsCharacter(props.member) === null);
 });
 
-onMounted(() => {
-    if (!character) {
-        return;
-    }
-    const cached = relationships.getRemoteEntries(character.MemberNumber);
-    // Denials and timeouts are retried on open - permissions may have
-    // changed since (a cached denial otherwise sticks for the session)
-    if (cached === undefined || cached === "denied" || cached === "timeout") {
-        relationships.requestEntries(character.MemberNumber);
-    }
-});
+useFresh(character === null ? null : () => relationships.requestEntries(character.MemberNumber));
 
 const remoteState = computed(() => {
     version.value;

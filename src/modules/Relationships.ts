@@ -162,7 +162,10 @@ export default class Relationships extends ModuleInstance {
 
     /** Requests another character's list; the result arrives via getRemoteEntries. */
     requestEntries(memberNumber: number): void {
-        this.remoteEntries.set(memberNumber, "pending");
+        // What came last time stays readable until the answer is here
+        if ([undefined, "timeout"].includes(this.remoteEntries.get(memberNumber) as string | undefined)) {
+            this.remoteEntries.set(memberNumber, "pending");
+        }
         SendBCSMessage({ message: "RelationshipsRequest" }, memberNumber);
         setTimeout(() => {
             if (this.remoteEntries.get(memberNumber) === "pending") {

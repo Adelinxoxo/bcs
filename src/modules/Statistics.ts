@@ -174,7 +174,10 @@ export default class Statistics extends ModuleInstance {
 
     /** Requests another character's statistics; the result arrives via getRemoteStats. */
     requestStats(memberNumber: number): void {
-        this.remoteStats.set(memberNumber, "pending");
+        // What came last time stays readable until the answer is here
+        if ([undefined, "timeout"].includes(this.remoteStats.get(memberNumber) as string | undefined)) {
+            this.remoteStats.set(memberNumber, "pending");
+        }
         SendBCSMessage({ message: "StatsRequest" }, memberNumber);
         setTimeout(() => {
             if (this.remoteStats.get(memberNumber) === "pending") {

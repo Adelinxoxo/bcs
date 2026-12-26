@@ -62,8 +62,8 @@ const sections = computed<Section[]>(() => {
         {
             key: "curses",
             label: "Curses",
-            unit: "cursed slot",
-            info: `${Object.keys(curses?.Slots ?? {}).length} cursed slots`,
+            unit: "curse",
+            info: `${Object.keys(curses?.Slots ?? {}).length} curses`,
             canExport: curses !== undefined,
             canImport: curses?.canEdit() ?? false,
             doExport: () => copyExportCode(curses!.exportCode()),

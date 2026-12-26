@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, inject, onMounted, ref } from "vue";
+import { computed, inject, ref } from "vue";
 import { NAV_KEY } from "@/ui/nav";
-import { bcsCharacter, useBcsVersion, useNow } from "@/ui/composables";
+import { bcsCharacter, useBcsVersion, useNow, useFresh } from "@/ui/composables";
 import ModuleSettings from "@/ui/screens/ModuleSettings.vue";
 import { formatLogTime } from "@/system/logging/LogTypes";
 import { MemberNumberToName, SendBCSMessage } from "@/utils/Messaging";
@@ -22,17 +22,7 @@ const dead = computed(() => {
     return !local && (character === null || bcsCharacter(props.member) === null);
 });
 
-onMounted(() => {
-    if (!character) {
-        return;
-    }
-    const cached = logging.getRemoteLog(character.MemberNumber);
-    // Denials and timeouts are retried on open - permissions may have
-    // changed since (a cached denial otherwise sticks for the session)
-    if (cached === undefined || cached === "denied" || cached === "timeout") {
-        logging.requestLog(character.MemberNumber);
-    }
-});
+useFresh(character === null ? null : () => logging.requestLog(character.MemberNumber));
 
 /** Remote request state; null while local. */
 const remoteState = computed(() => {

@@ -61,3 +61,20 @@ export function useBcsVersion(): { version: ReturnType<typeof ref<number>>; touc
     });
     return { version, touch, core };
 }
+
+/** Someone else's log and the like are not sent by themselves: asks when a page opens, and now and then while it stays open. */
+export function useFresh(ask: (() => void) | null): void {
+    if (ask === null) {
+        return;
+    }
+    let timer: ReturnType<typeof setInterval>;
+    onMounted(() => {
+        ask();
+        timer = setInterval(() => {
+            if (!document.hidden) {
+                ask();
+            }
+        }, 30_000);
+    });
+    onUnmounted(() => clearInterval(timer));
+}

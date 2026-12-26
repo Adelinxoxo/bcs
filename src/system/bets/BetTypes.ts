@@ -107,7 +107,7 @@ export function timeText(ms: number): string {
     return parts.slice(0, 2).join(" and ");
 }
 
-const howLong = (minutes: number): string => (minutes === 0 ? "until the winner lets go" : `for ${lengthText(minutes)}`);
+export const howLong = (minutes: number): string => (minutes === 0 ? "until the winner lets go" : `for ${lengthText(minutes)}`);
 
 /** What winning takes off the time of whoever plays for it. */
 export function timeWon(stake: Stake & { kind: "time" }): string {

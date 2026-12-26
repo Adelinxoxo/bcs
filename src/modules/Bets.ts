@@ -10,7 +10,7 @@ import { jsonClone } from "@/utils/BCUtils";
 import { hex, sha256 } from "@/utils/Crypto";
 import { DAY, MINUTE } from "@/utils/Duration";
 import { curseSleeps, hasOwnCurse, looksCursed } from "@/system/bets/Lscg";
-import { LONGEST, MAX_STAKES, cleanItems, cleanStake, stakeText, timeText, timeWon, toss } from "@/system/bets/BetTypes";
+import { LONGEST, MAX_STAKES, cleanItems, cleanStake, howLong, stakeText, timeText, timeWon, toss } from "@/system/bets/BetTypes";
 import type { Game, Outcome, RestraintSet, SetItem, Stake } from "@/system/bets/BetTypes";
 import { captureItemSpec } from "@/system/curses/CurseTypes";
 import { setupById } from "@/system/setup/Setups";
@@ -534,8 +534,9 @@ export default class Bets extends ModuleInstance {
         const reward = time && (won ? told.includes(`You won: ${timeWon(time)}.`) : owned) ? timeWon(time) : null;
         this.Events.emit("betEnded", { won });
         const toRoom = lost.length > 0 ? lost.map((stake) => stakeText(stake, false, false, true)).join("; ") : "nothing";
+        const mine = won || lost.length === 0 ? toRoom : lost.map((stake) => stakeText(stake, false, true, true)).join("; ");
         this.record(`You ${won ? "won against" : "lost to"} ${won ? loser.name : winner.name} (#${won ? loser.member : winner.member}). `
-            + `At stake for ${won ? "them" : "you"}: ${toRoom}${reward ? `. ${won ? "You" : "They"} got ${reward}` : ""}`);
+            + `At stake for ${won ? "them" : "you"}: ${mine}${reward ? `. ${won ? "You" : "They"} got ${reward}` : ""}`);
         const host = this.hosting;
         setTimeout(() => {
             if (host && table.aloud) {
@@ -667,7 +668,9 @@ export default class Bets extends ModuleInstance {
     private addDebt(stake: Stake & { kind: "rules" | "set" }, to: Player2): void {
         const now = clubTime();
         const debt: Debt = {
-            id: newId(), winner: to.member, winnerName: to.name, text: stakeText(stake, true),
+            id: newId(), winner: to.member, winnerName: to.name,
+            // Without the time: later bets can change how long it lasts
+            text: stakeText(stake, true).replace(`, ${howLong(stake.minutes)}`, ""),
             // The set waits until the coin has fallen
             since: now + SHOW_MS, until: stake.minutes === 0 ? null : now + SHOW_MS + stake.minutes * MINUTE, rules: {}, items: [],
         };
