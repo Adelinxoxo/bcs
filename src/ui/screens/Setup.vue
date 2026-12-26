@@ -68,7 +68,7 @@ const hasBCX = core.SDK.bcxInstalled();
 /** Nothing is chosen for them the first time. */
 const leader = ref<Leader | null>(firstRun ? null : coreModule.getSetting<Leader>("leader"));
 const LEADER_NOTES: Record<Leader, string> = {
-    "BCX leads": "While a rule or curse is on in BCX, the same one in BCS waits.",
+    "BCX leads": "Not sure? Take this one. While a rule or curse is on in BCX, the same one in BCS waits.",
     "BCS leads": "While a rule or curse is on in BCS, the same one in BCX is switched off. It comes back on afterwards.",
 };
 /** In the Dominant setup no rule applies, so there is nothing to share out. */

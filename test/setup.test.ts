@@ -175,3 +175,35 @@ test("BC+'s own save is copied over and never changed", async () => {
 test("only a complete slave starts without being asked about presets", () => {
     assert.deepEqual(SETUPS.filter((s) => !asksFirst(s.plan)).map((s) => s.id), ["Complete slave"]);
 });
+
+test("the harshest presets leave out nothing the milder ones have, and every edge keeps its meter", () => {
+    const of = (id: string) => RULE_PRESETS.find((p) => p.id === id)!.rules;
+    // What only makes sense while the rest is still allowed
+    const covered = ["speech.gaggedOOC", "items.wardrobeRestrained", "control.leash"];
+    for (const mild of ["doll", "immersive", "owned"]) {
+        assert.deepEqual(Object.keys(of(mild)).filter((id) => !(id in of("complete")) && !covered.includes(id)), [], mild);
+    }
+    for (const preset of RULE_PRESETS) {
+        assert.equal("body.controlOrgasms" in preset.rules, "settings.arousalMeter" in preset.rules, preset.id);
+    }
+});
+
+test("\"Keep as it is\" holds what the player had, and gives nothing they never chose", () => {
+    let tick = () => {};
+    const kept: Record<string, unknown> = {};
+    let changes = 0;
+    g.ServerIsConnected = true;
+    g.ServerAccountUpdate = { QueueData: () => { changes++; } };
+    const player = (g as unknown as { Player: { AllowedInteractions?: number } }).Player;
+    player.AllowedInteractions = 2;
+    RULE_DEFINITIONS.find((d) => d.id === "settings.itemPermission")!.load({
+        cleanup: () => {}, interval: (f: () => void) => { tick = f; }, isEnforced: () => true, trigger: () => {},
+        setting: (name: string) => (name === "value" ? "Keep as it is" : true),
+        getInternal: (name: string) => kept[name], setInternal: (name: string, value: unknown) => { kept[name] = value; },
+    } as never);
+    tick();
+    assert.equal(changes, 0, "nothing changes at first");
+    player.AllowedInteractions = 5;
+    tick();
+    assert.equal(player.AllowedInteractions, 2);
+});

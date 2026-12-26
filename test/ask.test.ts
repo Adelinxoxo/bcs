@@ -94,3 +94,22 @@ test("a timed rule switches itself off, also while it follows the global conditi
     assert.equal(rules.peekRuleState(SUMMON).active, true, "no timer, no end");
     rules.Unload();
 });
+
+test("the question says when the safeword goes, also for a single rule and a saved preset", async () => {
+    openToAll();
+    for (const id of ["doll", "complete", "unheard"]) {
+        core.askPlayer = () => Promise.resolve(true);
+        const asked = answer(true);
+        await receive("onRuleCommand", STRANGER, { action: "applyPreset", rule: "", value: { id } });
+        assert.match(asked[0]!, /safeword off/, id);
+    }
+    rules.applyRulePreset(null);
+    const asked = answer(true);
+    await receive("onRuleCommand", STRANGER, { action: "applyPreset", rule: "", value: { id: "immersive" } });
+    await receive("onRuleCommand", STRANGER, { action: "applyPreset", rule: "", value: { id: "own", name: "Mine", rules: { "settings.safeword": {} } } });
+    rules.applyRulePreset(null);
+    await receive("onRuleCommand", STRANGER, { action: "setActive", rule: "settings.safeword", value: true });
+    assert.deepEqual(asked.map((text) => /safeword off/.test(text)), [false, true, true]);
+    await receive("onRuleCommand", OWNER, { action: "setActive", rule: "settings.safeword", value: true });
+    assert.equal(asked.length, 3, "the owner still never asks");
+});

@@ -43,7 +43,7 @@ function buildModal(options: ModalOptions, resolve: (result: ModalResult) => voi
     // handler below only acts while it does
     card.tabIndex = -1;
     card.style.cssText = "outline:none;background:#150c1d;color:#f0e8f8;border:1px solid #a34df0;"
-        + "border-left:5px solid #a34df0;border-radius:8px;max-width:520px;min-width:340px;"
+        + "border-left:5px solid #a34df0;border-radius:8px;max-width:min(520px,calc(100vw - 24px));min-width:min(340px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow-y:auto;box-sizing:border-box;"
         + "padding:20px 24px;font-family:system-ui,sans-serif;font-size:17px;line-height:1.5;"
         + "box-shadow:0 8px 40px rgba(0,0,0,0.6);";
 
@@ -178,7 +178,7 @@ export function modalListEditor(options: ListEditorOptions): Promise<string[] | 
 
         const card = document.createElement("div");
         card.style.cssText = "background:#150c1d;color:#f0e8f8;border:1px solid #a34df0;"
-            + "border-left:5px solid #a34df0;border-radius:8px;width:560px;max-height:80vh;"
+            + "border-left:5px solid #a34df0;border-radius:8px;width:min(560px,calc(100vw - 24px));box-sizing:border-box;max-height:80vh;"
             + "display:flex;flex-direction:column;"
             + "padding:20px 24px;font-family:system-ui,sans-serif;font-size:17px;line-height:1.5;"
             + "box-shadow:0 8px 40px rgba(0,0,0,0.6);";

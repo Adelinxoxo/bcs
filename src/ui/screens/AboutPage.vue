@@ -25,6 +25,10 @@ const bcx = computed(() => {
                     <p class="text-2xl font-semibold" style="color: var(--bcs-accent-hover);">{{ BCS_MAKER }}</p>
                     <p class="pt-1 text-sm text-fg-dim">{{ BCS_BASED_ON }}</p>
                 </section>
+                <section>
+                    <h2 class="text-sm text-fg-dim">If you need out</h2>
+                    <p class="text-sm">Load the club without BCS and its rules stop at once. Restraints stay on, and the game's safeword may have to be switched on again in its preferences. The room may be told that BCS was missing.</p>
+                </section>
             </div>
             <div class="flex flex-col gap-6 @2xl:col-span-2">
                 <section v-for="entry in CHANGES" :key="entry.version">

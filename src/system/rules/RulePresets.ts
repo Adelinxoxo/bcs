@@ -26,6 +26,22 @@ export interface ActivePreset {
     rules?: PresetRules;
 }
 
+/** What restraints do to the senses, at full strength and with no setting to soften it. */
+const SENSES: PresetRules = {
+    "settings.sensdep": { value: "Heavy" },
+    "settings.hideNonAdjacent": { value: "Hidden while blind" },
+    "settings.blindRoomGarbling": { value: "Garbled while blind" },
+    "settings.tintEffects": { value: "Tints allowed" },
+    "settings.blurEffects": { value: "Blur allowed" },
+    "settings.upsideDownView": { value: "View flips" },
+};
+
+/** Edged, and no switching the meter off to get around it. Whoever plays without a meter keeps it that way. */
+const EDGED: PresetRules = {
+    "body.controlOrgasms": { mode: "Edged" },
+    "settings.arousalMeter": { value: "Keep as it is" },
+};
+
 /** Restraints stay on: no way out by hand, key, lockpick, maid or relog. */
 const HELPLESS: PresetRules = {
     "items.tyingSelf": {},
@@ -62,6 +78,9 @@ const DOLL: PresetRules = {
     "body.frozenFace": {},
     "control.emoticon": {},
     "control.profile": {},
+    "control.nickname": {},
+    // Whoever could reach them before still can
+    "settings.itemPermission": { value: "Keep as it is" },
     "control.roomButtons": {},
     "control.mapMovement": {},
     "chat.forbidLeaving": {},
@@ -70,7 +89,7 @@ const DOLL: PresetRules = {
     "settings.roomRejoin": { value: "Returns to the room" },
     "settings.leashedRoomChange": { value: "Dragging allowed" },
     "settings.safeword": { value: "Safeword disabled" },
-    "body.controlOrgasms": { mode: "Edged" },
+    ...EDGED,
 };
 
 const RELATIONS: PresetRules = {
@@ -88,7 +107,7 @@ const COMPLETE: PresetRules = {
     "other.summon": {},
     "sensory.sound": { strength: "Heavy" },
     "sensory.sight": { strength: "Heavy" },
-    "settings.sensdep": { value: "Heavy" },
+    ...SENSES,
     "social.friendListChanges": { blockAdding: true, blockRemoving: true },
     "protect.breakup": {},
     "protect.disowning": {},
@@ -112,12 +131,7 @@ export const RULE_PRESETS: readonly RulePreset[] = [
         rules: {
             "speech.gaggedOOC": {},
             "items.wardrobeRestrained": {},
-            "settings.sensdep": { value: "Heavy" },
-            "settings.hideNonAdjacent": { value: "Hidden while blind" },
-            "settings.blindRoomGarbling": { value: "Garbled while blind" },
-            "settings.tintEffects": { value: "Tints allowed" },
-            "settings.blurEffects": { value: "Blur allowed" },
-            "settings.upsideDownView": { value: "View flips" },
+            ...SENSES,
             "settings.relogKeepsRestraints": { value: "Restraints kept" },
             "settings.spRooms": { value: "Blocked while restrained" },
             "rooms.adminUI": {},
@@ -129,15 +143,16 @@ export const RULE_PRESETS: readonly RulePreset[] = [
         id: "owned",
         name: "Owner's property",
         description: "Free to talk and play, but clearly someone's. Comes when summoned, can be leashed along, keeps "
-            + "their hands off their own restraints, clothes, profile and relationships, and only gets to the edge.",
+            + "their hands off their own restraints, clothes, name, profile and relationships, and only gets to the edge.",
         rules: {
             ...HELPLESS,
             ...RELATIONS,
             "other.summon": {},
             "control.leash": { minimumRole: "Co-Owner" },
             "control.profile": {},
+            "control.nickname": {},
             "settings.leashedRoomChange": { value: "Dragging allowed" },
-            "body.controlOrgasms": { mode: "Edged" },
+            ...EDGED,
         },
     },
     {
@@ -151,7 +166,8 @@ export const RULE_PRESETS: readonly RulePreset[] = [
         id: "unheard",
         name: "Unheard",
         description: "Complete Submission, and nobody notices. Every attempt to talk, emote, use OOC or struggle stays "
-            + "between them and the rules, so no one comes to help. Only cheating, like resetting BCS, is told to the room.",
+            + "between them and the rules, so no one comes to help. Only cheating, like resetting BCS, is told to the room. "
+            + "Turns the game's safeword off.",
         rules: { ...COMPLETE, [UNHEARD]: {} },
     },
 ];

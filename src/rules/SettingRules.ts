@@ -11,6 +11,9 @@ import { RuleDefinition } from "@/system/rules/RuleTypes";
 
 const SETTING_CHECK_MS = 2500;
 
+/** Holds the setting at whatever the player had when the rule took hold. */
+export const KEEP_SETTING = "Keep as it is";
+
 /** Pushes every settings group these rules touch to the server (mirrors BC's preference save). */
 function preferenceSync(): void {
     ServerAccountUpdate.QueueData({
@@ -36,6 +39,8 @@ interface ForcedSettingSpec<T> {
     /** Picker labels mapped to the BC value they force */
     choices: readonly { label: string; value: T }[];
     defaultChoice: string;
+    /** Offers "Keep as it is": for settings that are the player's own limit rather than an effect */
+    canKeep?: boolean;
     /** Current value; undefined = settings group unavailable (rule waits) */
     get(): T | undefined;
     set(value: T): void;
@@ -59,7 +64,7 @@ function forcedSettingRule<T>(spec: ForcedSettingSpec<T>): RuleDefinition {
                 type: "option",
                 name: "value",
                 label: "Forced value",
-                options: spec.choices.map((c) => c.label),
+                options: [...(spec.canKeep ? [KEEP_SETTING] : []), ...spec.choices.map((c) => c.label)],
                 default: spec.defaultChoice,
             },
             {
@@ -102,8 +107,11 @@ function forcedSettingRule<T>(spec: ForcedSettingSpec<T>): RuleDefinition {
                     restore();
                     return;
                 }
-                const wanted = spec.choices.find((c) => c.label === ctx.setting<string>("value"))?.value;
+                const chosen = ctx.setting<string>("value");
                 const current = spec.get();
+                const wanted = spec.canKeep && chosen === KEEP_SETTING
+                    ? ctx.getInternal<T>("previous") ?? current
+                    : spec.choices.find((c) => c.label === chosen)?.value;
                 if (wanted === undefined || current === undefined) {
                     return;
                 }
@@ -150,6 +158,7 @@ export const ForceItemPermission = forcedSettingRule<AllowedInteractions>({
         { label: "Owner only", value: 5 },
     ],
     defaultChoice: "Everyone, no exceptions",
+    canKeep: true,
     get: () => Player.AllowedInteractions,
     set: (value) => {
         Player.AllowedInteractions = value;
@@ -211,6 +220,7 @@ export const ForceArousalMeter = forcedSettingRule<string>({
         { label: "Allow with a locked meter", value: "Automatic" },
     ],
     defaultChoice: "Allow with a hybrid meter",
+    canKeep: true,
     get: () => Player.ArousalSettings?.Active,
     set: (value) => {
         Player.ArousalSettings!.Active = value as typeof Player.ArousalSettings.Active;

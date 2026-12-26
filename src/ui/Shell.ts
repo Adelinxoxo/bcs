@@ -21,6 +21,9 @@ interface WindowRect {
 
 const MIN_W = 560;
 const MIN_H = 400;
+/** Never larger than the screen: phones are smaller than the usual minimum. */
+const CSS_MIN_W = `min(${MIN_W}px, calc(100vw - 20px))`;
+const CSS_MIN_H = `min(${MIN_H}px, calc(100dvh - 20px))`;
 const TITLE_BAR_H = 44;
 
 /**
@@ -98,8 +101,8 @@ export class UIWindow {
             top: `${rect.y}px`,
             width: `${rect.w}px`,
             height: `${rect.h}px`,
-            minWidth: `${MIN_W}px`,
-            minHeight: `${MIN_H}px`,
+            minWidth: CSS_MIN_W,
+            minHeight: CSS_MIN_H,
             resize: "both",
             overflow: "hidden",
             borderRadius: "10px",
@@ -160,7 +163,8 @@ export class UIWindow {
         // The modal-mode preference decides the opening state: floating
         // (checked) or filling the screen (unchecked, the classic feel)
         const floating = this.core.ModuleManager.getModule<Core>("core")?.getSetting<boolean>("modalMode") === true;
-        if (!floating) {
+        // On a phone there is no room for a floating window
+        if (!floating || window.innerWidth < MIN_W + 60 || window.innerHeight < MIN_H + 60) {
             this.toggleMaximize();
         }
         debug("BCS window opened");
@@ -339,11 +343,11 @@ export class UIWindow {
             // un-maximize fall back to the default rect and persist it over
             // the user's saved position
             host.style.height = "calc(100vh - 20px)";
-            host.style.minHeight = `${MIN_H}px`;
+            host.style.minHeight = CSS_MIN_H;
             host.style.resize = "none";
         } else {
             host.style.height = `${(this.restoreRect ?? this.clampRect(null)).h}px`;
-            host.style.minHeight = `${MIN_H}px`;
+            host.style.minHeight = CSS_MIN_H;
             host.style.resize = "both";
             this.restoreRect = null;
         }
@@ -362,7 +366,7 @@ export class UIWindow {
             this.restoreRect = this.currentRect();
             Object.assign(host.style, {
                 left: "10px", top: "10px",
-                width: "calc(100vw - 20px)", height: "calc(100vh - 20px)",
+                width: "calc(100vw - 20px)", height: "calc(100dvh - 20px)",
                 resize: "none",
             });
         } else {
@@ -425,8 +429,10 @@ export class UIWindow {
     private clampRect(rect: WindowRect | null): WindowRect {
         const vw = window.innerWidth;
         const vh = window.innerHeight;
-        const w = Math.min(Math.max(rect?.w ?? Math.min(940, vw - 60), MIN_W), Math.max(MIN_W, vw - 20));
-        const h = Math.min(Math.max(rect?.h ?? Math.min(740, vh - 60), MIN_H), Math.max(MIN_H, vh - 20));
+        const minW = Math.min(MIN_W, vw - 20);
+        const minH = Math.min(MIN_H, vh - 20);
+        const w = Math.min(Math.max(rect?.w ?? Math.min(940, vw - 60), minW), vw - 20);
+        const h = Math.min(Math.max(rect?.h ?? Math.min(740, vh - 60), minH), vh - 20);
         const x = Math.min(Math.max(rect?.x ?? (vw - w) / 2, 0), Math.max(0, vw - 120));
         const y = Math.min(Math.max(rect?.y ?? (vh - h) / 2, 0), Math.max(0, vh - 44));
         return { x, y, w, h };

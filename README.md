@@ -12,7 +12,7 @@ The pet part is switched off for now (`PET_PART` in `src/system/Constants.ts`). 
 
 - BCS is for adults, like the game itself.
 - You are asked before somebody puts you in a preset, unless it is your owner.
-- Strict mode, the setup "Complete slave" and some presets are meant to be hard to get out of, and some switch the game's safeword off. Loading the club without BCS always works; the room may be told that it was missing.
+- Strict mode, the setup "Complete slave" and some presets are meant to be hard to get out of, and some switch the game's safeword off. Loading the club without BCS stops its rules at once; restraints stay on, a safeword that was switched off has to be switched on again in the game's preferences, and the room may be told that BCS was missing.
 - BCS sends nothing about you to its page. It only asks for the newest version number, and that can be switched off.
 
 ## Principles

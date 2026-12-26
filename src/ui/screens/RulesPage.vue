@@ -310,6 +310,9 @@ function discard(): void {
                 <p v-if="groups.length === 0" class="text-fg-dim">
                     {{ search.trim() ? "No rule with that name." : "No rules are on. Pick a preset, or open All rules." }}
                 </p>
+                <p v-if="groups.length === 0 && !search.trim() && local" class="pt-2 text-fg-dim">
+                    These are your own rules. To control someone else, open their profile in the game and click the BCS button there.
+                </p>
                 <div style="columns: 270px; column-gap: 30px;">
                     <section v-for="group in groups" :key="group.category" class="mb-5" style="break-inside: avoid;">
                         <h3 class="flex items-baseline justify-between pb-1 text-base font-semibold" style="border-bottom: 1px solid; border-image: linear-gradient(90deg, var(--bcs-accent-hover), var(--bcs-border) 45%) 1;">

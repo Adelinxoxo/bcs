@@ -36,6 +36,8 @@ const clashes = (id: string): boolean => CLASHING.has(id) || id.startsWith("sett
 
 type RemoteCommandResult = { ok: true; notify: string; log: string; label: string; note?: string } | { ok: false; reason: string };
 
+const SAFEWORD = "settings.safeword";
+const SAFEWORD_OFF = "It turns the game's safeword off.";
 /** Switching on this many rules in one go is as big a step as a preset. */
 const MANY_RULES = 5;
 
@@ -1060,8 +1062,9 @@ export default class Rules extends ModuleInstance {
             for (const { action, value } of commands) {
                 const preset = action === "applyPreset" ? resolvePreset(value, (id) => this.registry.has(id)) : null;
                 if (preset !== null) {
+                    const about = preset.description || (SAFEWORD in preset.rules ? SAFEWORD_OFF : "");
                     return `${sender.Name} (#${senderNumber}) wants to put you in the preset "${preset.name}" `
-                        + `(${Object.keys(preset.rules).length} rules).\n\nDo you let them?`;
+                        + `(${Object.keys(preset.rules).length} rules).\n\n${about ? `${about}\n\n` : ""}Do you let them?`;
                 }
             }
         }
@@ -1070,13 +1073,15 @@ export default class Rules extends ModuleInstance {
                 && this.registry.has(c.rule) && !this.peekRuleState(c.rule).active
                 && authority?.hasPermission(senderNumber, "rules.edit", c.rule))
             .map((c) => this.registry.get(c.rule as string)!.name));
-        if (added.size < MANY_RULES) {
+        // The safeword is never taken without a word, not even as a single rule
+        const safeword = added.has(this.registry.get(SAFEWORD)!.name);
+        if (added.size < MANY_RULES && !safeword) {
             return null;
         }
         const names = [...added];
         const more = names.length > 8 ? ` and ${names.length - 8} more` : "";
-        return `${sender.Name} (#${senderNumber}) wants to switch on ${names.length} rules for you: `
-            + `${names.slice(0, 8).join(", ")}${more}.\n\nDo you let them?`;
+        return `${sender.Name} (#${senderNumber}) wants to switch on ${names.length === 1 ? "a rule" : `${names.length} rules`} for you: `
+            + `${names.slice(0, 8).join(", ")}${more}.\n\n${safeword ? `${SAFEWORD_OFF}\n\n` : ""}Do you let them?`;
     }
 
     private runSingleCommand(sender: Character, senderNumber: number, content: BCSMessageContent): void {
