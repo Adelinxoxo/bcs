@@ -27,6 +27,10 @@ const defs = computed(() => {
     return authority.PermissionDefs;
 });
 
+/** The permissions are worded for the wearer; on somebody else's page they are about them. */
+function labelOf(label: string): string {
+    return remote ? label.replace(/\bmy\b/g, "their").replace(/\bme\b/g, "them").replace(/\bI use\b/g, "they use") : label;
+}
 const WHO = props.member === undefined ? "me" : "them";
 /** By what a permission is about, told by the part of BCS it belongs to; whatever is new lands in the last one. */
 const TOPICS: { title: string; parts: string[] }[] = [
@@ -102,13 +106,13 @@ function toggleSelf(id: string): void {
                     :class="{ 'opacity-60': !canEdit }"
                     style="border-top: 1px solid var(--bcs-border);"
                 >
-                    <span class="min-w-0 flex-1">{{ def.label }}</span>
-                    <select class="w-40" :aria-label="def.label" :disabled="!canEdit" :value="roleOf(def.id)" @change="setRole(def.id, $event)">
+                    <span class="min-w-0 flex-1">{{ labelOf(def.label) }}</span>
+                    <select class="w-40" :aria-label="labelOf(def.label)" :disabled="!canEdit" :value="roleOf(def.id)" @change="setRole(def.id, $event)">
                         <option v-for="name in RoleNames" :key="name" :value="name">{{ name }}</option>
                     </select>
                     <span class="flex w-12 justify-center">
                         <input
-                            type="checkbox" role="switch" :aria-label="`${def.label}, ${remote ? 'themselves' : 'myself'}`"
+                            type="checkbox" role="switch" :aria-label="`${labelOf(def.label)}, ${remote ? 'themselves' : 'myself'}`"
                             :checked="selfOf(def.id)" :disabled="!canEdit"
                             @change="toggleSelf(def.id)"
                         >

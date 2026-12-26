@@ -1,3 +1,4 @@
+import { placeName } from "@/utils/Places";
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig, PermissionDefinition } from "@/system/module/ModuleTypes";
 import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
@@ -9,7 +10,6 @@ import { AnySetting } from "@/system/gui/Settings";
 import { debug, warn } from "@/system/Console";
 import type Authority from "@/modules/Authority";
 import type Rules from "@/modules/Rules";
-import type Curses from "@/modules/Curses";
 import type Core from "@/modules/Core";
 
 /**
@@ -190,8 +190,7 @@ export default class Logging extends ModuleInstance {
         }));
 
         this.eventUnsubs.push(this.Events.on("curseTriggered", ({ group, action }) => {
-            const label = this.ModuleManager.getModule<Curses>("curses")
-                ?.curseableGroups().find((g) => g.Name === group)?.Description ?? group;
+            const label = placeName(group);
             const verbs = { add: "re-applied the item to", remove: "stripped", swap: "swapped the item on", update: "reset the item on", relock: "snapped the lock shut on" } as const;
             this.log("curse", `The curse ${verbs[action]} ${label}`);
         }));

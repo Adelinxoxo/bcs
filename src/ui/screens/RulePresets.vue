@@ -88,7 +88,7 @@ function remove(preset: RulePreset): void {
             One click switches a whole set of rules on{{ props.member === undefined ? "" : ` for ${MemberNumberToName(props.member)}` }}.
             Every rule can still be changed afterwards.
         </p>
-        <p v-if="!canEdit" class="text-fg-dim">You do not have permission to change these rules; viewing only.</p>
+        <p v-if="!canEdit" class="text-fg-dim">You may look, but not change anything here.</p>
 
         <div
             v-for="preset in cards"

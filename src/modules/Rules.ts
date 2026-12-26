@@ -1190,9 +1190,13 @@ export default class Rules extends ModuleInstance {
         if (applied > 0) {
             const shown = touched.slice(0, 4).join(", ");
             const more = touched.length > 4 ? ` +${touched.length - 4} more` : "";
-            BCSNotifyPlayer(`${sender.Name} (#${senderNumber}) changed your rules: ${shown}${more}.`);
+            // Nearly always it is a whole set going on or off
+            const first = commands[0]!;
+            const done = failures.length === 0 && commands.every((c) => c.action === "setActive" && c.value === first.value)
+                ? `switched ${applied} rule${applied === 1 ? "" : "s"} ${first.value === true ? "on" : "off"}` : "changed rules";
+            BCSNotifyPlayer(`${sender.Name} (#${senderNumber}) ${done}: ${shown}${more}.`);
             this.ModuleManager.getModule<Logging>("logging")
-                ?.log("rule", `${sender.Name} (#${senderNumber}) changed ${applied} rule setting${applied === 1 ? "" : "s"} (${shown}${more})`);
+                ?.log("rule", `${sender.Name} (#${senderNumber}) ${done} (${shown}${more})`);
         }
         SendBCSMessage({ message: "RuleCommandBatchResult", ok: failures.length === 0, applied, failures }, senderNumber);
         if (applied > 0) {

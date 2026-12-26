@@ -154,9 +154,18 @@ export const ForceKneeling: RuleDefinition = {
             }
             return status;
         });
+        /** Down already since the rule began: getting up is the player's doing, being put down the first time is not */
+        let held = false;
         ctx.interval(() => {
-            if (!ctx.isEnforced() || typeof Player === "undefined" || !Player.MemberNumber
-                || !ServerIsConnected || Player.IsKneeling()) {
+            if (!ctx.isEnforced()) {
+                held = false;
+                return;
+            }
+            if (typeof Player === "undefined" || !Player.MemberNumber || !ServerIsConnected) {
+                return;
+            }
+            if (Player.IsKneeling()) {
+                held = true;
                 return;
             }
             // Only correct what the player could correct themselves - a pose
@@ -177,8 +186,11 @@ export const ForceKneeling: RuleDefinition = {
             if (ServerPlayerIsInChatRoom()) {
                 ChatRoomCharacterUpdate(Player);
             }
-            ctx.trigger();
-            ctx.notify("A rule forces you back onto your knees.");
+            if (held) {
+                ctx.trigger();
+            }
+            ctx.notify(held ? "A rule forces you back onto your knees." : "A rule puts you on your knees.");
+            held = true;
         }, KNEEL_CHECK_MS);
     },
 };
@@ -303,11 +315,17 @@ export const ForcedPosition: RuleDefinition = {
             return status;
         });
 
+        /** The position the player is in already: leaving it is their doing, being put into it is not */
+        let held = "";
         ctx.interval(() => {
-            if (!ctx.isEnforced() || typeof Player === "undefined" || !Player.MemberNumber
-                || !ServerIsConnected) {
+            if (!ctx.isEnforced()) {
+                held = "";
                 return;
             }
+            if (typeof Player === "undefined" || !Player.MemberNumber || !ServerIsConnected) {
+                return;
+            }
+            const wanted = targets().join();
             let corrected = false;
             for (const pose of targets()) {
                 const category = POSE_CATEGORY[pose]!;
@@ -333,9 +351,12 @@ export const ForcedPosition: RuleDefinition = {
                 if (ServerPlayerIsInChatRoom()) {
                     ChatRoomCharacterUpdate(Player);
                 }
-                ctx.trigger();
-                ctx.notify("A rule forces you back into position.");
+                if (held === wanted) {
+                    ctx.trigger();
+                }
+                ctx.notify(held === wanted ? "A rule forces you back into position." : "A rule puts you into position.");
             }
+            held = wanted;
         }, POSITION_CHECK_MS);
     },
 };

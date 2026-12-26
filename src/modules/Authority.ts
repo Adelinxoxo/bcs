@@ -325,7 +325,7 @@ export default class Authority extends ModuleInstance {
             settings.push({
                 type: "checkbox",
                 name: `${def.id}.self`,
-                label: `... and I can do this to myself`,
+                label: `${def.label}, by myself`,
                 default: def.defaultSelf,
             });
         }

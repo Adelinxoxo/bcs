@@ -1,3 +1,4 @@
+import { placeName } from "@/utils/Places";
 import { ConditionData } from "@/system/conditions/Conditions";
 import { CurseSlotData } from "@/system/curses/CurseTypes";
 import { Role, RoleNames } from "@/system/Roles";
@@ -377,8 +378,8 @@ export function scanBCXMigration(rules: Rules, curses: Curses | undefined, api: 
                 kind: "curse",
                 group: group.Name as AssetGroupName,
                 label: info.asset === null
-                    ? `${group.Description} - cursed empty`
-                    : `${group.Description} - ${info.asset.Description}`,
+                    ? `${placeName(group.Name)} - cursed empty`
+                    : `${placeName(group.Name)} - ${info.asset.Description}`,
                 slot,
                 alreadyCursed: curses.getSlot(group.Name) !== undefined,
             });

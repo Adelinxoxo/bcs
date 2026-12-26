@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { placeName } from "@/utils/Places";
 import { computed, inject, ref } from "vue";
 import { BCS_KEY } from "@/ui/nav";
 import { isBodyGroup } from "@/modules/Curses";
@@ -61,7 +62,7 @@ const groups = computed(() => {
                 :title="slotState(group).hover"
                 @click="pick(group.Name)"
             >
-                <span class="block truncate font-semibold">{{ group.Description }}</span>
+                <span class="block truncate font-semibold">{{ placeName(group.Name) }}</span>
                 <span class="block truncate text-xs text-fg-dim">{{ slotState(group).hover }}</span>
             </button>
         </div>

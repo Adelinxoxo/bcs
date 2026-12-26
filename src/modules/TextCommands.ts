@@ -1,3 +1,4 @@
+import { placeName } from "@/utils/Places";
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig } from "@/system/module/ModuleTypes";
 import { BCS_APP_NAME, BCS_AUTHOR, BCS_VERSION, BCS_VERSION_ENDPOINT, PET_PART } from "@/system/Constants";
@@ -102,7 +103,7 @@ export default class TextCommands extends ModuleInstance {
                     return;
                 }
                 const lines = slots.map((slot) => {
-                    const label = curses.curseableGroups().find((g) => g.Name === slot.group)?.Description ?? slot.group;
+                    const label = placeName(slot.group);
                     const summary = slot.items.length === 0
                         ? "cursed empty"
                         : `${slot.items.length} allowed item${slot.items.length === 1 ? "" : "s"}`;

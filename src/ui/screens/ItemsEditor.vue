@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { placeName } from "@/utils/Places";
 import { computed, ref } from "vue";
 import { useBcsVersion } from "@/ui/composables";
 import type Bets from "@/modules/Bets";
@@ -15,7 +16,7 @@ const crafts = bets.crafts().sort(byName);
 const own = bets.inventory().sort(byName);
 /** The layers of one body part are all called the same in the game: "Mouth" three times. */
 const placeName = (group: string): string => {
-    const name = AssetGroupGet(Player.AssetFamily, group as AssetGroupItemName)?.Description ?? group;
+    const name = placeName(group);
     const layer = /\d$/.exec(group)?.[0];
     return layer && !name.endsWith(layer) ? `${name} ${layer}` : name;
 };

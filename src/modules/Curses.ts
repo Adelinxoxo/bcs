@@ -1,3 +1,4 @@
+import { placeName } from "@/utils/Places";
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig, PermissionDefinition } from "@/system/module/ModuleTypes";
 import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
@@ -436,7 +437,7 @@ export default class Curses extends ModuleInstance {
             return;
         }
 
-        const label = this.curseableGroups().find((g) => g.Name === group)?.Description ?? group;
+        const label = placeName(group);
         BCSNotifyPlayer(`${sender.Name} (#${senderNumber}) ${verb} your ${label}.`);
         this.ModuleManager.getModule<Logging>("logging")
             ?.log("curse", `${sender.Name} (#${senderNumber}) ${verb} ${label}`);
@@ -488,7 +489,7 @@ export default class Curses extends ModuleInstance {
         this.consecutiveRestores.delete(group);
         if (!this.bcxYieldNotified.has(group)) {
             this.bcxYieldNotified.add(group);
-            const label = this.curseableGroups().find((g) => g.Name === group)?.Description ?? group;
+            const label = placeName(group);
             BCSNotifyPlayer(`BCX also curses your ${label} - the BCS curse yields to it.`);
             this.ModuleManager.getModule<Logging>("logging")
                 ?.log("curse", `BCS curse on ${label} yields to a BCX curse on the same slot`);
@@ -573,7 +574,7 @@ export default class Curses extends ModuleInstance {
         const name = Player.Nickname || Player.Name;
         const possessive = ({ HeHim: "his", SheHer: "her" } as Record<string, string>)[Player.GetPronouns()] ?? "their";
         const slotName = (group: string): string =>
-            (this.curseableGroups().find((g) => g.Name === group)?.Description ?? group).toLocaleLowerCase();
+            placeName(group).toLocaleLowerCase();
 
         let text: string;
         if ([restores, removals, relocks].filter((list) => list.length > 0).length > 1) {
@@ -625,7 +626,7 @@ export default class Curses extends ModuleInstance {
 
         // Timer expiry ends the curse
         if (conditionsExpired(slot.conditions)) {
-            const label = this.curseableGroups().find((g) => g.Name === slot.group)?.Description ?? slot.group;
+            const label = placeName(slot.group);
             if (slot.conditions?.timerAction === "remove") {
                 this.removeCurse(slot.group);
                 BCSNotifyPlayer(`The curse on your ${label} has lifted.`);
@@ -710,7 +711,7 @@ export default class Curses extends ModuleInstance {
         if (failures > MAX_CONSECUTIVE_RESTORES) {
             this.suspendedUntil.set(slot.group, now + SUSPEND_MS);
             this.consecutiveRestores.delete(slot.group);
-            const groupName = this.curseableGroups().find((g) => g.Name === slot.group)?.Description ?? slot.group;
+            const groupName = placeName(slot.group);
             err(`Curse lock on ${slot.group} is not converging (something keeps rejecting the lock) - pausing enforcement for ${SUSPEND_MS / 1000}s`);
             BCSNotifyPlayer(`The lock on your cursed ${groupName} could not hold and is resting for a minute.`);
             return;
@@ -722,7 +723,7 @@ export default class Curses extends ModuleInstance {
         debug(`Curse relocked ${slot.group} with ${slot.lock}`);
         if (now - (this.lastNotify.get(slot.group) ?? 0) >= NOTIFY_COOLDOWN_MS) {
             this.lastNotify.set(slot.group, now);
-            const groupName = this.curseableGroups().find((g) => g.Name === slot.group)?.Description ?? slot.group;
+            const groupName = placeName(slot.group);
             BCSNotifyPlayer(`The lock on your cursed ${groupName} snapped shut again.`);
             this.Events.emit("curseTriggered", { group: slot.group, action: "relock" });
         }
@@ -776,7 +777,7 @@ export default class Curses extends ModuleInstance {
         if (failures > MAX_CONSECUTIVE_RESTORES) {
             this.suspendedUntil.set(slot.group, now + SUSPEND_MS);
             this.consecutiveRestores.delete(slot.group);
-            const groupName = this.curseableGroups().find((g) => g.Name === slot.group)?.Description ?? slot.group;
+            const groupName = placeName(slot.group);
             err(`Curse on ${slot.group} is not converging (something keeps rejecting the restore) - pausing enforcement for ${SUSPEND_MS / 1000}s`);
             BCSNotifyPlayer(`The curse on your ${groupName} could not hold and is resting for a minute.`);
             return;
@@ -830,7 +831,7 @@ export default class Curses extends ModuleInstance {
         const lastNotified = this.lastNotify.get(slot.group) ?? 0;
         if (now - lastNotified >= NOTIFY_COOLDOWN_MS) {
             this.lastNotify.set(slot.group, now);
-            const groupName = this.curseableGroups().find((g) => g.Name === slot.group)?.Description ?? slot.group;
+            const groupName = placeName(slot.group);
             BCSNotifyPlayer(`The curse on your ${groupName} reasserted itself.`);
             this.Events.emit("curseTriggered", { group: slot.group, action });
         }

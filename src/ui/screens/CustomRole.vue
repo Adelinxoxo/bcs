@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { placeName } from "@/utils/Places";
 import { computed, inject, ref } from "vue";
 import { NAV_KEY } from "@/ui/nav";
 import { useBcsVersion, useNow } from "@/ui/composables";
@@ -41,7 +42,7 @@ function scopeItemsFor(permissionId: string): ScopeItem[] | null {
         return core.ModuleManager.getModule<Rules>("rules")?.Definitions.map((d) => ({ id: d.id, label: d.name })) ?? null;
     }
     if (permissionId === "curses.edit") {
-        return core.ModuleManager.getModule<Curses>("curses")?.curseableGroups().map((g) => ({ id: g.Name as string, label: g.Description })) ?? null;
+        return core.ModuleManager.getModule<Curses>("curses")?.curseableGroups().map((g) => ({ id: g.Name as string, label: placeName(g.Name) })) ?? null;
     }
     if (permissionId === "commands.use") {
         return core.ModuleManager.getModule<Commands>("commands")?.Definitions.map((d) => ({ id: d.id, label: d.name })) ?? null;

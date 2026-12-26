@@ -73,8 +73,11 @@ function forcedSettingRule<T>(spec: ForcedSettingSpec<T>): RuleDefinition {
             // Whether the pin currently holds (in-memory; the snapshot itself
             // is persisted internal state so relog cannot lose the original)
             let applied = false;
+            /** The value the rule has already put in place */
+            let held: T | undefined;
             const restore = (): void => {
                 applied = false;
+                held = undefined;
                 // The persisted snapshot is the authority on whether there is
                 // anything to undo - after a relog `applied` starts false
                 // while the BC setting is still pinned, so gating on it left
@@ -115,8 +118,12 @@ function forcedSettingRule<T>(spec: ForcedSettingSpec<T>): RuleDefinition {
                 if (current !== wanted) {
                     spec.set(wanted);
                     preferenceSync();
-                    ctx.trigger();
+                    // Setting it the first time is the rule's doing, not the player's
+                    if (held === wanted) {
+                        ctx.trigger();
+                    }
                 }
+                held = wanted;
             }, SETTING_CHECK_MS);
         },
     };

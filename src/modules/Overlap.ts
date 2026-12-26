@@ -1,3 +1,4 @@
+import { placeName } from "@/utils/Places";
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig } from "@/system/module/ModuleTypes";
 import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
@@ -77,7 +78,7 @@ export default class Overlap extends ModuleInstance {
     private nameOf(kind: Kind, id: string): string {
         return (kind === "rules"
             ? this.ModuleManager.getModule<Rules>("rules")?.nameOfBCXTwin(id)
-            : AssetGroup.find((group) => group.Name === id)?.Description) ?? id;
+            : placeName(id)) ?? id;
     }
 
     private async switchInBCX(api: BCX_ModAPI, kind: Kind, ids: string[], active: boolean): Promise<void> {

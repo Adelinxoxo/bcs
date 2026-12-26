@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { placeName } from "@/utils/Places";
 import { computed, inject } from "vue";
 import { NAV_KEY } from "@/ui/nav";
 import { useBcsVersion } from "@/ui/composables";
@@ -38,7 +39,7 @@ const canEdit = computed(() => {
 });
 
 const groupLabel = computed(() =>
-    curses.curseableGroups().find((g) => g.Name === props.group)?.Description ?? props.group);
+    placeName(props.group));
 
 const groupDef = computed(() => AssetGroup.find((g) => g.Name === props.group));
 /** Body slots: no padlocks, no catalog picks, and mandatory ones can never be empty. */
@@ -81,10 +82,8 @@ function addFromCatalog(): void {
         title: `Add item - ${groupLabel.value}`,
         props: {
             group: props.group as AssetGroupName,
-            note: "Click an item to allow it under this curse. Catalog picks are loose: any color "
-                + "or configuration of the item passes. For an exact captured state (color, type, "
-                + "crafting), wear and configure the item, then use 'Allow currently worn item' "
-                + "instead and keep it strict.",
+            note: "Click an item to allow it here, in any colour and setting. If it has to be exactly one "
+                + "version, put it on them first and use \"Allow what is worn now\".",
             pick: (asset: string) => {
                 access.addCatalogItem(props.group, asset);
                 touch();

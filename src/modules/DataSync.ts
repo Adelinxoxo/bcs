@@ -296,9 +296,12 @@ export default class DataSync extends ModuleInstance {
             : setting.type === "members" ? membersValue(value)
                 : value;
         module.setSetting(setting.name, sanitized);
-        BCSNotifyPlayer(`${sender.Name} (#${senderNumber}) changed your ${module.Config.MenuString || module.Config.Name} setting "${setting.label}".`);
+        const change = `"${setting.label}" ${typeof sanitized === "boolean" ? `${sanitized ? "on" : "off"}`
+            : typeof sanitized === "string" && sanitized !== "" ? `to ${sanitized}` : ""}`.trim();
+        const verb = typeof sanitized === "boolean" ? "switched" : "changed";
+        BCSNotifyPlayer(`${sender.Name} (#${senderNumber}) ${verb} ${change} in your ${module.Config.MenuString || module.Config.Name}.`);
         this.ModuleManager.getModule<Logging>("logging")
-            ?.log("authority", `${sender.Name} (#${senderNumber}) changed ${module.Config.Name} setting "${setting.label}"`);
+            ?.log("authority", `${sender.Name} (#${senderNumber}) ${verb} ${change} (${module.Config.MenuString || module.Config.Name})`);
         SendBCSMessage({ message: "SettingCommandResult", ok: true }, senderNumber);
         // Public modules refresh mirrors via the change broadcast; private
         // ones push their fresh settings view to the editor directly
