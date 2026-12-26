@@ -138,7 +138,7 @@ function flipAsk(): void {
                 </div>
                 <button class="rounded-md bg-surface px-3 py-1 hover:bg-surface-hover" style="border: 1px solid var(--bcs-border);" @click="letOff(debt, from)">Let them off</button>
             </div>
-            <p class="text-sm text-fg-dim">Restraints you won also stay off when you take them off by hand. People show up here while they are in the room with you.</p>
+            <p class="text-sm text-fg-dim">Restraints also stay off when you or anyone else but the loser takes them off by hand. People show up here while they are in the room with you.</p>
         </section>
 
         <section class="flex flex-col gap-2">
@@ -148,6 +148,7 @@ function flipAsk(): void {
             </div>
             <h2 class="text-lg font-semibold">{{ local ? "What you lost" : "What they lost" }}</h2>
             <p v-if="debts.length === 0" class="text-fg-dim">Nothing right now.</p>
+            <p v-else-if="local" class="text-sm text-fg-dim">Others can take lost restraints off you, and then they stay off. What you lost to your owner, or to the one person who controls you, only they can take off.</p>
             <div
                 v-for="debt in debts"
                 :key="debt.id"

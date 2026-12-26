@@ -443,61 +443,75 @@ const ownerChanges = (by: number, change: () => void): void => {
     runHook("ChatRoomSyncItem", [{ Source: by }], change);
 };
 
-test("what the owner takes off by hand stays off, what others take off comes back", async () => {
-    await sitDown();
-    await put(set(ME));
-    await play(false);
-    later(SHOW_MS);
-    bets.tick();
-    assert.equal(worn.size, 2);
-    ownerChanges(50, () => worn.delete("ItemArms"));
-    assert.equal(bets.Debts[0]!.items.length, 2);
-    worn.set("ItemArms", { Asset: { Name: "Rope", Group: { Name: "ItemArms" } } });
-    ownerChanges(OWNER, () => worn.delete("ItemArms"));
-    assert.deepEqual(bets.Debts[0]!.items.map((item) => item.group), ["ItemMouth"]);
-    ownerChanges(OWNER, () => worn.delete("ItemMouth"));
-    assert.equal(bets.Debts.length, 0);
-    bets.tick();
-    assert.equal(worn.size, 0);
-});
-
-test("what the winner takes off by hand is no longer owed, also without an end", async () => {
-    await sitDown();
-    await put(set(ME, { minutes: 0 }));
-    await play(false);
-    later(SHOW_MS);
-    bets.tick();
-    // The player pulls it off themselves: back on
-    worn.delete("ItemMouth");
+const chat = (): string[] => (g.__chat as string[] | undefined) ?? [];
+/** Lets enough real time pass for a lost item to go back on. */
+const muchLater = (ms = 10_000): void => {
     const real = Date.now;
-    const late = real() + 10_000;
+    const late = real() + ms;
     Date.now = () => late;
     bets.tick();
     Date.now = real;
-    assert.equal(worn.has("ItemMouth"), true);
-    assert.equal(bets.Debts[0]!.items.length, 2);
-    ownerChanges(STRANGER, () => worn.delete("ItemMouth"));
-    assert.deepEqual(bets.Debts[0]!.items.map((item) => item.group), ["ItemArms"]);
-    // Somebody else alone controls the player: then winning gives no way in
-    const sole = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(authority), "SoleControl")!;
-    Object.defineProperty(authority, "SoleControl", { configurable: true, get: () => 77 });
-    ownerChanges(STRANGER, () => worn.delete("ItemArms"));
-    assert.equal(bets.Debts.length, 1);
-    Object.defineProperty(authority, "SoleControl", { ...sole, configurable: true });
-    worn.set("ItemArms", { Asset: { Name: "Rope", Group: { Name: "ItemArms" } } });
-    ownerChanges(STRANGER, () => worn.delete("ItemArms"));
-    assert.equal(bets.Debts.length, 0);
-});
-
-test("the winner of one bet does not end what was lost to somebody else", async () => {
+};
+async function lost(edit: TableEdit): Promise<void> {
+    g.__chat = [];
+    g.ChatRoomSendLocal = (html: string) => { chat().push(html); };
+    // Nothing owed yet at login, so nothing to be reminded of
+    bets.tick();
     await sitDown();
-    await put(set(ME));
+    await put(edit);
     await play(false);
     later(SHOW_MS);
     bets.tick();
-    (bets.Debts[0] as { winner: number }).winner = 50;
-    ownerChanges(STRANGER, () => worn.delete("ItemArms"));
+}
+
+test("anyone but the player takes a lost item off for good; the player learns why it goes back on", async () => {
+    await lost(set(ME, { minutes: 0 }));
+    assert.equal(worn.size, 2);
+    worn.delete("ItemMouth");
+    muchLater();
+    assert.equal(worn.has("ItemMouth"), true);
+    assert.match(chat().at(-1)!, /My gag.*lost it in a bet to M\d+.*Anyone else in the room can take it off you.*yourself under Bets in BCS in \d days/);
+    ownerChanges(77, () => worn.delete("ItemMouth"));
+    assert.deepEqual(bets.Debts[0]!.items.map((item) => item.group), ["ItemArms"]);
+    ownerChanges(OWNER, () => worn.delete("ItemArms"));
+    assert.equal(bets.Debts.length, 0);
+    muchLater();
+    assert.equal(worn.size, 0);
+});
+
+test("what the owner or the one in sole control won, only they take off, and others are told why", async () => {
+    await lost(set(ME));
+    const nosy = character(77);
+    (g.ChatRoomCharacter as Character[]).push(nosy);
+    (bets.Debts[0] as { winner: number }).winner = OWNER;
+    ownerChanges(77, () => worn.delete("ItemArms"));
     assert.equal(bets.Debts[0]!.items.length, 2);
+    assert.equal(roomHeard("goes back on"), true);
+    muchLater();
+    assert.equal(worn.has("ItemArms"), true);
+    const sole = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(authority), "SoleControl")!;
+    Object.defineProperty(authority, "SoleControl", { configurable: true, get: () => STRANGER });
+    (bets.Debts[0] as { winner: number }).winner = STRANGER;
+    ownerChanges(77, () => worn.delete("ItemArms"));
+    assert.equal(bets.Debts[0]!.items.length, 2);
+    worn.set("ItemArms", { Asset: { Name: "Rope", Group: { Name: "ItemArms" } } });
+    ownerChanges(STRANGER, () => worn.delete("ItemArms"));
+    assert.equal(bets.Debts[0]!.items.length, 1);
+    Object.defineProperty(authority, "SoleControl", { ...sole, configurable: true });
+});
+
+test("a lost rule says where it comes from, and the player is reminded once after login", async () => {
+    await lost(rule(ME, 0));
+    bets.explainRule(TALK);
+    assert.match(chat().at(-1)!, /is on because you lost a bet to/);
+    const said = chat().length;
+    bets.explainRule(TALK);
+    bets.explainRule(SUMMON);
+    assert.equal(chat().length, said, "not with every try, and only for lost rules");
+    (bets as unknown as { reminded: boolean }).reminded = false;
+    bets.tick();
+    bets.tick();
+    assert.equal(chat().filter((line) => line.includes("You still have a lost bet")).length, 1);
 });
 
 test("an owner who takes the cursed piece off in time breaks the curse", async () => {

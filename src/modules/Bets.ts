@@ -8,7 +8,7 @@ import { getChatroomCharacter } from "@/utils/BCSCharacter";
 import type { BCSCharacter } from "@/utils/BCSCharacter";
 import { jsonClone } from "@/utils/BCUtils";
 import { hex, sha256 } from "@/utils/Crypto";
-import { DAY, MINUTE } from "@/utils/Duration";
+import { DAY, MINUTE, duration } from "@/utils/Duration";
 import { curseSleeps, hasOwnCurse, looksCursed } from "@/system/bets/Lscg";
 import { LONGEST, MAX_STAKES, cleanItems, cleanStake, howLong, stakeText, timeText, timeWon, toss } from "@/system/bets/BetTypes";
 import type { Game, Outcome, RestraintSet, SetItem, Stake } from "@/system/bets/BetTypes";
@@ -25,6 +25,8 @@ import type { CurseSlotData } from "@/system/curses/CurseTypes";
 import type { RuleStateData } from "@/system/rules/RuleTypes";
 
 const TICK_MS = 1500;
+/** Why something is still on is said at most this often. */
+const EXPLAIN_AGAIN = 10 * MINUTE;
 /** The question on the other side closes after 2 minutes; a little slack on top. */
 const ASKING_LASTS = 150_000;
 /** Longer than this for the last two messages means the other side is gone. */
@@ -761,26 +763,86 @@ export default class Bets extends ModuleInstance {
         return this.authority.isOwner(member) || (debt.winner === member && (sole === null || sole === member));
     }
 
+    /** Whether only the winner (and the owner) can take it off: when they own the player, or alone control them. */
+    private keptByWinner(debt: Debt): boolean {
+        return this.authority.isOwner(debt.winner) || this.authority.SoleControl === debt.winner;
+    }
+
     /**
-     * What the owner takes off by hand stays off, and what its winner takes off is no longer owed.
-     * A cursed piece takes its sleeping curse along.
+     * Whatever anybody but the player takes off by hand is no longer owed: the
+     * winner may never be seen again. A cursed piece takes its sleeping curse along.
      */
     private takenOff(items: SetItem[], by: number): void {
-        const mine = this.Debts.filter((debt) => this.mayEnd(debt, by));
-        items = items.filter((item) => mine.some((debt) => debt.items.includes(item)));
+        const debtOf = (item: SetItem): Debt => this.Debts.find((debt) => debt.items.includes(item))!;
+        const kept = items.filter((item) => this.keptByWinner(debtOf(item)) && !this.mayEnd(debtOf(item), by));
+        if (kept.length > 0) {
+            this.explainTo(by, kept[0]!, debtOf(kept[0]!));
+        }
+        items = items.filter((item) => !kept.includes(item));
         if (items.length === 0) {
             return;
         }
-        const groups = new Set(items.map((item) => item.group));
-        this.Data.debts = this.Debts.map((debt) => (!mine.includes(debt) ? debt : {
-            ...debt,
-            items: debt.cursed && !debt.sprung && groups.has(debt.cursed) ? [] : debt.items.filter((item) => !groups.has(item.group)),
-        })).filter((debt) => debt.items.length > 0 || Object.keys(debt.rules).length > 0);
-        const who = this.authority.isOwner(by) ? "Your owner" : mine.find((debt) => debt.items.includes(items[0]!))!.winnerName;
+        const who = this.authority.isOwner(by) ? "Your owner" : getChatroomCharacter(by)?.Nickname ?? `#${by}`;
         const text = `${who} took off what you had lost in a bet: ${items.map((item) => item.name).join(", ")}. It stays off.`;
+        this.Data.debts = this.Debts.map((debt) => {
+            const off = debt.items.filter((item) => items.includes(item));
+            const broken = !debt.sprung && off.some((item) => item.group === debt.cursed);
+            return off.length === 0 ? debt : { ...debt, items: broken ? [] : debt.items.filter((item) => !off.includes(item)) };
+        }).filter((debt) => debt.items.length > 0 || Object.keys(debt.rules).length > 0);
         BCSNotifyPlayer(text);
         this.record(text);
         this.changed();
+    }
+
+    /** When each explanation was last given, so it does not come with every try. */
+    private readonly explained = new Map<string, number>();
+    private explainNow(what: string): boolean {
+        const now = Date.now();
+        if (now - (this.explained.get(what) ?? -Infinity) < EXPLAIN_AGAIN) {
+            return false;
+        }
+        this.explained.set(what, now);
+        return true;
+    }
+
+    /** Tells somebody who took it off in vain why it goes back on; they may not have BCS. */
+    private explainTo(member: number, item: SetItem, debt: Debt): void {
+        const them = ChatRoomCharacter.find((c) => c.MemberNumber === member);
+        if (them && this.explainNow(`${member}:${debt.id}`)) {
+            SendAction(`"${item.name}" goes back on: ${Player.Nickname || Player.Name} lost it in a bet to ${debt.winnerName}, who decides when it comes off.`, them);
+        }
+    }
+
+    /** How the player gets out of this debt. */
+    private howItEnds(debt: Debt): string {
+        if (debt.until !== null) {
+            return `It is over in ${timeText(debt.until - clubTime())}.`;
+        }
+        const opens = this.ownWayOut(debt);
+        return `You can end it yourself under Bets in BCS${opens === null ? "" : ` in ${duration(opens - clubTime())}`}.`;
+    }
+
+    /** A lost rule got in the player's way: say where it comes from, now and then. */
+    explainRule(id: string): void {
+        const debt = this.Debts.find((d) => id in d.rules);
+        if (debt && this.explainNow(id)) {
+            BCSNotifyPlayer(`The rule "${this.rules.getDefinition(id)?.name ?? id}" is on because you lost a bet to ${debt.winnerName}. ${this.howItEnds(debt)}`);
+        }
+    }
+
+    private reminded = false;
+    /** After logging in: what the player still owes, in case they forgot. */
+    private remind(): void {
+        if (this.reminded || !ServerPlayerIsInChatRoom()) {
+            return;
+        }
+        this.reminded = true;
+        for (const debt of this.Debts.slice(0, 5)) {
+            BCSNotifyPlayer(`You still have a lost bet with ${debt.winnerName}: ${debt.text}. ${this.howItEnds(debt)}`);
+        }
+        if (this.Debts.length > 5) {
+            BCSNotifyPlayer(`${this.Debts.length - 5} more are listed under Bets in BCS.`);
+        }
     }
 
     /** The owner takes the player out of everything: the table and all that was lost. */
@@ -1002,6 +1064,7 @@ export default class Bets extends ModuleInstance {
             }
             const worn = InventoryGet(Player, group);
             if (worn?.Asset.Name === piece.asset && !piece.once) {
+                this.putOnBefore.add(piece);
                 state.row = 0;
                 continue;
             }
@@ -1027,8 +1090,9 @@ export default class Bets extends ModuleInstance {
                 this.paidOnce(piece);
             } else if (cameOff) {
                 const debt = this.Debts.find((d) => d.items.includes(piece))!;
-                BCSNotifyPlayer(`"${piece.name}" stays on: you lost it to ${debt.winnerName}. `
-                    + "They can take it off you, or let you off under Bets in BCS.");
+                const who = this.keptByWinner(debt) ? `Only ${debt.winnerName}${this.authority.isOwner(debt.winner) ? "" : " or your owner"}` : "Anyone else in the room";
+                BCSNotifyPlayer(`"${piece.name}" goes back on because you lost it in a bet to ${debt.winnerName}. `
+                    + `${who} can take it off you. ${this.howItEnds(debt)}`);
             }
         }
         this.refreshLooks();
@@ -1243,6 +1307,7 @@ export default class Bets extends ModuleInstance {
                 this.endDebt(debt.id, `What you lost to ${debt.winnerName} is over: ${debt.text}.`);
             }
         }
+        this.remind();
         this.springCurses();
         this.holdRestraints();
     }
@@ -1252,7 +1317,7 @@ export default class Bets extends ModuleInstance {
             this.addHook(name, 0, (args, next) => {
                 const data = args[0] as { Source?: number; SourceMemberNumber?: number } | undefined;
                 const from = data?.Source ?? data?.SourceMemberNumber;
-                if (typeof from !== "number" || from === this.me || !this.Debts.some((debt) => this.mayEnd(debt, from))) {
+                if (typeof from !== "number" || from === this.me || this.Debts.length === 0) {
                     return next(args);
                 }
                 const held = this.heldNow();

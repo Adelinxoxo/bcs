@@ -8,9 +8,10 @@ export const CHANGES: VersionNotes[] = [
     {
         version: "0.1.1",
         changes: [
-            "Bets: restraints you won stay off when you take them off by hand",
+            "Bets: anyone but the loser can take lost restraints off by hand, and they stay off (what an owner won, only the owner can)",
             "Bets: \"What you won\" lists what people in the room owe you, with a button to let them off",
-            "Bets: when a lost restraint goes back on, BCS says why and who can end it",
+            "Bets: when a lost restraint goes back on or a lost rule stops you, BCS says it comes from a bet and how it ends",
+            "Bets: after logging in you are reminded of what you still owe",
         ],
     },
     {

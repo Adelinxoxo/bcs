@@ -857,6 +857,7 @@ export default class Rules extends ModuleInstance {
     private reportTrigger(rule: string, type: "trigger" | "triggerAttempt", target: number | null): void {
         debug(`Rule ${type}: ${rule}`, target === null ? "" : `target #${target}`);
         this.Events.emit("ruleTriggered", { rule, type, target });
+        this.bets?.explainRule(rule);
     }
 
     /** So whoever is in charge can see what the player changed while they were away. */

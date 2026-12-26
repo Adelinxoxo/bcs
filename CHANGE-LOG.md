@@ -2,9 +2,9 @@
 
 ## 0.1.1
 
-- Bets: what the winner takes off by hand is no longer owed (before, only the owner could do that, and it went straight back on)
+- Bets: what anyone but the loser takes off by hand is no longer owed, so nobody is stuck when the winner never comes back. What the owner or the one person in sole control won, only they (and the owner) take off; others who try are told why it goes back on
 - Bets: "What you won" on the player's own page lists what people in the room owe them, with "Let them off"
-- Bets: a lost restraint that goes back on says why, and who can end it
+- Bets: a lost restraint that goes back on and a lost rule that steps in say which bet they come from and how it ends; what is still owed is listed once after login
 - The category in /bcs log is escaped too
 
 ## 0.1.0
