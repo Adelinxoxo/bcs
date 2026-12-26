@@ -4,7 +4,7 @@ An add-on for the web game *Bondage Club*: rules, curses, bets, roles and ready-
 
 **[Install BCS](https://adelinxoxo.github.io/bcs/)** (beta)
 
-BCS is based on [BC+](https://github.com/Seles84/bc-plus) by Seles84 (MIT license, see `LICENSE`). It keeps its own save under `BCS`; an existing BC+ setup can be copied over on first start and is never changed. Do not run both at once.
+BCS is made by **Adelin** and based on [BC+](https://github.com/Seles84/bc-plus) by Seles84 (MIT license, see `LICENSE`). It keeps its own save under `BCS`; an existing BC+ setup can be copied over on first start and is never changed. Do not run both at once.
 
 The pet part is switched off for now (`PET_PART` in `src/system/Constants.ts`). Its code goes back to [MPA (Maya's Petplay Additions)](https://github.com/MayaTheFoxy/MPA) by Maya, whose ideas BC+ built on, with thanks.
 
