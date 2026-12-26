@@ -17,6 +17,7 @@ interface HookedFunction {
 export default class SDK {
     private readonly modAPI: ModSDKModAPI;
     private hooks: HookedFunction[] = [];
+    private bcxListeners: (() => void)[] = [];
 
     constructor() {
         this.modAPI = bcModSdk.registerMod({
@@ -70,6 +71,16 @@ export default class SDK {
      */
     patchFunction(target: string, patches: Record<string, string>): void {
         this.modAPI.patchFunction(target, patches);
+    }
+
+    /** Listens to BCX until BCS stops; returns whether BCX was there to listen to. */
+    onBCX<K extends keyof BCX_Events>(event: K, listener: (data: BCX_Events[K]) => void): boolean {
+        const api = this.bcxAPI();
+        if (!api) {
+            return false;
+        }
+        this.bcxListeners.push(api.on(event, listener));
+        return true;
     }
 
     /** Resolves once the player has logged in and their character data is available. */
@@ -131,7 +142,9 @@ export default class SDK {
         }
     }
 
+    /** Takes BCS out of the game and out of BCX. */
     unload(): void {
+        this.bcxListeners.splice(0).forEach((stop) => stop());
         this.hooks.forEach((h) => h.removeHook());
         this.hooks = [];
         this.modAPI.unload();

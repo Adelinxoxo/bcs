@@ -206,7 +206,7 @@ export default class Logging extends ModuleInstance {
         if (!this.bcxSubscribed) {
             try {
                 const bcxAPI = this.SDK.bcxAPI();
-                bcxAPI?.on("ruleTrigger", (data) => {
+                this.bcxSubscribed = this.SDK.onBCX("ruleTrigger", (data) => {
                     // Mirror BCX's own behavior-log gate: skip triggers BCX itself
                     // would not record. Its setting-enforcement rules (loggable:
                     // false, no log text) fire this event every time they snap a
@@ -233,7 +233,6 @@ export default class Logging extends ModuleInstance {
                     }
                     this.log("rule", `BCX rule "${name}" ${data.triggerType === "triggerAttempt" ? "blocked an action" : "was violated"}`);
                 });
-                this.bcxSubscribed = bcxAPI !== undefined && bcxAPI !== null;
             } catch (e) {
                 warn("Could not subscribe to BCX rule triggers:", e);
             }

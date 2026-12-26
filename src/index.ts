@@ -63,7 +63,8 @@ export class BCS {
     /** Takes everything out of the game again. */
     stop(): void {
         this.moduleManager.unload();
-        this.sdk.API.unload();
+        this.sdk.unload();
+        this.storage.close();
         delete window.BCS;
     }
 

@@ -509,9 +509,7 @@ export default class Curses extends ModuleInstance {
             return;
         }
         try {
-            const bcxAPI = this.SDK.bcxAPI();
-            bcxAPI?.on("curseTrigger", (data) => this.onBCXCurseTrigger(data.group));
-            this.bcxSubscribed = bcxAPI !== undefined && bcxAPI !== null;
+            this.bcxSubscribed = this.SDK.onBCX("curseTrigger", (data) => this.onBCXCurseTrigger(data.group));
         } catch (e) {
             debug("Could not subscribe to BCX curse triggers:", e);
         }

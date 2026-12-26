@@ -36,10 +36,12 @@ export default class StorageManager {
     private saveFile: SaveFile | null = null;
     private proxiedSaveFile: SaveFile | null = null;
     private readonly proxyCache = new WeakMap<object, object>();
+    /** What a proxy stands for, so that moving entries around never wraps them twice. */
+    private readonly behindProxy = new WeakMap<object, object>();
     private storageLocation: StorageType = StorageType.ExtensionSettings;
     private isApplying = false;
     private syncTimer: ReturnType<typeof setTimeout> | null = null;
-    /** After a wipe, nothing may write again until BCS restarts - a pending debounced sync would resurrect the data. */
+    /** After a wipe or a stop, nothing may write again until BCS restarts - a pending debounced sync would resurrect the data. */
     private wiped = false;
 
     /** What someone did to the save of a player under control since the last start, or null. */
@@ -286,6 +288,11 @@ export default class StorageManager {
         this.wiped = true;
     }
 
+    /** Nothing is written any more: whatever runs next has its own copy of the save. */
+    close(): void {
+        this.wiped = true;
+    }
+
     getLocalStorageName(backup: boolean): string {
         return backup
             ? `${BCS_STORAGE}_${Player.MemberNumber}_Backup`
@@ -378,7 +385,8 @@ export default class StorageManager {
                     : value;
             },
             set: (target, prop, value, receiver) => {
-                const ok = Reflect.set(target, prop, value, receiver);
+                const plain: unknown = value !== null && typeof value === "object" ? this.behindProxy.get(value) ?? value : value;
+                const ok = Reflect.set(target, prop, plain, receiver);
                 this.scheduleSync();
                 return ok;
             },
@@ -396,6 +404,7 @@ export default class StorageManager {
 
         const proxied = new Proxy(obj, handler);
         this.proxyCache.set(obj, proxied);
+        this.behindProxy.set(proxied, obj);
         return proxied;
     }
 
