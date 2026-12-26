@@ -1,6 +1,13 @@
 # BCS change log
 
-## 0.1.0 (in development)
+## 0.1.1
+
+- Bets: what the winner takes off by hand is no longer owed (before, only the owner could do that, and it went straight back on)
+- Bets: "What you won" on the player's own page lists what people in the room owe them, with "Let them off"
+- Bets: a lost restraint that goes back on says why, and who can end it
+- The category in /bcs log is escaped too
+
+## 0.1.0
 
 - New name, look and save; BC+ data can be copied over once
 - The owner is never locked out and can lock single rules

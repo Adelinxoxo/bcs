@@ -636,6 +636,12 @@ export default class Bets extends ModuleInstance {
         return this.Data.debts as Debt[];
     }
 
+    /** What people in this room lost to the player. */
+    owedToMe(): { from: BCSCharacter; debt: DebtInfo }[] {
+        return this.candidates().flatMap((from) => this.remoteDebts(from)
+            .filter((debt) => debt.winner === this.me).map((debt) => ({ from, debt })));
+    }
+
     /** Debts of somebody else, as they show them. */
     remoteDebts(character: BCSCharacter): DebtInfo[] {
         const raw = character.BCSData?.["bets"]?.["debts"];
@@ -749,17 +755,29 @@ export default class Bets extends ModuleInstance {
             .filter((item) => this.pieceFor(item.group) === item && InventoryGet(Player, item.group)?.Asset.Name === item.asset);
     }
 
-    /** What the owner takes off by hand stays off; a cursed piece takes its sleeping curse along. */
-    private ownerTookOff(items: SetItem[]): void {
+    /** Whether this person may end the debt: the owner always, its winner unless somebody else alone controls the player. */
+    private mayEnd(debt: Debt, member: number): boolean {
+        const sole = this.authority.SoleControl;
+        return this.authority.isOwner(member) || (debt.winner === member && (sole === null || sole === member));
+    }
+
+    /**
+     * What the owner takes off by hand stays off, and what its winner takes off is no longer owed.
+     * A cursed piece takes its sleeping curse along.
+     */
+    private takenOff(items: SetItem[], by: number): void {
+        const mine = this.Debts.filter((debt) => this.mayEnd(debt, by));
+        items = items.filter((item) => mine.some((debt) => debt.items.includes(item)));
         if (items.length === 0) {
             return;
         }
         const groups = new Set(items.map((item) => item.group));
-        this.Data.debts = this.Debts.map((debt) => ({
+        this.Data.debts = this.Debts.map((debt) => (!mine.includes(debt) ? debt : {
             ...debt,
             items: debt.cursed && !debt.sprung && groups.has(debt.cursed) ? [] : debt.items.filter((item) => !groups.has(item.group)),
         })).filter((debt) => debt.items.length > 0 || Object.keys(debt.rules).length > 0);
-        const text = `Your owner took off what you had lost in a bet: ${items.map((item) => item.name).join(", ")}. It stays off.`;
+        const who = this.authority.isOwner(by) ? "Your owner" : mine.find((debt) => debt.items.includes(items[0]!))!.winnerName;
+        const text = `${who} took off what you had lost in a bet: ${items.map((item) => item.name).join(", ")}. It stays off.`;
         BCSNotifyPlayer(text);
         this.record(text);
         this.changed();
@@ -895,6 +913,8 @@ export default class Bets extends ModuleInstance {
     // --- Restraints ---
 
     private dirty = false;
+    /** Pieces that were on already: when one has to go on again, the player learns why. */
+    private readonly putOnBefore = new WeakSet<SetItem>();
     private readonly restores = new Map<string, { at: number; row: number; restUntil: number }>();
 
     private blocked(item: SetItem): boolean {
@@ -998,8 +1018,17 @@ export default class Bets extends ModuleInstance {
                 warn(`The lost item on ${group} does not hold, trying again in a minute`);
                 continue;
             }
-            if (this.putOn(piece) && piece.once) {
+            const cameOff = this.putOnBefore.has(piece);
+            this.putOnBefore.add(piece);
+            if (!this.putOn(piece)) {
+                continue;
+            }
+            if (piece.once) {
                 this.paidOnce(piece);
+            } else if (cameOff) {
+                const debt = this.Debts.find((d) => d.items.includes(piece))!;
+                BCSNotifyPlayer(`"${piece.name}" stays on: you lost it to ${debt.winnerName}. `
+                    + "They can take it off you, or let you off under Bets in BCS.");
             }
         }
         this.refreshLooks();
@@ -1129,8 +1158,7 @@ export default class Bets extends ModuleInstance {
             this.collared(sender, member);
         } else if (content.action === "letOff") {
             const debt = this.Debts.find((d) => d.id === content.debt);
-            const sole = this.authority.SoleControl;
-            if (debt && (this.authority.isOwner(member) || (debt.winner === member && (sole === null || sole === member)))) {
+            if (debt && this.mayEnd(debt, member)) {
                 this.endDebt(debt.id, `${sender.Nickname || sender.Name} let you off: ${debt.text}.`);
             }
         } else if (content.action === "stopAll") {
@@ -1224,12 +1252,12 @@ export default class Bets extends ModuleInstance {
             this.addHook(name, 0, (args, next) => {
                 const data = args[0] as { Source?: number; SourceMemberNumber?: number } | undefined;
                 const from = data?.Source ?? data?.SourceMemberNumber;
-                if (typeof from !== "number" || from === this.me || this.Debts.length === 0 || !this.authority.isOwner(from)) {
+                if (typeof from !== "number" || from === this.me || !this.Debts.some((debt) => this.mayEnd(debt, from))) {
                     return next(args);
                 }
                 const held = this.heldNow();
                 const result = next(args);
-                this.ownerTookOff(held.filter((item) => !this.heldNow().includes(item)));
+                this.takenOff(held.filter((item) => !this.heldNow().includes(item)), from);
                 return result;
             });
         }

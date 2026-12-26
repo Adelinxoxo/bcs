@@ -10,6 +10,7 @@ import { duration } from "@/utils/Duration";
 import type Authority from "@/modules/Authority";
 import type Bets from "@/modules/Bets";
 import type { DebtInfo } from "@/modules/Bets";
+import type { BCSCharacter } from "@/utils/BCSCharacter";
 
 const props = defineProps<{ member?: number }>();
 const me = Player.MemberNumber;
@@ -52,11 +53,17 @@ function until(debt: DebtInfo): string {
 }
 /** Their winner and their owner can end it any time. */
 const mayLetOff = (debt: DebtInfo): boolean => character !== null && (debt.winner === Player.MemberNumber || authority.isOwnerOf(character));
-async function letOff(debt: DebtInfo): Promise<void> {
-    if (character && await modalConfirm(`Let ${character.Nickname} off?\n\n${debt.text}`)) {
-        bets.letOff(character, debt.id);
+async function letOff(debt: DebtInfo, from: BCSCharacter | null = character): Promise<void> {
+    if (from && await modalConfirm(`Let ${from.Nickname} off?\n\n${debt.text}`)) {
+        bets.letOff(from, debt.id);
     }
 }
+/** What people in this room owe the player. */
+const won = computed(() => {
+    version.value;
+    now.value;
+    return local ? bets.owedToMe() : [];
+});
 const playing = computed(() => {
     version.value;
     return character && bets.remoteTable(character);
@@ -115,6 +122,23 @@ function flipAsk(): void {
                 <input type="checkbox" role="switch" :checked="asks" @change="flipAsk()">
                 <span>Others may ask me for a bet</span>
             </label>
+        </section>
+
+        <section v-if="won.length > 0" class="flex flex-col gap-2">
+            <h2 class="text-lg font-semibold">What you won</h2>
+            <div
+                v-for="{ from, debt } in won"
+                :key="debt.id"
+                class="flex flex-wrap items-center gap-x-4 gap-y-1 py-2"
+                style="border-bottom: 1px solid var(--bcs-border);"
+            >
+                <div class="min-w-0 flex-1">
+                    <p class="first-letter:uppercase">{{ debt.text }}</p>
+                    <p class="text-sm text-fg-dim">From {{ from.Nickname }}, {{ until(debt) }}</p>
+                </div>
+                <button class="rounded-md bg-surface px-3 py-1 hover:bg-surface-hover" style="border: 1px solid var(--bcs-border);" @click="letOff(debt, from)">Let them off</button>
+            </div>
+            <p class="text-sm text-fg-dim">Restraints you won also stay off when you take them off by hand. People show up here while they are in the room with you.</p>
         </section>
 
         <section class="flex flex-col gap-2">

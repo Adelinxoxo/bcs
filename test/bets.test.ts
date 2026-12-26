@@ -461,6 +461,45 @@ test("what the owner takes off by hand stays off, what others take off comes bac
     assert.equal(worn.size, 0);
 });
 
+test("what the winner takes off by hand is no longer owed, also without an end", async () => {
+    await sitDown();
+    await put(set(ME, { minutes: 0 }));
+    await play(false);
+    later(SHOW_MS);
+    bets.tick();
+    // The player pulls it off themselves: back on
+    worn.delete("ItemMouth");
+    const real = Date.now;
+    const late = real() + 10_000;
+    Date.now = () => late;
+    bets.tick();
+    Date.now = real;
+    assert.equal(worn.has("ItemMouth"), true);
+    assert.equal(bets.Debts[0]!.items.length, 2);
+    ownerChanges(STRANGER, () => worn.delete("ItemMouth"));
+    assert.deepEqual(bets.Debts[0]!.items.map((item) => item.group), ["ItemArms"]);
+    // Somebody else alone controls the player: then winning gives no way in
+    const sole = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(authority), "SoleControl")!;
+    Object.defineProperty(authority, "SoleControl", { configurable: true, get: () => 77 });
+    ownerChanges(STRANGER, () => worn.delete("ItemArms"));
+    assert.equal(bets.Debts.length, 1);
+    Object.defineProperty(authority, "SoleControl", { ...sole, configurable: true });
+    worn.set("ItemArms", { Asset: { Name: "Rope", Group: { Name: "ItemArms" } } });
+    ownerChanges(STRANGER, () => worn.delete("ItemArms"));
+    assert.equal(bets.Debts.length, 0);
+});
+
+test("the winner of one bet does not end what was lost to somebody else", async () => {
+    await sitDown();
+    await put(set(ME));
+    await play(false);
+    later(SHOW_MS);
+    bets.tick();
+    (bets.Debts[0] as { winner: number }).winner = 50;
+    ownerChanges(STRANGER, () => worn.delete("ItemArms"));
+    assert.equal(bets.Debts[0]!.items.length, 2);
+});
+
 test("an owner who takes the cursed piece off in time breaks the curse", async () => {
     await sitDown();
     await put(set(ME, { cursed: "ItemArms" }));

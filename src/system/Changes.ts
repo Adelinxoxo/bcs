@@ -6,6 +6,14 @@ export interface VersionNotes {
 
 export const CHANGES: VersionNotes[] = [
     {
+        version: "0.1.1",
+        changes: [
+            "Bets: restraints you won stay off when you take them off by hand",
+            "Bets: \"What you won\" lists what people in the room owe you, with a button to let them off",
+            "Bets: when a lost restraint goes back on, BCS says why and who can end it",
+        ],
+    },
+    {
         version: "0.1.0",
         changes: [
             "Bets: play for rules, presets, restraints, cursed crafts, time or your freedom, by coin or dice",
