@@ -4,7 +4,6 @@ import { NAV_KEY } from "@/ui/nav";
 import { PICKER_KEY } from "@/ui/picker";
 import { modalConfirm, modalInfo } from "@/gui/Modal";
 import { useBcsVersion } from "@/ui/composables";
-import Authority from "@/ui/screens/Authority.vue";
 import CommandsView from "@/ui/screens/CommandsView.vue";
 import ExportImport from "@/ui/screens/ExportImport.vue";
 import ModuleSettings from "@/ui/screens/ModuleSettings.vue";
@@ -67,27 +66,22 @@ const GROUPS: { title: string; rows: Row[] }[] = [
         rows: [
             { label: "Setup", note: "Pick who controls you, or let a few questions decide", component: Setup },
             { label: "Give someone your keys", note: "They control your BCS until they give them back", action: giveKeys },
-            { label: "Eternal collar", note: "Belong to your owner for good", module: "eternal", component: EternalView },
-            { label: "Strict mode and reset", note: "No way back for a while, and the last way out", module: "strict", component: StrictView },
-            { label: "Permissions", note: "Exactly who may do what", module: "authority", component: Authority },
             { label: "Roles", note: "Co-owners, mistresses and roles of your own", module: "roles", component: RolesView },
+            { label: "Strict mode and reset", note: "No way back for a while, and the last way out", module: "strict", component: StrictView },
+            { label: "Eternal collar", note: local ? "Belong to your owner for good" : "They belong to their owner for good", module: "eternal", component: EternalView },
+        ],
+    },
+    {
+        title: "More",
+        rows: [
+            { label: "General", note: "Being asked first, colors and the window", module: "core" },
             { label: "Names", note: "What people are called", module: "relationships", component: Relationships },
-        ],
-    },
-    {
-        title: "Taking control",
-        rows: [
-            { label: "Commands", note: "Kneel, speak, come here", module: "commands", component: CommandsView },
-        ],
-    },
-    {
-        title: "Extras",
-        rows: [
-            { label: "Pet", note: "Food, water and training", module: "pet" },
+            // On someone else's BCS this is a tab
+            ...(local ? [{ label: "Commands", note: "What others may whisper you to do", module: "commands", component: CommandsView }] : []),
             { label: "Rooms", note: "Save a room and open it again", module: "rooms", component: RoomsView },
-            { label: "Typing indicator", note: "Show when someone is typing", module: "typing" },
             { label: "Export and import", note: "Copy rules and curses, or bring them over from BCX", component: ExportImport },
-            { label: "BCS itself", note: "Being asked first, window and the parts you use", module: "core" },
+            { label: "Pet", note: "Food, water and training", module: "pet" },
+            { label: "Typing indicator", note: "Show when someone is typing", module: "typing" },
         ],
     },
 ];
@@ -125,7 +119,7 @@ const theirVersion = local ? null : getChatroomCharacter(props.member!)?.BCSVers
 
 <template>
     <div class="@container">
-        <div class="grid grid-cols-1 items-start gap-x-11 gap-y-6 @2xl:grid-cols-2 @5xl:grid-cols-3">
+        <div class="grid grid-cols-1 items-start gap-x-11 gap-y-6 @2xl:grid-cols-2">
             <section v-for="group in groups" :key="group.title">
                 <h2 class="pb-1.5 text-lg font-semibold">{{ group.title }}</h2>
                 <button

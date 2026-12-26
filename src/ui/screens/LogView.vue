@@ -102,6 +102,12 @@ function sendEntry(): void {
     // Their fresh log is pushed after the add; re-request to be sure
     logging.requestLog(character.MemberNumber);
 }
+
+/** What a line is about, in the words of the rest of the window; the rest speaks for itself. */
+const LABELS: Partial<Record<string, string>> = {
+    rule: "Rule", curse: "Curse", bet: "Bet", authority: "Control", role: "Role",
+    relationship: "Name", eternal: "Collar", praise: "Praise", scold: "Scold", note: "Note",
+};
 </script>
 
 <template>
@@ -130,7 +136,7 @@ function sendEntry(): void {
                     class="flex items-baseline gap-3 rounded-lg px-3 py-1.5 hover:bg-surface"
                 >
                     <span class="shrink-0 font-mono text-sm text-fg-dim">{{ formatLogTime(entry.time) }}</span>
-                    <span class="shrink-0 text-sm text-fg-dim">[{{ entry.category }}]</span>
+                    <span class="w-16 shrink-0 text-sm text-fg-dim">{{ LABELS[entry.category] ?? "" }}</span>
                     <span class="min-w-0 flex-1">{{ entry.message }}</span>
                 </div>
             </div>

@@ -98,27 +98,8 @@ function toggleAnnounce(): void {
 <template>
     <p v-if="dead" class="text-fg-dim">They are no longer in this room.</p>
     <div v-else class="flex h-full flex-col gap-3">
-        <p v-if="slots.length === 0" class="px-2 text-fg-dim">Nothing is cursed yet.</p>
-
-        <div class="@container min-h-0 flex-1 overflow-y-auto">
-            <div class="grid grid-cols-1 content-start gap-x-8 gap-y-0.5 @3xl:grid-cols-2 @6xl:grid-cols-3">
-                <button
-                    v-for="slot in slots"
-                    :key="slot.group"
-                    class="flex min-w-0 cursor-pointer items-center text-left gap-3 rounded-lg px-3 py-2.5 hover:bg-surface"
-                    @click="openSlot(slot.group)"
-                >
-                    <span class="min-w-0 flex-1 truncate font-semibold">{{ groupLabel(slot.group) }}</span>
-                    <span
-                        class="shrink-0 text-sm font-semibold"
-                        :style="{ color: slot.active ? '#4caf6d' : 'var(--bcs-text-dim)' }"
-                    >{{ slot.active ? "Active" : "Inactive" }}</span>
-                    <span class="max-w-56 truncate text-sm text-fg-dim">{{ summary(slot) }}</span>
-                </button>
-            </div>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-4 border-t pt-3" style="border-color: var(--bcs-border);">
+        <p class="text-fg-dim">What is cursed comes back when it is taken off.</p>
+        <div class="flex flex-wrap items-center gap-4">
             <button
                 v-if="canEdit"
                 class="rounded-lg px-4 py-2 font-semibold"
@@ -137,6 +118,25 @@ function toggleAnnounce(): void {
                 <span>Announce curse activity in chat</span>
             </label>
             <span v-if="!canEdit" class="text-sm text-fg-dim">You may look, but not change anything here.</span>
+        </div>
+        <p v-if="slots.length === 0" class="pt-1 text-fg-dim">Nothing is cursed yet.</p>
+
+        <div class="@container min-h-0 flex-1 overflow-y-auto">
+            <div class="grid grid-cols-1 content-start gap-x-8 gap-y-0.5 @3xl:grid-cols-2 @6xl:grid-cols-3">
+                <button
+                    v-for="slot in slots"
+                    :key="slot.group"
+                    class="flex min-w-0 cursor-pointer items-center text-left gap-3 rounded-lg px-3 py-2.5 hover:bg-surface"
+                    @click="openSlot(slot.group)"
+                >
+                    <span class="min-w-0 flex-1 truncate font-semibold">{{ groupLabel(slot.group) }}</span>
+                    <span
+                        class="shrink-0 text-sm font-semibold"
+                        :style="{ color: slot.active ? '#4caf6d' : 'var(--bcs-text-dim)' }"
+                    >{{ slot.active ? "Active" : "Inactive" }}</span>
+                    <span class="max-w-56 truncate text-sm text-fg-dim">{{ summary(slot) }}</span>
+                </button>
+            </div>
         </div>
     </div>
 </template>

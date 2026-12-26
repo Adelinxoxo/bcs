@@ -10,7 +10,7 @@ export interface CommandDefinition {
     name: string;
     description: string;
     /** When set, the command takes a free-text argument (validated by execute) */
-    argument?: { label: string; maxChars: number };
+    argument?: { label: string; maxChars: number; options?: readonly string[] };
     /**
      * Executes the command on THIS client (the target).
      * @returns true on success, or an error message
@@ -83,7 +83,7 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
         id: "emoticon",
         name: "Set emoticon",
         description: "Shows over their head, like Sleep, Hearts, Confusion or Coffee.",
-        argument: { label: "Emoticon:", maxChars: 20 },
+        argument: { label: "Pick one", maxChars: 20, options: EMOTICONS },
         execute(argument) {
             const match = EMOTICONS.find((e) => e.toLocaleLowerCase() === argument.trim().toLocaleLowerCase());
             if (!match) {
@@ -97,7 +97,7 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
         id: "say",
         name: "Forced say",
         description: "They say it out loud.",
-        argument: { label: "Sentence:", maxChars: 200 },
+        argument: { label: "What they say", maxChars: 200 },
         execute(argument) {
             const text = sanitizeSpeech(argument);
             if (text.length === 0) {
@@ -114,7 +114,7 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
         id: "gotoRoom",
         name: "Go to room",
         description: "They leave for that room. If it is full or gone, they end up in the room search.",
-        argument: { label: "Room name:", maxChars: 30 },
+        argument: { label: "Name of the room", maxChars: 30 },
         execute(argument, senderName) {
             const roomName = argument.trim();
             if (roomName.length === 0) {
@@ -132,7 +132,7 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
         id: "lines",
         name: "Write lines",
         description: "\"10 I will behave\" makes them type that ten times in chat (50 at most). The room hears when they are done. \"stop\" ends it.",
-        argument: { label: "Count + sentence:", maxChars: 160 },
+        argument: { label: "10 I will behave", maxChars: 160 },
         execute(argument, senderName) {
             const trimmed = argument.trim();
             if (/^(stop|clear|cancel)$/i.test(trimmed)) {

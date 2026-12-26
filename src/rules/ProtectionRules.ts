@@ -161,7 +161,7 @@ export const ForbidDisowning: RuleDefinition = {
 export const HardcoreMode: RuleDefinition = {
     id: "protect.hardcore",
     name: "Hardcore Mode",
-    description: "Forces both hardcore options from Settings, BCS itself, on while this rule is in "
+    description: "Forces both hardcore options from Settings, General, on while this rule is in "
         + "effect, locked: the player cannot open their own BCS while their hands are bound, and "
         + "people whose hands are bound are refused when they try to change anything in the "
         + "player's BCS. The player's own choice of the two options is untouched underneath and "

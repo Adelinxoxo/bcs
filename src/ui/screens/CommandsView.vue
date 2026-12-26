@@ -32,11 +32,12 @@ const whisperOn = computed(() => {
     return commands.getSetting<boolean>("whisperCommands") === true;
 });
 
-const argument = ref("");
+/** The text typed for each command that takes one. */
+const texts = ref<Record<string, string>>({});
 
 function invoke(definition: (typeof definitions.value)[number]): void {
     if (canUse.value) {
-        commands.invoke(definition, argument.value, character);
+        commands.invoke(definition, texts.value[definition.id] ?? "", character);
     }
 }
 
@@ -71,15 +72,31 @@ function toggleWhisper(): void {
                     :disabled="!canUse"
                     @click="invoke(definition)"
                 >{{ definition.name }}</button>
-                <span class="min-w-0 flex-1 text-sm text-fg-dim">
-                    {{ definition.description }}{{ definition.argument ? " Uses the text below." : "" }}
-                </span>
+                <div class="min-w-0 flex-1">
+                    <span class="block text-sm text-fg-dim">{{ definition.description }}</span>
+                    <select
+                        v-if="definition.argument?.options"
+                        v-model="texts[definition.id]"
+                        class="mt-1.5"
+                        :aria-label="definition.name"
+                        :disabled="!canUse"
+                    >
+                        <option :value="undefined" disabled>{{ definition.argument.label }}</option>
+                        <option v-for="option in definition.argument.options" :key="option">{{ option }}</option>
+                    </select>
+                    <input
+                        v-else-if="definition.argument"
+                        v-model="texts[definition.id]"
+                        type="text"
+                        class="mt-1.5 w-full max-w-md"
+                        :maxlength="definition.argument.maxChars"
+                        :placeholder="definition.argument.label"
+                        :aria-label="`${definition.name}: ${definition.argument.label}`"
+                        :disabled="!canUse"
+                        @keydown.enter="invoke(definition)"
+                    >
+                </div>
             </div>
-        </div>
-
-        <div class="flex items-center gap-3 border-t pt-3" style="border-color: var(--bcs-border);">
-            <span>Text for the command</span>
-            <input v-model="argument" type="text" class="flex-1" maxlength="200" aria-label="Text for the command" :disabled="!canUse">
         </div>
     </div>
 </template>

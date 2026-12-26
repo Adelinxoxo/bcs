@@ -16,7 +16,7 @@ export const CHANGES: VersionNotes[] = [
             "Hand someone your keys and they control your BCS until they give them back",
             "Eternal collar: belong to your owner for good",
             "Your owner does not need BCS: whispering \"!bcs doll\" is enough, and \"!bcs off\" ends it",
-            "Statistics and logs have their own tabs",
+            "Everyday things have their own tabs: rules, curses, commands, bets, permissions, statistics and logs",
         ],
     },
 ];

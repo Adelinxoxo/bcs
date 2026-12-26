@@ -172,7 +172,7 @@ export default class TextCommands extends ModuleInstance {
             handler: (args: string[]) => {
                 const pet = this.ModuleManager.getModule<Pet>("pet");
                 if (!pet || !pet.Config.Active) {
-                    this.reply("The Pet module is off - switch it on in BCS under Settings, BCS itself.");
+                    this.reply("The Pet module is off - switch it on in BCS under Settings, General.");
                     return;
                 }
                 if ((args[0] ?? "").toLowerCase() === "refill") {

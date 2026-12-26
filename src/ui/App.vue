@@ -3,6 +3,8 @@ import { computed, inject, onMounted, provide, ref } from "vue";
 import { NAV_KEY, WINDOW_KEY } from "@/ui/nav";
 import { useBcsVersion } from "@/ui/composables";
 import AboutPage from "@/ui/screens/AboutPage.vue";
+import AuthorityPage from "@/ui/screens/Authority.vue";
+import CommandsView from "@/ui/screens/CommandsView.vue";
 import RulesPage from "@/ui/screens/RulesPage.vue";
 import BetsPage from "@/ui/screens/BetsPage.vue";
 import CursesList from "@/ui/screens/CursesList.vue";
@@ -36,15 +38,18 @@ const coreModule = core.ModuleManager.getModule<Core>("core");
 const authority = core.ModuleManager.getModule<Authority>("authority");
 const strict = core.ModuleManager.getModule<Strict>("strict");
 
-type Tab = "rules" | "curses" | "bets" | "statistics" | "logs" | "settings" | "about";
-const TABS: { id: Tab; label: string; module?: string; component: Component }[] = [
+type Tab = "rules" | "curses" | "commands" | "bets" | "permissions" | "statistics" | "logs" | "settings" | "about";
+/** What is used every day; everything else is a row under Settings. */
+const TABS: { id: Tab; label: string; module?: string; component: Component; only?: "own" | "others" }[] = [
     { id: "rules", label: "Rules", module: "rules", component: RulesPage },
     { id: "curses", label: "Curses", module: "curses", component: CursesList },
+    { id: "commands", label: "Commands", module: "commands", component: CommandsView, only: "others" },
     { id: "bets", label: "Bets", module: "bets", component: BetsPage },
+    { id: "permissions", label: "Permissions", module: "authority", component: AuthorityPage },
     { id: "statistics", label: "Statistics", module: "statistics", component: StatsView },
     { id: "logs", label: "Logs", module: "logging", component: LogView },
     { id: "settings", label: "Settings", component: SettingsPage },
-    { id: "about", label: "About", component: AboutPage },
+    { id: "about", label: "About", component: AboutPage, only: "own" },
 ];
 
 const tab = ref<Tab>("rules");
@@ -56,7 +61,7 @@ const welcome = ref(false);
 /** A module the player switched off has no page (someone else's we cannot know). */
 const tabs = computed(() => {
     version.value;
-    return TABS.filter((t) => !win.betsOnly.value || t.id === "bets").filter((t) => member.value === null || t.id !== "about").filter((t) => member.value !== null || t.module === undefined
+    return TABS.filter((t) => !win.betsOnly.value || t.id === "bets").filter((t) => t.only !== (member.value === null ? "others" : "own")).filter((t) => member.value !== null || t.module === undefined
         || core.ModuleManager.getModule(t.module)?.Config.Active === true);
 });
 

@@ -340,7 +340,7 @@ export default class Pet extends ModuleInstance {
                 name: "clicker",
                 category: "Clicker & bells",
                 label: "Clicker training: hear your trigger clicks",
-                hoverText: "When someone permitted to click-train you (Settings, Permissions) sends "
+                hoverText: "When someone permitted to click-train you (Permissions) sends "
                     + "a message containing one of your trigger phrases, you hear a clicker "
                     + "snap - repeated triggers click up to three times. The sound is "
                     + "synthesized locally; nothing is sent anywhere.",
