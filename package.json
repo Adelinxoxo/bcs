@@ -7,6 +7,8 @@
     "displayVersion": "0.1.0-DEV",
     "author": "Adelin, based on BC+ by Seles84",
     "license": "MIT",
+    "homepage": "https://adelinxoxo.github.io/bcs",
+    "repository": "https://github.com/Adelinxoxo/bcs",
     "private": true,
     "scripts": {
         "build": "node build.mjs",

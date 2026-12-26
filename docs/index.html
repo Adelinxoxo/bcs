@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BCS: Bondage Club Submission</title>
+<meta name="description" content="Rules, presets, curses and bets for the web game Bondage Club. Works next to BCX.">
+<link rel="icon" href="icon.svg">
+<style>
+:root { color-scheme: dark; }
+body { margin: 0; background: #150c1d; color: #f3eaf8; font: 17px/1.6 "Segoe UI", system-ui, sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 48px 24px 64px; }
+header { display: flex; align-items: center; gap: 20px; }
+header img { width: 84px; height: 84px; }
+h1 { margin: 0; font-size: 34px; line-height: 1.15; text-wrap: balance; }
+h2 { margin: 44px 0 10px; font-size: 23px; }
+p { margin: 10px 0; }
+a { color: #f08ad8; }
+a:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.dim { color: #bfacca; }
+.install { display: inline-block; margin: 6px 0; padding: 11px 22px; border-radius: 10px; background: linear-gradient(120deg, #7f35d8, #b92a95); color: #fff; font-weight: 600; text-decoration: none; }
+dl { margin: 0; }
+dt { padding-top: 14px; margin-top: 14px; border-top: 1px solid #3a2549; font-weight: 600; }
+dd { margin: 2px 0 0; color: #d9cbe2; }
+li { margin: 5px 0; }
+code { padding: 1px 6px; border-radius: 5px; background: #2a1938; }
+footer { margin-top: 52px; padding-top: 18px; border-top: 1px solid #3a2549; }
+</style>
+</head>
+<body>
+<main>
+<header>
+<img src="icon.svg" alt="">
+<div>
+<h1>Bondage Club Submission</h1>
+<p class="dim">Version 0.1.0, beta. For adults only, like the game itself.</p>
+</div>
+</header>
+<p>BCS is an add-on for the web game Bondage Club. You choose who controls you, and they decide what happens next: rules, ready-made presets, curses and bets. It works on its own or next to BCX.</p>
+
+<h2>Install</h2>
+<ol>
+<li>Install <a href="https://www.tampermonkey.net/">Tampermonkey</a> or <a href="https://violentmonkey.github.io/">Violentmonkey</a> in your browser.</li>
+<li>Click the button below and confirm.</li>
+<li>Reload the club. BCS asks how you want to play, and opens from your profile or with <code>/bcs menu</code>.</li>
+</ol>
+<p><a class="install" href="bcsLoader.user.js">Install BCS</a></p>
+<p class="dim">You always get the newest version when you load the club. Coming from BC+? Switch BC+ off first: the two cannot run together. BCS offers to copy your setup over and leaves your BC+ save as it is.</p>
+
+<h2>What it does</h2>
+<dl>
+<dt>The owner is always in control</dt>
+<dd>Your owner in the game can change everything, is never asked first and can never be locked out.</dd>
+<dt>One click for a whole set of rules</dt>
+<dd>Doll, Immersive, Owner's property, Complete Submission and Unheard. Every rule can still be changed, and you can save your own sets.</dd>
+<dt>Bets</dt>
+<dd>Play for rules, restraints, time or your freedom, by coin or dice. Both sides have something to win, and nothing counts until both agree.</dd>
+<dt>Curses</dt>
+<dd>What is cursed comes back when it is taken off.</dd>
+<dt>Your partner does not need BCS</dt>
+<dd>If you allow it, whispering <code>!bcs doll</code> to you is enough, and <code>!bcs off</code> ends it.</dd>
+<dt>Works next to BCX</dt>
+<dd>If both have the same rule, only one of them acts.</dd>
+</dl>
+
+<h2>Good to know before you start</h2>
+<ul>
+<li>You are asked before somebody puts you in a preset, unless it is your owner. You can switch that off.</li>
+<li>Strict mode and the setup "Complete slave" are meant to be hard to get out of, and some presets switch the game's safeword off. Only choose them with someone you trust.</li>
+<li>If you need out, loading the club without BCS always works. The people in your room may be told that BCS was missing.</li>
+<li>BCS sends nothing about you to this page. It only asks for the newest version number, and you can switch that off.</li>
+</ul>
+
+<h2>Help and ideas</h2>
+<p>Found a problem or have an idea? <a href="https://github.com/Adelinxoxo/bcs/issues">Tell us here</a>. Please leave out names and member numbers of other players.</p>
+
+<footer class="dim">Made by Adelin. Based on <a href="https://github.com/Seles84/bc-plus">BC+</a> by Seles84, MIT license. <a href="https://github.com/Adelinxoxo/bcs">Source code</a>. Not part of the official Bondage Club.</footer>
+</main>
+</body>
+</html>
