@@ -112,6 +112,9 @@ test("a preset switches on, counts changes, is put back, and swaps cleanly", () 
     assert.equal(rules.ActivePreset, null);
     assert.equal(state("settings.relogKeepsRestraints").active, false);
     assert.equal(state("social.greetRoom").active, true, "rules from elsewhere are left alone");
+    rules.applyRulePreset({ id: "immersive" });
+    Object.keys(immersive.rules).forEach((id) => rules.setRuleActive(id, false));
+    assert.equal(rules.ActivePreset, null, "with every rule off by hand, no preset is left");
 });
 
 test("presets from others: allowed people only, and never past the owner's lock", () => {

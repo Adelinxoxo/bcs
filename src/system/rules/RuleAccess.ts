@@ -334,7 +334,8 @@ export class RemoteRuleAccess implements RuleAccess {
     }
 
     preset(): RulePreset | null {
-        return resolvePreset(this.character.BCSData?.["rules"]?.["preset"], (id) => this.rules.getDefinition(id) !== undefined);
+        const preset = resolvePreset(this.character.BCSData?.["rules"]?.["preset"], (id) => this.rules.getDefinition(id) !== undefined);
+        return preset && Object.keys(preset.rules).some((id) => this.state(id).active) ? preset : null;
     }
 
     /** Sent at once and not shown until their client answers: a preset touches too much to guess the outcome. */

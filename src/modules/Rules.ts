@@ -326,9 +326,10 @@ export default class Rules extends ModuleInstance {
         return applied;
     }
 
-    /** The rule preset in use, or null. */
+    /** The rule preset in use, or null. With all of its rules off there is none left to speak of. */
     get ActivePreset(): RulePreset | null {
-        return resolvePreset(this.Data.preset, (id) => this.registry.has(id));
+        const preset = resolvePreset(this.Data.preset, (id) => this.registry.has(id));
+        return preset && Object.keys(preset.rules).some((id) => this.peekRuleState(id).active) ? preset : null;
     }
 
     /** Whether the change being made right now may not touch this rule at all. */

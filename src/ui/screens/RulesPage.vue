@@ -46,9 +46,7 @@ const canEdit = computed(() => {
 // --- Presets ---
 const preset = computed(() => {
     version.value;
-    const current = access.preset();
-    // With all of its rules off there is no preset left to speak of
-    return current && Object.keys(current.rules).some((id) => access.state(id).active) ? current : null;
+    return access.preset();
 });
 const presets = computed<RulePreset[]>(() => {
     version.value;
