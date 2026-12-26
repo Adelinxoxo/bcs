@@ -529,17 +529,20 @@ export default class Bets extends ModuleInstance {
         const them = getChatroomCharacter(winner.member);
         const owned = !won && them !== null && this.authority.isOwnerOf(them);
         this.Result.gained = won ? told : table.stakes.flatMap((stake) => (stake.kind === "time" && stake.who === winner.member ? [`${winner.name} gets ${timeWon(stake)}${owned ? "" : ", as far as you may change their rules"}.`] : []));
+        // Told to others only when it is sure: a stranger's bet may not shorten anything
+        const time = table.stakes.find((stake): stake is Stake & { kind: "time" } => stake.kind === "time" && stake.who === winner.member);
+        const reward = time && (won ? told.includes(`You won: ${timeWon(time)}.`) : owned) ? timeWon(time) : null;
         this.Events.emit("betEnded", { won });
         const toRoom = lost.length > 0 ? lost.map((stake) => stakeText(stake, false, false, true)).join("; ") : "nothing";
         this.record(`You ${won ? "won against" : "lost to"} ${won ? loser.name : winner.name} (#${won ? loser.member : winner.member}). `
-            + `At stake for ${won ? "them" : "you"}: ${toRoom}`);
+            + `At stake for ${won ? "them" : "you"}: ${toRoom}${reward ? `. ${won ? "You" : "They"} got ${reward}` : ""}`);
         const host = this.hosting;
         setTimeout(() => {
             if (host && table.aloud) {
                 const how = outcome.rolls
                     ? `roll the dice: ${table.seats.map((seat, i) => `${seat.name} has ${outcome.rolls![i as 0 | 1].reduce((a, b) => a + b)}`).join(", ")}`
                     : `flip a coin: ${outcome.heads ? "heads" : "tails"}`;
-                this.tellRoom(`${table.seats[0].name} and ${table.seats[1].name} ${how}. ${winner.name} wins${lost.length > 0 ? `, and ${loser.name} pays with ${toRoom}` : ""}.`);
+                this.tellRoom(`${table.seats[0].name} and ${table.seats[1].name} ${how}. ${winner.name} wins${reward ? ` ${reward}` : ""}${lost.length > 0 ? `, and ${loser.name} pays with ${toRoom}` : ""}.`);
             }
             for (const line of told) {
                 BCSNotifyPlayer(line);

@@ -317,6 +317,8 @@ test("a dominant plays for the time of their submissive: longer, or half of it",
     await play(true);
     near(TALK, DAY / 2);
     assert.match(bets.Result!.gained[0]!, /half the time/);
+    show();
+    assert.ok(roomHeard("wins half the time off everything with a timer"));
     await put({ again: true });
     await put(time(2880, 60));
     await play(false);
