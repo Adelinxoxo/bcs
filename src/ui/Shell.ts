@@ -8,7 +8,8 @@ import type { NavEntry } from "@/ui/nav";
 import { handleModalEscape } from "@/ui/modal-escape";
 import { modalOpen } from "@/gui/Modal";
 import { BCS_STORAGE } from "@/system/Constants";
-import { debug } from "@/system/Console";
+import { debug, err } from "@/system/Console";
+import { TellPlayer } from "@/utils/Messaging";
 import type { BCS } from "@/index";
 import type Core from "@/modules/Core";
 
@@ -46,6 +47,9 @@ export class UIWindow {
     private persistTimer: ReturnType<typeof setTimeout> | null = null;
     private restoreRect: WindowRect | null = null;
     private escListener: ((event: KeyboardEvent) => void) | null = null;
+
+    /** The player heard about a broken part already; once per window is enough. */
+    private broke = false;
 
     /** Reactive for the Vue chrome. */
     readonly minimized = ref(false);
@@ -155,6 +159,14 @@ export class UIWindow {
 
         this.nav = new Navigator();
         this.vueApp = createApp(App);
+        // A part that breaks leaves an empty spot, which looks as if it had to be like that
+        this.vueApp.config.errorHandler = (error) => {
+            err("Something in the window broke:", error);
+            if (!this.broke) {
+                this.broke = true;
+                TellPlayer("Something in the BCS window does not work, sorry. Please tell adelinxoxo on Discord what you clicked, so it can be fixed.");
+            }
+        };
         this.vueApp.provide(BCS_KEY, this.core);
         this.vueApp.provide(NAV_KEY, this.nav);
         this.vueApp.provide(WINDOW_KEY, this);

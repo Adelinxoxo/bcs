@@ -40,7 +40,7 @@ const missing = computed(() => {
 const sent = ref("");
 
 async function wish(): Promise<void> {
-    if (await modalConfirm(`Ask ${Player.Ownership?.Name} for their eternal collar?\n\n${Eternal.MEANING}`)) {
+    if (await modalConfirm(`Ask ${Player.Ownership?.Name} for their eternal collar?\n\n${Eternal.MEANING}\n\nThis is your yes: when they agree, it locks right away and you are not asked again.`)) {
         const no = eternal.wish();
         sent.value = no === null ? "Your owner has been asked. If they say yes, it locks right away." : `That did not work: ${no}.`;
         touch();
@@ -88,6 +88,7 @@ const FILL = "background: var(--bcs-fill); color: var(--bcs-on-accent);";
             <li>{{ local ? "You" : "They" }} cannot leave {{ local ? "your" : "their" }} owner, and the rule for that cannot be changed by anyone.</li>
             <li>{{ local ? "You" : "They" }} cannot reset {{ local ? "your" : "their" }} BCS, unless the owner has been gone for 30 days.</li>
             <li>Everyone with BCS sees a gold mark on {{ local ? "your" : "their" }} BCS icon.</li>
+            <li>It is a promise, not an item: what {{ local ? "you wear" : "they wear" }} around {{ local ? "your" : "their" }} neck is never locked or changed by it.</li>
             <li>It ends when the owner takes it off, or releases {{ local ? "you" : "them" }} in the game.</li>
         </ul>
 

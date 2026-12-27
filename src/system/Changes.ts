@@ -6,6 +6,16 @@ export interface VersionNotes {
 
 export const CHANGES: VersionNotes[] = [
     {
+        version: "0.1.5",
+        changes: [
+            "Bets: picking restraints works now, and so does \"Save what I am wearing\"",
+            "Bets: if a lost item covers something else you wear, like a hood over your collar, your owner can still remove or change what is under it",
+            "Bets: BCS tells you what a lost item covers, before the bet and when it goes on",
+            "Bets: something you lost twice stays off once somebody has taken it off",
+            "Eternal collar: if your owner says no when you ask for it, you are asked again before they can put it on",
+        ],
+    },
+    {
         version: "0.1.4",
         changes: [
             "The BCS button on a profile is now on the left, halfway down, so other add-ons no longer push it off the screen",

@@ -100,6 +100,11 @@ const curseNote = computed(() => {
     return items.value.some((item) => item.once) ? bets.curseNote(props.who) : null;
 });
 
+const coverNote = computed(() => {
+    version.value;
+    return items.value.length > 0 ? bets.coverNote(props.who, items.value) : null;
+});
+
 const ready = computed(() => kind.value !== null && (kind.value !== "rule" || chosen.value.length > 0) && (kind.value !== "craft" || craft.value !== null) && (kind.value !== "set" || set.value >= 0 || picked.value.items.length > 0));
 
 function done(): void {
@@ -227,6 +232,7 @@ function done(): void {
             <input v-model="hidden" type="checkbox" role="switch">
             <span>Keep it a mystery until it is lost</span>
         </label>
+        <p v-if="coverNote" class="text-sm text-fg-dim">{{ coverNote }}</p>
         <p v-if="curseNote" style="color: var(--bcs-owner);">{{ curseNote }}</p>
         <p v-else-if="timeless" class="text-fg-dim">It is put on one time. After that the curse does its work, and the bet is paid.</p>
 

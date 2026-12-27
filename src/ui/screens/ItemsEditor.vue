@@ -14,12 +14,6 @@ const bets = core.ModuleManager.getModule<Bets>("bets")!;
 const byName = (a: SetItem, b: SetItem): number => a.name.localeCompare(b.name);
 const crafts = bets.crafts().sort(byName);
 const own = bets.inventory().sort(byName);
-/** The layers of one body part are all called the same in the game: "Mouth" three times. */
-const placeName = (group: string): string => {
-    const name = placeName(group);
-    const layer = /\d$/.exec(group)?.[0];
-    return layer && !name.endsWith(layer) ? `${name} ${layer}` : name;
-};
 const places = [...new Set([...crafts, ...own].map((item) => item.group))]
     .map((group) => ({ group, name: placeName(group) }))
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -68,6 +62,7 @@ function curse(event: Event): void {
             </select>
             <input v-model="search" class="min-w-0 flex-1" type="text" placeholder="Find an item" aria-label="Find an item">
         </div>
+        <p v-if="!place && !search" class="text-sm text-fg-dim">Pick a body part or type a name to see everything you own.{{ crafts.length > 0 ? " Your crafted items are listed already." : "" }}</p>
         <div v-if="found.length > 0" class="flex max-h-52 flex-col overflow-y-auto">
             <button v-for="{ item, crafted } in found" :key="`${crafted}${item.group}${item.asset}${item.name}`" class="flex items-baseline gap-3 rounded px-2 py-1 text-left hover:bg-surface-hover" @click="add(item)">
                 <span class="min-w-0 flex-1 truncate">{{ item.name }}</span>

@@ -20,6 +20,12 @@ export const TALK = "speech.forbidOOC", SUMMON = "other.summon";
 type Hook = (args: unknown[], next: (args: unknown[]) => unknown) => unknown;
 export const g = globalThis as Record<string, unknown>;
 let hooks: Record<string, Hook[]>;
+/** What the modules and the window get to work with. */
+export let parent: {
+    Storage: { getModuleData(slug: string, defaults: Record<string, unknown>): Record<string, unknown> };
+    SDK: Record<string, unknown>; Events: Record<string, unknown>;
+    ModuleManager: { getModule(slug: string): ModuleInstance | undefined; readonly Modules: ModuleInstance[] };
+};
 export let sent: { event: string; data: { Dictionary?: unknown } }[];
 /** Pop-ups, for when the chat is not in sight */
 export const beeps: string[] = [];
@@ -104,7 +110,7 @@ beforeEach(async () => {
     g.document ??= { addEventListener: () => {}, removeEventListener: () => {}, getElementById: () => null };
     // The game hides data of its own behind a beep's text and has this to read it
     g.FriendListBeepParseMessage = (raw: string) => ({ text: raw.split("\n")[0], metadata: null });
-    const parent = {
+    parent = {
         Storage: {
             getModuleData: (slug: string, defaults: Record<string, unknown>) => (data[slug] ??= structuredClone(defaults)),
         },

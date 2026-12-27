@@ -125,7 +125,10 @@ interface BCX_ModAPI extends BCXEventEmitter<BCX_Events> {
         category: "rules" | "curses";
         conditions: string[];
         data: { active?: boolean };
-    }, target: "Player", timeout?: number): Promise<boolean>;
+    }, target: "Player" | number, timeout?: number): Promise<boolean>;
+    sendQuery(type: "conditionsGet", data: "rules" | "curses", target: "Player" | number, timeout?: number): Promise<{
+        conditions: Partial<Record<string, { active: boolean }>>;
+    }>;
 }
 
 interface BCX_ConsoleInterface {

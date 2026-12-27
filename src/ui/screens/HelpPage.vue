@@ -78,6 +78,7 @@ const TOPICS: { title: string; answers: Answer[] }[] = [
                     "Most of the time it is a rule. BCS says which one the first time it gets in your way, who put it on you and who can switch it off. Look in the chat.",
                     "Rules lists everything that is on. \"/bcs rules\" in the chat shows the same list.",
                     "If an item keeps coming back, it is a curse or something you lost in a bet. See Curses and Bets.",
+                    "If an item has no Remove button for anyone, something else usually covers it: in the game nobody gets to a collar under a hood, or to anything in a box. Take off what covers it first. If that was lost in a bet, the owner still gets to everything underneath.",
                 ],
                 go: { label: "Open Rules", tab: "rules" },
             },

@@ -137,3 +137,25 @@ test("every full year is told once, and the profile line counts days", async () 
     eternal.Data.onProfile = false;
     assert.equal(collarLine(eternal.Data), null);
 });
+
+test("after a no from the owner, or once the collar is off again, the wearer is asked anew", async () => {
+    const asked = together(true);
+    const listeners: Record<string, (sender: Character, content: object) => void> = {};
+    (eternal as unknown as { addSyncListener(name: string, run: (sender: Character, content: object) => void): void })
+        .addSyncListener = (name, run) => { listeners[name] = run; };
+    eternal.Load();
+    try {
+        // Somebody else cannot cancel it
+        assert.equal(eternal.wish(), null);
+        listeners["EternalNo"]!(person(STRANGER), { reason: "no" });
+        assert.equal(await send(OWNER, "on"), null);
+        assert.equal(asked.length, 0);
+        await send(OWNER, "off");
+        assert.equal(eternal.wish(), null);
+        listeners["EternalNo"]!(person(OWNER), { reason: "they said no" });
+        assert.equal(await send(OWNER, "on"), null);
+        assert.equal(asked.length, 1);
+    } finally {
+        eternal.Unload();
+    }
+});

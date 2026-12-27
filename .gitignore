@@ -4,6 +4,7 @@ node_modules/
 # Build output
 dist/
 .test-build/
+.vue-check/
 src/ui/generated/
 
 # Environment

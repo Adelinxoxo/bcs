@@ -15,6 +15,7 @@ import { DAY, MINUTE, duration } from "@/utils/Duration";
 import { curseSleeps, hasOwnCurse, looksCursed } from "@/system/bets/Lscg";
 import { LONGEST, MAX_STAKES, cleanItems, cleanStake, howLong, stakeText, timeText, timeWon, toss } from "@/system/bets/BetTypes";
 import type { Game, Outcome, RestraintSet, SetItem, Stake } from "@/system/bets/BetTypes";
+import { coverOf, coverOfPick, hiddenUnder, isCovered, listed } from "@/system/bets/Cover";
 import { captureItemSpec } from "@/system/curses/CurseTypes";
 import { setupById } from "@/system/setup/Setups";
 import { clubTime } from "@/modules/Strict";
@@ -82,6 +83,8 @@ export interface DebtInfo {
     until: number | null;
     /** What is still on, when some of it came off early */
     left?: string;
+    /** The lost items, worn right now or not, as "place:item" */
+    pieces?: string[];
 }
 
 export interface Player2 {
@@ -206,7 +209,10 @@ export default class Bets extends ModuleInstance {
     /** Everything at the table happens one after the other, hashing included. */
     private queue: Promise<void> = Promise.resolve();
     private inTurn(task: () => void | Promise<void>): Promise<void> {
-        this.queue = this.queue.then(task).catch((e) => err("Bet step failed:", e)).then(() => this.changed());
+        this.queue = this.queue.then(task).catch((e) => {
+            err("Bet step failed:", e);
+            this.Note = "That did not work, sorry. Please try again, and tell adelinxoxo on Discord if it keeps happening.";
+        }).then(() => this.changed());
         return this.queue;
     }
 
@@ -677,7 +683,9 @@ export default class Bets extends ModuleInstance {
     /** What others see of a debt. */
     info({ id, winner, winnerName, text, since, until, fewer, items }: Debt): DebtInfo {
         const left = fewer && items.length > 0 ? { left: items.map((item) => item.name).join(", ") } : {};
-        return { id, winner, winnerName, text, since, until, ...left };
+        // All of them, so nothing has to be sent again whenever one goes on or comes off
+        const pieces = items.length > 0 ? { pieces: items.map((item) => `${item.group}:${item.asset}`) } : {};
+        return { id, winner, winnerName, text, since, until, ...left, ...pieces };
     }
 
     /** Debts of somebody else, as they show them. */
@@ -834,10 +842,12 @@ export default class Bets extends ModuleInstance {
         if (items.length === 0) {
             return;
         }
+        // Lost more than once: the same place from an older bet would only put something on again
+        const places = new Set(items.map((item) => item.group));
         const who = this.authority.isOwner(by) ? "Your owner" : getChatroomCharacter(by)?.Nickname ?? `#${by}`;
         const text = `${who} took off what you had lost in a bet: ${items.map((item) => item.name).join(", ")}. It stays off.`;
         this.Data.debts = this.Debts.map((debt) => {
-            const off = debt.items.filter((item) => items.includes(item));
+            const off = this.keptByWinner(debt) && !this.mayEnd(debt, by) ? [] : debt.items.filter((item) => places.has(item.group));
             const broken = !debt.sprung && off.some((item) => item.group === debt.cursed);
             return off.length === 0 ? debt : { ...debt, fewer: true, items: broken ? [] : debt.items.filter((item) => !off.includes(item)) };
         }).filter((debt) => debt.items.length > 0 || Object.keys(debt.rules).length > 0);
@@ -1099,8 +1109,48 @@ export default class Bets extends ModuleInstance {
         this.changed();
     }
 
+    /**
+     * Whether nothing but lost items keeps the player from this place on somebody they own. What is worn
+     * there was never at stake, so the owner gets to it as before: a collar under a lost hood, for example.
+     */
+    private onlyBetCovers(C: Character, group: string): boolean {
+        const them = C.IsPlayer() || typeof C.MemberNumber !== "number" ? null : getChatroomCharacter(C.MemberNumber);
+        if (!them || !this.authority.isOwnerOf(them)) {
+            return false;
+        }
+        const lost = this.remoteDebts(them).flatMap((debt) => (Array.isArray(debt.pieces) ? debt.pieces : []));
+        return lost.length > 0 && !isCovered(group, C.Appearance.filter((item) => item.Asset.Group.Category === "Item"
+            && !lost.includes(`${item.Asset.Group.Name}:${item.Asset.Name}`)).map(coverOf));
+    }
+
+    /** For the table: what these items would cover on whoever loses, or null. */
+    coverNote(member: number, items: readonly SetItem[]): string | null {
+        const C = member === this.me ? Player : FindCharacterInRoom(member, { Name: false, Nickname: false });
+        const names = C ? hiddenUnder(C, items.map(coverOfPick)).map((item) => item.Craft?.Name || item.Asset.Description) : [];
+        return names.length === 0 ? null : `This covers what ${member === this.me ? "you wear" : "they wear"} now: ${listed(names)}. `
+            + `As long as it is on, only ${member === this.me ? "your" : "their"} owner gets to that, with BCS.`;
+    }
+
+    /** Something just went on: a collar nobody can take off any more looks like a bug otherwise. */
+    private tellCovered(pieces: readonly SetItem[]): void {
+        const covering = pieces.flatMap((piece) => {
+            const worn = InventoryGet(Player, piece.group);
+            return worn ? [{ piece, cover: coverOf(worn) }] : [];
+        });
+        const lost = new Set(this.Debts.flatMap((debt) => debt.items.map((item) => item.group as string)));
+        const hidden = hiddenUnder(Player, covering.map(({ cover }) => cover)).filter((item) => !lost.has(item.Asset.Group.Name));
+        if (hidden.length === 0) {
+            return;
+        }
+        const by = covering.filter(({ cover }) => hidden.some((item) => isCovered(item.Asset.Group.Name, [cover]))).map(({ piece }) => `"${piece.name}"`);
+        const owner = typeof Player.Ownership?.MemberNumber === "number" ? " Only your owner still gets to it, with BCS." : "";
+        BCSNotifyPlayer(`${listed(by)} ${by.length === 1 ? "covers" : "cover"} what you wear underneath: ${listed(hidden.map((item) => item.Craft?.Name || item.Asset.Description))}. `
+            + `That was not part of the bet, but it stays on until ${by.length === 1 ? "this comes" : "these come"} off.${owner}`);
+    }
+
     private holdRestraints(): void {
         this.giveWay();
+        const fresh: SetItem[] = [];
         const curses = this.ModuleManager.getModule<Curses>("curses");
         const now = Date.now();
         for (const group of new Set(this.Debts.flatMap((debt) => debt.items.map((item) => item.group)))) {
@@ -1145,9 +1195,14 @@ export default class Bets extends ModuleInstance {
                 const who = this.keptByWinner(debt) ? `Only ${debt.winnerName}${this.authority.isOwner(debt.winner) ? "" : " or your owner"}` : "Anyone else in the room";
                 BCSNotifyPlayer(`"${piece.name}" goes back on because you lost it in a bet to ${debt.winnerName}. `
                     + `${who} can take it off you. ${this.howItEnds(debt)}`);
+            } else {
+                fresh.push(piece);
             }
         }
         this.refreshLooks();
+        if (fresh.length > 0) {
+            this.tellCovered(fresh);
+        }
     }
 
     private putOn(piece: SetItem): boolean {
@@ -1386,6 +1441,10 @@ export default class Bets extends ModuleInstance {
                 return result;
             });
         }
+        this.addHook("InventoryGroupIsBlockedForCharacter", 0, (args, next) => {
+            const [C, group, activity] = args;
+            return next(args) && !(activity !== true && this.onlyBetCovers(C, group));
+        });
         this.addSyncListener("Bet", (sender, content) => this.onMessage(sender, content));
         this.timer = setInterval(() => {
             try {

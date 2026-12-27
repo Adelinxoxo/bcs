@@ -15,6 +15,8 @@ const sets = computed(() => {
     version.value;
     return [...bets.Sets];
 });
+/** Templates only know what is declared here, not what belongs to the game. */
+const me = Player;
 const open = ref<string | null>(null);
 const note = ref("");
 
@@ -76,7 +78,7 @@ const BORDER = "border: 1px solid var(--bcs-border);";
         <h2 class="text-lg font-semibold">Your sets of restraints</h2>
         <p class="text-fg-dim">Save restraints here to bet with them, or put your own together from your items and crafts. Make one piece cursed, and it brings all the others along once it is worn.</p>
         <div class="flex flex-wrap items-center gap-2">
-            <button :class="BUTTON" :style="BORDER" :disabled="sets.length >= MAX_SETS" @click="save(Player, 'you are wearing')">Save what I am wearing</button>
+            <button :class="BUTTON" :style="BORDER" :disabled="sets.length >= MAX_SETS" @click="save(me, 'you are wearing')">Save what I am wearing</button>
             <select v-if="people.length > 0" :disabled="sets.length >= MAX_SETS" aria-label="Save what somebody else is wearing" @change="fromSelect($event)">
                 <option value="">Save what someone else wears</option>
                 <option v-for="(person, i) in people" :key="i" :value="i">{{ person.name }}</option>

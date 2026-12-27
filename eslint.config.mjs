@@ -7,6 +7,7 @@ export default tseslint.config(
         ignores: [
             "dist/",
             ".test-build/",
+            ".vue-check/",
             "node_modules/",
             "static-stable/",
             "static-dev/",

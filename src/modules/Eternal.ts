@@ -165,12 +165,13 @@ export default class Eternal extends ModuleInstance {
             return null;
         }
         // Asked twice: things may have changed while the player was thinking
+        const wished = Date.now() < this.wishUntil;
         const no = this.refusal()
-            ?? (Date.now() < this.wishUntil ? null : await this.main.askFirst(sender, member,
+            ?? (wished ? null : await this.main.askFirst(sender, member,
                 `${nameOf(sender)} wants to lock their eternal collar around your neck.\n\n${Eternal.MEANING}\n\nDo you want to wear it?`))
             ?? (Player.Ownership?.MemberNumber === member ? this.refusal() : "only their owner can do that");
         if (no === null) {
-            this.putOn();
+            this.putOn(wished);
         }
         return no;
     }
@@ -188,7 +189,7 @@ export default class Eternal extends ModuleInstance {
         return no;
     }
 
-    private putOn(): void {
+    private putOn(wished: boolean): void {
         const { MemberNumber: owner, Name: ownerName } = Player.Ownership!;
         this.wishUntil = 0;
         this.missed = 0;
@@ -196,12 +197,14 @@ export default class Eternal extends ModuleInstance {
         this.Data.years = 0;
         this.holdRules();
         SendAction(`${ownerName} locks an eternal collar around ${this.me}'s neck. ${this.me} belongs to them for good.`);
-        BCSNotifyPlayer(`You wear ${ownerName}'s eternal collar now. Only they can take it off.`);
+        BCSNotifyPlayer(`You wear ${ownerName}'s eternal collar now. Only they can take it off.`
+            + (wished ? " You asked them for it yourself, so you were not asked again." : ""));
         this.record(`${ownerName} (#${owner}) locked the eternal collar`);
         this.changed();
     }
 
     private takeOff(text: string): void {
+        this.wishUntil = 0;
         this.Data.collar = null;
         this.Data.years = 0;
         BCSNotifyPlayer(text);
@@ -285,6 +288,10 @@ export default class Eternal extends ModuleInstance {
             }
         });
         this.addSyncListener("EternalNo", (sender, content) => {
+            // Whoever is turned down has to be asked the next time
+            if (sender.MemberNumber === Player.Ownership?.MemberNumber) {
+                this.wishUntil = 0;
+            }
             BCSNotifyPlayer(`No eternal collar with ${nameOf(sender)}${SafeReasonSuffix(content.reason)}`);
         });
         this.timer = setInterval(() => this.tick(), TICK_MS);

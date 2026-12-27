@@ -8,7 +8,7 @@ import { curseSleeps, hasOwnCurse } from "@/system/bets/Lscg";
 import { hex, sha256 } from "@/utils/Crypto";
 import { getChatroomCharacter } from "@/utils/BCSCharacter";
 import { DAY, HOUR } from "@/utils/Duration";
-import { ME, OWNER, STRANGER, SUMMON, TALK, bets, command, core, eternal, g, openToAll, rules, runHook, sent, authority } from "./world";
+import { ME, OWNER, STRANGER, SUMMON, TALK, bets, command, core, eternal, g, hookResult, openToAll, rules, runHook, sent, authority } from "./world";
 
 type Said = { message: string; action?: string; [key: string]: unknown };
 const said = (action: string): Said[] => sent.map((m) => m.data.Dictionary as Said)
@@ -55,6 +55,7 @@ beforeEach(() => {
         InventoryIsPermissionBlocked: (_c: unknown, name: string) => blocked.includes(name),
         InventoryOwnerOnlyItem: (item: Worn) => item.Asset.Name === "OwnersCollar",
         InventoryLoverOnlyItem: () => false, InventoryFamilyOnlyItem: () => false,
+        InventoryItemHasEffect: (item: { Asset: { Effect?: string[] } }, effect: string) => item.Asset.Effect?.includes(effect) === true,
         ValidationSanitizeProperties: () => false, InventoryCraft: () => {}, CharacterRefresh: () => {}, ChatRoomCharacterUpdate: () => {},
     });
 });
@@ -659,4 +660,81 @@ test("only crafts with a working curse in LSCG count as cursed", () => {
     assert.match(curseSleeps(them, "T")!, /does not have LSCG/);
     assert.match(curseSleeps(character(STRANGER, { LSCG: lscg({ Vulnerable: false }) }), "T")!, /switched off/);
     assert.equal(curseSleeps(character(STRANGER, { LSCG: lscg() }), "T"), null);
+});
+
+// --- What a lost item covers ---
+
+const wear = (group: string, name: string, block: string[] = [], effect: string[] = []) =>
+    ({ Asset: { Name: name, Description: name, Block: block, Effect: effect, Group: { Name: group, Category: "Item" } } });
+test("the owner gets to a collar under something lost in a bet, and nobody else does", () => {
+    const collar = wear("ItemNeck", "Collar"), hood = wear("ItemHood", "Hood", ["ItemNeck", "ItemMouth"]), box = wear("ItemDevices", "Box", [], ["Enclose"]);
+    const sub = character(STRANGER, { Ownership: { MemberNumber: ME, Stage: 0 }, Appearance: [collar, hood] });
+    g.ChatRoomCharacter = [g.Player, sub];
+    const wrapper = getChatroomCharacter(STRANGER)!;
+    const lost = (...pieces: string[]): void => { wrapper.BCSData = { bets: { debts: [{ id: "d", winner: 5, pieces }] } }; };
+    const blocked = (group: string, activity = false): unknown => hookResult("InventoryGroupIsBlockedForCharacter", [sub, group, activity], true);
+    lost();
+    assert.equal(blocked("ItemNeck"), true, "an ordinary hood covers it for everyone, as in the game");
+    lost("ItemHood:Hood");
+    assert.equal(blocked("ItemNeck"), false);
+    assert.equal(blocked("ItemNeck", true), true, "touching stays as it is");
+    lost("ItemHood:OtherHood");
+    assert.equal(blocked("ItemNeck"), true, "somebody put another hood on since");
+    // Two things cover it, and only one was lost
+    (sub as unknown as { Appearance: unknown[] }).Appearance = [collar, hood, box];
+    lost("ItemHood:Hood");
+    assert.equal(blocked("ItemNeck"), true);
+    lost("ItemHood:Hood", "ItemDevices:Box");
+    assert.equal(blocked("ItemNeck"), false);
+    (sub as unknown as { Ownership: { MemberNumber: number } }).Ownership.MemberNumber = OWNER;
+    assert.equal(blocked("ItemNeck"), true, "not theirs");
+    assert.equal(hookResult("InventoryGroupIsBlockedForCharacter", [{ ...player(), IsPlayer: () => true }, "ItemNeck"], true), true, "never for the player themselves");
+});
+
+test("the loser hears what is covered, and only once", async () => {
+    const heard: string[] = [];
+    g.ChatRoomSendLocal = (text: string) => { heard.push(text); };
+    await sitDown();
+    await put({ add: { kind: "set", name: "Hood", who: ME, minutes: 60, items: [{ group: "ItemHood", asset: "Hood", name: "My hood" }] } });
+    const collar = wear("ItemNeck", "Leather Collar");
+    player().Appearance = [collar] as never;
+    const put_ = g.InventoryWear as (...args: unknown[]) => { Asset: object };
+    g.InventoryWear = (...args: unknown[]) => {
+        const item = put_(...args);
+        Object.assign(item.Asset, { Block: ["ItemNeck"], Effect: [] });
+        return item;
+    };
+    await play(false);
+    later(SHOW_MS);
+    bets.tick();
+    bets.tick();
+    const told = heard.filter((text) => text.includes("covers what you wear underneath"));
+    assert.equal(told.length, 1, heard.join("\n"));
+    assert.match(told[0]!, /My hood.*Leather Collar/);
+});
+
+test("lost twice, taken off once: it stays off", async () => {
+    await sitDown();
+    await put(set(ME));
+    await play(false);
+    bets.edit({ again: true });
+    await bets.settled();
+    await put(set(ME));
+    await play(false);
+    later(SHOW_MS);
+    bets.tick();
+    assert.equal(bets.Debts.length, 2);
+    assert.equal(worn.get("ItemArms")?.Asset.Name, "Rope");
+    ownerChanges(STRANGER, () => { worn.delete("ItemArms"); });
+    muchLater();
+    assert.equal(worn.has("ItemArms"), false, "the older bet does not bring it back");
+    assert.equal(worn.get("ItemMouth")?.Asset.Name, "Gag", "the rest stays on");
+});
+
+test("others learn at once which items were lost, before they are even on", async () => {
+    await sitDown();
+    await put(set(ME));
+    await play(false);
+    const [debt] = bets.publicBets().debts as { pieces: string[] }[];
+    assert.ok(debt!.pieces.includes("ItemArms:Rope"), JSON.stringify(debt));
 });
