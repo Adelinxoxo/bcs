@@ -350,7 +350,8 @@ export default class Core extends ModuleInstance {
     }
 
     /** Shows the question; replaceable, so the tests can answer. */
-    askPlayer: (text: string, withdrawn?: AbortSignal) => Promise<boolean> = (text, withdrawn) => modalAsk(text, ANSWER_TIME, withdrawn);
+    askPlayer: (text: string, withdrawn?: AbortSignal, danger?: boolean) => Promise<boolean> =
+        (text, withdrawn, danger) => modalAsk(text, ANSWER_TIME, withdrawn, danger);
     private asking = false;
     private readonly saidNo = new Map<number, number>();
 
@@ -366,8 +367,9 @@ export default class Core extends ModuleInstance {
      * Asks the player on behalf of someone else, one question at a time.
      * Resolves to null for a yes, otherwise to the reason for the other side.
      * With `withdrawn` the question can be taken back while it is on screen.
+     * `danger` is for what cannot be undone.
      */
-    async askFirst(sender: Character, senderNumber: number, question: string, withdrawn?: AbortSignal): Promise<string | null> {
+    async askFirst(sender: Character, senderNumber: number, question: string, withdrawn?: AbortSignal, danger?: boolean): Promise<string | null> {
         const refusal = this.askRefusal(senderNumber);
         if (refusal !== null) {
             return refusal;
@@ -375,7 +377,7 @@ export default class Core extends ModuleInstance {
         this.asking = true;
         SendBCSMessage({ message: "Asked" }, senderNumber);
         try {
-            const yes = await this.askPlayer(question, withdrawn);
+            const yes = await this.askPlayer(question, withdrawn, danger);
             if (withdrawn?.aborted) {
                 return "it was taken back";
             }

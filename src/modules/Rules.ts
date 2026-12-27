@@ -929,7 +929,7 @@ export default class Rules extends ModuleInstance {
             return lost;
         }
         if (this.isRuleCollarLocked(id)) {
-            return "it belongs to your eternal collar. Only your owner can take that off.";
+            return "it belongs to your eternal collar. That only ends if your owner releases you in the game.";
         }
         const by = this.peekRuleState(id).addedBy;
         const own = !by || by.member === Player.MemberNumber;

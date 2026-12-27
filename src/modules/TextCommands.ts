@@ -7,6 +7,8 @@ import { STATE_LABELS, formatStatDuration } from "@/system/statistics/StatTypes"
 import { EscapeHtml, ListSyncListeners, NotifyPlayer } from "@/utils/Messaging";
 import { getAllCharactersInRoom } from "@/utils/BCSCharacter";
 import { parseBCSVersion } from "@/utils/Version";
+import { lasted } from "@/utils/Duration";
+import { clubTime } from "@/modules/Strict";
 import type RoomTemplates from "@/modules/RoomTemplates";
 import type Rules from "@/modules/Rules";
 import type Curses from "@/modules/Curses";
@@ -270,7 +272,7 @@ export default class TextCommands extends ModuleInstance {
             handler: () => {
                 const collar = this.ModuleManager.getModule<Eternal>("eternal")?.Collar;
                 this.reply(collar
-                    ? `You wear ${EscapeHtml(collar.ownerName)}'s eternal collar since ${new Date(collar.since).toLocaleDateString()}. Only they can take it off.`
+                    ? `You wear ${EscapeHtml(collar.ownerName)}'s eternal collar for ${lasted(collar.since, clubTime())}, since ${new Date(collar.since).toLocaleDateString()}.${collar.witness ? ` The witness was ${EscapeHtml(collar.witness)}.` : ""}`
                     : "You wear no eternal collar. More in BCS under Settings, Eternal collar.");
             },
         },

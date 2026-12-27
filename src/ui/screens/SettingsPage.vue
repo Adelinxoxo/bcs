@@ -69,8 +69,8 @@ const GROUPS: { title: string; rows: Row[] }[] = [
             { label: "Setup", note: "Pick who controls you, or let a few questions decide", component: Setup },
             { label: "Give someone your keys", note: "They control your BCS until they give them back", action: giveKeys },
             { label: "Roles", note: "Co-owners, mistresses and roles of your own", module: "roles", component: RolesView },
-            { label: "Strict mode and reset", note: "Lock yourself out for a week or more, or delete everything", module: "strict", component: StrictView },
-            { label: "Eternal collar", note: local ? "A collar with rules that only your owner can take off" : "A collar with rules that only their owner can take off", module: "eternal", component: EternalView },
+            { label: "Strict mode and reset", note: local ? "Lock yourself out for a week or more, or delete everything" : "They cannot change anything themselves for a week or more", module: "strict", component: StrictView },
+            { label: "Eternal collar", note: "Belong to an owner forever. Once it is on, nobody can take it off", module: "eternal", component: EternalView },
         ],
     },
     {

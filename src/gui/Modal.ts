@@ -18,8 +18,10 @@ interface ModalOptions {
     unansweredAfter?: number;
     /** Takes the question back; it then counts as the last button */
     withdrawn?: AbortSignal;
-    /** Style the affirmative button red for destructive actions */
+    /** For what cannot be undone: red, with the word "Warning" on top, and Enter does not confirm it */
     danger?: boolean;
+    /** Has to be typed into the input before the affirmative button works */
+    word?: string;
 }
 
 interface ModalResult {
@@ -49,14 +51,15 @@ function buildModal(options: ModalOptions, resolve: (result: ModalResult) => voi
     // Focusable so the modal actually holds keyboard focus - the key
     // handler below only acts while it does
     card.tabIndex = -1;
-    card.style.cssText = "outline:none;background:#150c1d;color:#f0e8f8;border:1px solid #a34df0;"
-        + "border-left:5px solid #a34df0;border-radius:8px;max-width:min(520px,calc(100vw - 24px));min-width:min(340px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow-y:auto;box-sizing:border-box;"
+    const edge = options.danger ? "#e05252" : "#a34df0";
+    card.style.cssText = `outline:none;background:#150c1d;color:#f0e8f8;border:1px solid ${edge};border-left:5px solid ${edge};`
+        + "border-radius:8px;max-width:min(520px,calc(100vw - 24px));min-width:min(340px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow-y:auto;box-sizing:border-box;"
         + "padding:20px 24px;font-family:system-ui,sans-serif;font-size:17px;line-height:1.5;"
         + "box-shadow:0 8px 40px rgba(0,0,0,0.6);";
 
     const title = document.createElement("div");
-    title.textContent = "BCS";
-    title.style.cssText = "color:#c42aa6;font-weight:600;margin-bottom:8px;";
+    title.textContent = options.danger ? "BCS - Warning" : "BCS";
+    title.style.cssText = `color:${options.danger ? "#e05252" : "#c42aa6"};font-weight:600;margin-bottom:8px;`;
     card.appendChild(title);
 
     const text = document.createElement("div");
@@ -92,6 +95,7 @@ function buildModal(options: ModalOptions, resolve: (result: ModalResult) => voi
     const takeBack = (): void => finish(cancel);
     options.withdrawn?.addEventListener("abort", takeBack);
 
+    const typed = (): boolean => options.word === undefined || input?.value.trim().toUpperCase() === options.word;
     options.buttons.forEach((label, i) => {
         const btn = document.createElement("button");
         btn.textContent = label;
@@ -99,8 +103,20 @@ function buildModal(options: ModalOptions, resolve: (result: ModalResult) => voi
         const background = affirmative ? (options.danger ? "#c94f4f" : "#a34df0") : "#44295a";
         btn.style.cssText = `background:${background};color:#fff;border:none;border-radius:4px;`
             + "padding:8px 18px;font-size:16px;cursor:pointer;font-family:inherit;";
-        btn.addEventListener("click", () => finish(label));
+        btn.addEventListener("click", () => {
+            if (!affirmative || typed()) {
+                finish(label);
+            }
+        });
         row.appendChild(btn);
+        if (affirmative && options.word !== undefined) {
+            const follow = (): void => {
+                btn.disabled = !typed();
+                btn.style.opacity = btn.disabled ? "0.4" : "1";
+            };
+            input?.addEventListener("input", follow);
+            follow();
+        }
     });
     card.appendChild(row);
 
@@ -112,7 +128,7 @@ function buildModal(options: ModalOptions, resolve: (result: ModalResult) => voi
         if (!overlay.contains(document.activeElement)) {
             return;
         }
-        if (event.key === "Enter" && options.danger !== true && options.unansweredAfter === undefined) {
+        if (event.key === "Enter" && options.danger !== true && options.unansweredAfter === undefined && options.word === undefined) {
             event.stopPropagation();
             finish(options.buttons[0]!);
         } else if (event.key === "Escape") {
@@ -127,7 +143,10 @@ function buildModal(options: ModalOptions, resolve: (result: ModalResult) => voi
     openModals++;
     if (options.unansweredAfter !== undefined) {
         unanswered = setTimeout(() => finish(cancel), options.unansweredAfter);
-        return;
+        // Something to type only comes right after a yes to the question before it
+        if (options.word === undefined) {
+            return;
+        }
     }
     (input ?? card).focus();
     input?.select();
@@ -150,8 +169,14 @@ export function modalConfirm(text: string, danger = false): Promise<boolean> {
 }
 
 /** A yes/no question on behalf of someone else; no answer within the time means no. */
-export function modalAsk(text: string, unansweredAfter: number, withdrawn?: AbortSignal): Promise<boolean> {
-    return showModal({ text, buttons: ["Yes", "No"], unansweredAfter, withdrawn }).then((r) => r.button === "Yes");
+export function modalAsk(text: string, unansweredAfter: number, withdrawn?: AbortSignal, danger = false): Promise<boolean> {
+    return showModal({ text, buttons: ["Yes", "No"], unansweredAfter, withdrawn, danger }).then((r) => r.button === "Yes");
+}
+
+/** For what cannot be undone: `yes` works only once the word is typed. No answer within the time means no. */
+export function modalTyped(text: string, word: string, yes: string, unansweredAfter: number): Promise<boolean> {
+    return showModal({ text, buttons: [yes, "Cancel"], danger: true, input: { maxLength: 40 }, word, unansweredAfter })
+        .then((r) => r.button === yes);
 }
 
 /** prompt() replacement; null when cancelled. */

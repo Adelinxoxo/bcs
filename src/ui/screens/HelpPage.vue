@@ -99,6 +99,14 @@ const TOPICS: { title: string; answers: Answer[] }[] = [
                 go: { label: "Open Curses", tab: "curses" },
             },
             {
+                ask: "How do I get the eternal collar off?",
+                text: [
+                    "Nobody can take it off, not you and not your owner. That is the point of it, and why you both had to type a word before it locked.",
+                    "It only ends if your owner releases you in the game, so that they no longer own you.",
+                    "If your owner has been gone from the club for 30 days, you can reset your BCS.",
+                ],
+            },
+            {
                 ask: "Why can't I change my own rules?",
                 text: [
                     "The line under your name tells you. Usually your setup gives the control to others, strict mode is on, or someone has your keys. Single rules can also be locked by your owner, a lost bet or your eternal collar: that is written next to the rule.",

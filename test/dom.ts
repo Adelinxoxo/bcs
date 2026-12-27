@@ -98,7 +98,7 @@ export function mount(component: Component, prepare: (app: App<FakeNode>) => voi
     return { page, app };
 }
 
-/** The questions of BCS come up on the page itself: answered with yes, and with a name where one is asked for. */
+/** The questions of BCS come up on the page itself: answered with yes, and with a name or the word where one is asked for. */
 export function answeringDocument(): object {
     const body = new FakeNode("body");
     const add = body.appendChild.bind(body);
@@ -108,7 +108,7 @@ export function answeringDocument(): object {
             const nodes = child.all();
             const input = nodes.find((node) => node.tag === "input");
             if (input) {
-                input.value ||= "Test";
+                input.value ||= /Type ([A-Z]+) to/.exec(child.textContent)?.[1] ?? "Test";
             }
             nodes.find((node) => node.tag === "button")?.click();
         });

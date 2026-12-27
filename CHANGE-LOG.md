@@ -8,6 +8,13 @@
 - What the room hears afterwards still takes 5 minutes without BCS in the same room
 - Someone who was released while away is no longer watched
 - Settings, General: "Tell me when someone I control plays without BCS"
+- Eternal collar: nobody can take it off any more, the owner neither. "Take it off" is gone from the owner's side, and a request for it from an older version is refused. It ends only when the owner releases the submissive in the game. Collars from before count the same, and so do collars welded in BC+
+- Eternal collar: whoever starts it and whoever is asked both get the whole meaning first, in red, and then a last question that only goes on once FOREVER is typed. Closing it, or two minutes without an answer, means no
+- Eternal collar: an optional witness, picked from the room by whoever starts it. The witness is asked last: on screen with BCS 0.1.6, by whisper without ("(!bcs yes)"). Without their yes nothing locks. The name is shown on the collar's page as "Witness"; without one there is no word about it. The witness of a collar welded in BC+ is taken over
+- Eternal collar: releasing somebody who wears it, wherever in the game that starts, asks twice first (RELEASE has to be typed)
+- Eternal collar: both sides need 0.1.6 for a new one, because older versions do not warn
+- Eternal collar: the page says that it takes full ownership and that a trial is not enough, which was always the case, and follows a change of that while it is open
+- Questions about something that cannot be undone have a red frame and "Warning" on top
 - Eternal collar: the profile and its page say how long it has been on from the first minute (minutes, hours, days, then years and days). Before, the profile showed nothing until a full day had passed
 
 ## 0.1.5

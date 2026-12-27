@@ -5,6 +5,7 @@ import { InfoBeep } from "@/utils/BCUtils";
 import { BCSNotifyPlayer, GetBCSMessageFromBeep, SendAction, SendBCSBeep, SendBCSMessage } from "@/utils/Messaging";
 import { MINUTE, duration } from "@/utils/Duration";
 import { getChatroomCharacter } from "@/utils/BCSCharacter";
+import { readCollar } from "@/modules/Eternal";
 import type Authority from "@/modules/Authority";
 import type Core from "@/modules/Core";
 import type Curses from "@/modules/Curses";
@@ -38,6 +39,8 @@ interface Charge {
     owner?: boolean;
     /** Their BCS answered a question sent as a beep before, so no answer means something */
     answers?: true;
+    /** They wear the player's eternal collar */
+    eternal?: true;
     /** They were here without BCS: from when to when */
     missing?: { from: number; to: number };
 }
@@ -201,6 +204,12 @@ export default class Watch extends ModuleInstance {
         }
     }
 
+    /** What someone is called who wore the player's eternal collar when they last met, or null. */
+    wearsEternal(member: number): string | null {
+        const charge = this.charges[member];
+        return charge?.eternal ? charge.name : null;
+    }
+
     private drop(member: number): void {
         delete this.charges[member];
         this.away.delete(member);
@@ -337,8 +346,11 @@ export default class Watch extends ModuleInstance {
             SendBCSMessage({ message: "Unwatched", minutes: Math.floor((to - from) / MINUTE), ago: Date.now() - to }, member);
         }
         if (held === true && (owner || authority.remoteKeyHolder(character)?.member === Player.MemberNumber)) {
-            if (!known || known.missing || known.born !== born || known.name !== character.Nickname || known.owner !== owner) {
-                this.charges[member] = { name: character.Nickname, born, owner, ...(known?.answers ? { answers: true } : {}) };
+            const eternal = owner && readCollar(data["eternal"]?.["collar"]) !== null;
+            if (!known || known.missing || known.born !== born || known.name !== character.Nickname || known.owner !== owner || (known.eternal === true) !== eternal) {
+                this.charges[member] = {
+                    name: character.Nickname, born, owner, ...(known?.answers ? { answers: true } : {}), ...(eternal ? { eternal } : {}),
+                };
             }
             if (!known?.answers && !this.tried.has(member)) {
                 this.tried.add(member);

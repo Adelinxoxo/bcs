@@ -182,6 +182,7 @@ export default class StorageManager {
                 this.Data.modules = welding["welded"] === true && typeof welding["weldOwner"] === "number"
                     ? { ...others, eternal: { collar: {
                         owner: welding["weldOwner"], ownerName: welding["weldOwnerName"], since: welding["weldedAt"] ?? Date.now(),
+                        witness: typeof welding["weldWitnessName"] === "string" ? welding["weldWitnessName"] : null,
                     } } }
                     : others;
             }

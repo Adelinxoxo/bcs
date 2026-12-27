@@ -233,7 +233,7 @@ function pickMembers(setting: AnySetting): void {
 
         <!-- Status banners -->
         <p v-if="collarLocked" class="rounded-lg px-3 py-2 text-sm" style="background: rgba(224,82,82,0.12); color: #e05252;">
-            Held by an eternal collar. It is always on until the owner takes the collar off.
+            Held by an eternal collar. It is always on until the owner releases them in the game.
         </p>
         <p v-else-if="betHeld" class="rounded-lg px-3 py-2 text-sm" style="background: rgba(169,127,224,0.12); color: #a97fe0;">
             You lost this rule in a bet. It counts everywhere and always until that is over.

@@ -47,8 +47,9 @@ import StatsView from "@/ui/screens/StatsView.vue";
 import StrictView from "@/ui/screens/StrictView.vue";
 import { answeringDocument, dice, mount, settle, useSomething } from "./dom";
 import type { FakeNode } from "./dom";
-import { ME, STRANGER, authority, bets, g, modules, openToAll, parent } from "./world";
+import { ME, STRANGER, authority, bets, core, eternal, g, modules, openToAll, parent } from "./world";
 import { getChatroomCharacter } from "@/utils/BCSCharacter";
+import { modalTyped } from "@/gui/Modal";
 import type { SetItem, Stake } from "@/system/bets/BetTypes";
 
 // Opens every screen of the window. A screen that breaks while it opens stays
@@ -196,6 +197,57 @@ for (const [name, cases] of Object.entries(SCREENS)) {
 test("RuleConfig opens for every rule", async () => {
     for (const { id } of (modules.rules as unknown as { Definitions: { id: string }[] }).Definitions) {
         await useAll(id, RuleConfig, { ruleId: id }, 12);
+    }
+});
+
+test("what cannot be undone needs the word, not just a click", async () => {
+    const page = (g.document as { body: FakeNode }).body;
+    // Without the helper that answers everything
+    page.appendChild = (child) => { page.insert(child, null); return child; };
+    let answer: boolean | null = null;
+    void modalTyped("Type FOREVER to go on.", "FOREVER", "Lock it", 60_000).then((yes) => { answer = yes; });
+    await settle();
+    const yes = find(page, "button", "Lock it"), input = page.all().find((node) => node.tag === "input")!;
+    for (const word of ["", "FOREVE", "forever and ever"]) {
+        input.value = word;
+        input.fire("input");
+        assert.equal(yes["disabled"], true, word);
+        yes.click();
+        await settle();
+        assert.equal(answer, null, `goes on with "${word}"`);
+    }
+    input.value = " forever ";
+    input.fire("input");
+    assert.equal(yes["disabled"], false);
+    yes.click();
+    await settle();
+    assert.equal(answer, true);
+    void modalTyped("Type FOREVER to go on.", "FOREVER", "Lock it", 60_000).then((yes) => { answer = yes; });
+    await settle();
+    find(page, "button", "Cancel").click();
+    await settle();
+    assert.equal(answer, false);
+});
+
+test("the eternal collar can be used in all its states, from both sides", async () => {
+    const player = g.Player as { Ownership: unknown }, them = (g.ChatRoomCharacter as Record<string, unknown>[])[1]!;
+    core.Data.firstRun = false;
+    const other = getChatroomCharacter(STRANGER)!;
+    other.BCSVersion = "0.1.6";
+    for (const witness of [undefined, null, "Friend"]) {
+        const collar = (owner: number): unknown => (witness === undefined ? null : { owner, ownerName: "Somebody", since: 5, witness });
+        player.Ownership = { MemberNumber: STRANGER, Name: "Stranger", Stage: 1 };
+        eternal.Data.collar = collar(STRANGER);
+        await useAll("EternalView", EternalView, {}, 60);
+        them["Ownership"] = { MemberNumber: ME, Name: "Sub", Stage: 1 };
+        other.BCSData!["eternal"] = { collar: collar(ME) };
+        await useAll("EternalView", EternalView, { member: STRANGER }, 60);
+        const { page } = open(EternalView, { member: STRANGER });
+        // Once it is on, there is no button at all
+        assert.equal(page.all().filter((node) => node.tag === "button").length > 0, witness === undefined);
+        assert.equal(page.textContent.includes("With a witness"), witness === undefined);
+        assert.equal(page.textContent.includes("WitnessFriend"), witness === "Friend");
+        assert.equal(page.textContent.includes("Witness"), witness === "Friend", "without one there is no word about it");
     }
 });
 
