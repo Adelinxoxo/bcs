@@ -7,7 +7,7 @@ import { RuleDefinition } from "@/system/rules/RuleTypes";
 export const ForbidBeepMessages: RuleDefinition = {
     id: "social.forbidBeepMessages",
     name: "Forbid beep messages",
-    description: "The player cannot send beeps with message content to friends.",
+    description: "The player cannot write anything in a beep.",
     category: "Social",
     bcxEquivalent: "speech_restrict_beep_send",
     announceAttempt: "{Name} tried to send a beep message, which a rule forbids.",

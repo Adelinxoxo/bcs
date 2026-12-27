@@ -8,8 +8,8 @@ import { stringListValue } from "@/system/gui/Settings";
 export const ListenToMyVoice: RuleDefinition = {
     id: "other.listenToMyVoice",
     name: "Listen to my voice",
-    description: "One of the configured sentences appears to the player at random, at the set "
-        + "interval, while they are in a chat room. Only they can see it.",
+    description: "Now and then the player sees one of your sentences in the chat, like a voice in their head. "
+        + "Nobody else sees it.",
     category: "Other",
     bcxEquivalent: "other_constant_reminder",
     settings: [

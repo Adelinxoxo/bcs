@@ -13,7 +13,7 @@ function isShouting(content: string): boolean {
 export const ForbidShouting: RuleDefinition = {
     id: "speech.forbidShouting",
     name: "Forbid shouting",
-    description: "All-caps chat messages are lowered to normal speech when enforced.",
+    description: "The player cannot shout: words in capitals become normal ones.",
     category: "Speech",
     announceAttempt: "{Name} tried to shout, but a rule quieted them.",
     announceViolation: "{Name} shouted, which a rule frowns upon.",

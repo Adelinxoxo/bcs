@@ -86,7 +86,7 @@ function toggleSelf(id: string): void {
 <template>
     <div class="@container flex flex-col gap-4">
         <p class="max-w-3xl text-fg-dim">
-            Whoever has the role on the right, or a higher one, may do it. The switch says whether {{ remote ? "they" : "you" }} may do it {{ remote ? "themselves" : "yourself" }}. The owner always may.
+            The menu on the right says who may do it: people with that role, and everyone above it. Public means everyone. The switch says whether {{ remote ? "they" : "you" }} may do it {{ remote ? "themselves" : "yourself" }}. The owner always may.
         </p>
         <div class="gap-x-11 @3xl:columns-2">
             <section

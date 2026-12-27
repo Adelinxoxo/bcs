@@ -10,9 +10,8 @@ function normalize(text: string): string {
 export const RestrainedSpeech: RuleDefinition = {
     id: "speech.restrainedSpeech",
     name: "Restrained speech",
-    description: "The player can only say the configured phrases, nothing else "
-        + "(case and end punctuation are ignored). "
-        + "Purely out-of-character messages are exempt.",
+    description: "The player can only say these sentences, nothing else. Messages in (brackets) are still "
+        + "possible.",
     category: "Speech",
     bcxEquivalent: "speech_restrained_speech",
     announceAttempt: "{Name} tried to say something they are not allowed to.",

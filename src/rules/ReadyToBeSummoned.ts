@@ -13,11 +13,10 @@ import { membersValue } from "@/system/gui/Settings";
 export const ReadyToBeSummoned: RuleDefinition = {
     id: "other.summon",
     name: "Ready to be summoned",
-    description: "The player's owner and configured members can summon the player from anywhere in the club with a beep "
-        + "whose message starts with the summon text (or just \"summon\"). After the delay, the "
-        + "player is pulled to the summoner's room - ignoring leashes and locked doors. If the "
-        + "target room is full, they end up in the lobby. The summoner must be in a room and leave "
-        + "\"attach room\" enabled when writing the beep, or it carries no room to move to.",
+    description: "Whoever may summon the player can call them from anywhere in the club: send them a beep "
+        + "that starts with the summon text (or just \"summon\"), with the room attached. After a moment "
+        + "the player is pulled into that room, whatever leash or locked door is in the way. If the "
+        + "room is full, they end up in the lobby. Their owner may always do it.",
     category: "Other",
     bcxEquivalent: "alt_forced_summoning",
     settings: [

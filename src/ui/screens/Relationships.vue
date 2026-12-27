@@ -144,6 +144,7 @@ function browse(): void {
         >Try again</button>
     </div>
     <div v-else class="flex h-full flex-col gap-3">
+        <p class="text-sm text-fg-dim">{{ local ? "Give people a name that you see and use instead of their own. With \"Must use it\" you cannot say their real name in chat." : "What they call people. With \"Must use it\" they cannot say the real name in chat." }}</p>
         <p v-if="rows.length === 0" class="px-2 text-fg-dim">Nobody has a name of your choosing yet.</p>
         <div v-else class="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
             <div class="flex items-center gap-3 px-3 pb-1 text-sm text-fg-dim">

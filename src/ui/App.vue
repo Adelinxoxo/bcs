@@ -3,6 +3,8 @@ import { computed, inject, onMounted, provide, ref } from "vue";
 import { NAV_KEY, WINDOW_KEY } from "@/ui/nav";
 import { useBcsVersion } from "@/ui/composables";
 import AboutPage from "@/ui/screens/AboutPage.vue";
+import HelpPage from "@/ui/screens/HelpPage.vue";
+import type { TabId } from "@/ui/Shell";
 import AuthorityPage from "@/ui/screens/Authority.vue";
 import CommandsView from "@/ui/screens/CommandsView.vue";
 import RulesPage from "@/ui/screens/RulesPage.vue";
@@ -38,7 +40,7 @@ const coreModule = core.ModuleManager.getModule<Core>("core");
 const authority = core.ModuleManager.getModule<Authority>("authority");
 const strict = core.ModuleManager.getModule<Strict>("strict");
 
-type Tab = "rules" | "curses" | "commands" | "bets" | "permissions" | "statistics" | "logs" | "settings" | "about";
+type Tab = TabId;
 /** What is used every day; everything else is a row under Settings. */
 const TABS: { id: Tab; label: string; module?: string; component: Component; only?: "own" | "others" }[] = [
     { id: "rules", label: "Rules", module: "rules", component: RulesPage },
@@ -53,6 +55,31 @@ const TABS: { id: Tab; label: string; module?: string; component: Component; onl
 ];
 
 const tab = ref<Tab>("rules");
+/** What each page is for, on the player's own BCS and on somebody else's. */
+const intro = computed(() => {
+    const who = name.value;
+    const own: Partial<Record<Tab, string>> = {
+        rules: "What you must do or cannot do. These rules are on you. To put rules on someone else, open their profile in the game and click BCS there.",
+        curses: "A cursed place on your body keeps what belongs there: when it is taken off, it comes back.",
+        bets: "Play for rules, restraints or time. What you won and what you lost is listed here too.",
+        statistics: "How long you were tied, gagged and more, and which rules you broke.",
+        logs: "What happened to you: broken rules, changes, bets and more.",
+    };
+    const others: Partial<Record<Tab, string>> = {
+        rules: `What ${who} must do or cannot do. Pick a preset, or switch single rules on and off.`,
+        curses: `A cursed place on ${who}'s body keeps what belongs there: when it is taken off, it comes back.`,
+        commands: `Click a command, and ${who} does it right away.`,
+        bets: `What ${who} lost in bets. What you won yourself is also in your own BCS, under Bets.`,
+        statistics: `How long ${who} was tied, gagged and more, and which rules they broke.`,
+        logs: `What happened to ${who}: broken rules, changes, bets and more.`,
+    };
+    return (member.value === null ? own : others)[tab.value] ?? null;
+});
+function help(): void {
+    if (current.value?.title !== "Help") {
+        nav.push({ component: HelpPage, title: "Help", props: member.value === null ? undefined : { member: member.value } });
+    }
+}
 const member = computed(() => win.Viewing);
 
 /** The first start is a page of its own: nothing else makes sense before it. */
@@ -178,7 +205,7 @@ const status = computed(() => {
     }
     return authority?.remoteHasPermission(character.value, "rules.edit")
         ? "They let you change their rules."
-        : "You can look, but not change their rules.";
+        : "You can look, but not change their rules. They can allow it under Permissions in their own BCS.";
 });
 
 /** Strict mode and a reset that was asked for: nobody should have to look for these. */
@@ -226,7 +253,11 @@ const current = computed(() => nav.stack[nav.stack.length - 1]);
                         <p v-if="!welcome && !win.minimized.value" :class="owned ? '' : 'text-fg-dim'" :style="owned ? 'color: var(--bcs-owner);' : ''">{{ status }}</p>
                         <p v-if="strictLine && !welcome && !win.minimized.value" class="text-fg-dim">{{ strictLine }}</p>
                     </div>
-                    <span v-if="!welcome" class="px-1 pt-1 text-sm text-fg-dim">BCS</span>
+                    <button
+                        v-if="!welcome && !win.minimized.value"
+                        class="rounded px-2 py-0.5 underline underline-offset-2 hover:bg-surface-hover"
+                        @click="help()"
+                    >Help</button>
                     <button
                         class="rounded px-2 py-0.5 text-fg-dim hover:bg-surface-hover hover:text-fg"
                         :title="light ? 'Switch to dark' : 'Switch to light'"
@@ -258,7 +289,7 @@ const current = computed(() => nav.stack[nav.stack.length - 1]);
                             title="Everyone else, also the person themselves, can look but change nothing. Their own permissions stay as they are and count again when you switch this off."
                         >
                             <input type="checkbox" role="switch" :checked="onlyMe" @change="flipOnlyMe()">
-                            <span>Only I control their BCS</span>
+                            <span>Only I control their BCS <span class="text-sm text-fg-dim">everyone else can only look</span></span>
                         </label>
                         <label
                             v-if="owned"
@@ -266,7 +297,7 @@ const current = computed(() => nav.stack[nav.stack.length - 1]);
                             title="They cannot change anything themselves, and a reset takes them 7 days. It lasts until you switch it off."
                         >
                             <input type="checkbox" role="switch" :checked="strictOn" @click.prevent="flipStrict()">
-                            <span>Strict mode</span>
+                            <span>Strict mode <span class="text-sm text-fg-dim">they cannot change anything themselves</span></span>
                         </label>
                         <button v-if="keys && (owned || holding)" class="underline underline-offset-2" @click="returnKeys()">{{ holding ? "Give the keys back" : `Take the keys from ${keys.name}` }}</button>
                         <button
@@ -300,6 +331,7 @@ const current = computed(() => nav.stack[nav.stack.length - 1]);
                     </div>
                 </template>
                 <main v-show="!win.minimized.value" class="min-h-0 flex-1 overflow-y-auto px-6 pb-5 pt-4">
+                    <p v-if="intro && !welcome && nav.depth === 1" class="max-w-3xl pb-3 text-sm text-fg-dim">{{ intro }}</p>
                     <component :is="current.component" v-bind="current.props" v-if="current" :key="`${member}:${tab}:${nav.depth}`" />
                 </main>
             </div>

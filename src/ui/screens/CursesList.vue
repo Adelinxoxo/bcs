@@ -43,7 +43,7 @@ function groupLabel(group: string): string {
 function summary(slot: (typeof slots.value)[number]): string {
     const lockLabel = CURSE_LOCKS.find((l) => l.asset !== "" && l.asset === slot.lock)?.label;
     if (slot.items.length === 0) {
-        return slot.allowEmpty ? "Cursed empty" : "Empty (inactive)";
+        return slot.allowEmpty ? "Cursed empty" : "Nothing chosen yet";
     }
     return `${slot.items.length} allowed item${slot.items.length === 1 ? "" : "s"}${slot.allowEmpty ? ", may be empty" : ""}`
         + (lockLabel ? `, ${lockLabel.toLocaleLowerCase()}` : "");
@@ -56,7 +56,7 @@ function openSlot(group: string): void {
 function addCurse(): void {
     nav.push({
         component: SlotGrid,
-        title: "Curse a place",
+        title: "Curse a body part",
         props: {
             note: "Click a place to curse it. What is worn there now has to stay, exactly as it is. "
                 + "A place with nothing on it has to stay empty. Purple is cursed already, green has something on.",
@@ -98,14 +98,13 @@ function toggleAnnounce(): void {
 <template>
     <p v-if="dead" class="text-fg-dim">They are no longer in this room.</p>
     <div v-else class="flex h-full flex-col gap-3">
-        <p class="text-fg-dim">What is cursed comes back when it is taken off.</p>
         <div class="flex flex-wrap items-center gap-4">
             <button
                 v-if="canEdit"
                 class="rounded-lg px-4 py-2 font-semibold"
                 style="background: var(--bcs-fill); color: var(--bcs-on-accent);"
                 @click="addCurse()"
-            >Curse a place</button>
+            >Curse a body part</button>
             <label v-if="local" class="flex cursor-pointer items-center gap-2" :class="{ 'opacity-50': !canEdit }">
                 <input
                     type="checkbox"
@@ -115,11 +114,14 @@ function toggleAnnounce(): void {
                     :disabled="!canEdit"
                     @change="toggleAnnounce()"
                 >
-                <span>Announce curse activity in chat</span>
+                <span>Tell the room when a curse puts something back</span>
             </label>
-            <span v-if="!canEdit" class="text-sm text-fg-dim">You may look, but not change anything here.</span>
+            <span v-if="!canEdit" class="text-sm text-fg-dim">You can look, but not change anything here.</span>
         </div>
-        <p v-if="slots.length === 0" class="pt-1 text-fg-dim">Nothing is cursed yet.</p>
+        <p v-if="slots.length === 0" class="max-w-3xl pt-1 text-fg-dim">
+            Nothing is cursed yet.
+            <template v-if="canEdit">Pick a body part, and what is worn there now has to stay. After that you can allow other items too, add a lock, or say when it counts.</template>
+        </p>
 
         <div class="@container min-h-0 flex-1 overflow-y-auto">
             <div class="grid grid-cols-1 content-start gap-x-8 gap-y-0.5 @3xl:grid-cols-2 @6xl:grid-cols-3">
@@ -133,7 +135,7 @@ function toggleAnnounce(): void {
                     <span
                         class="shrink-0 text-sm font-semibold"
                         :style="{ color: slot.active ? '#4caf6d' : 'var(--bcs-text-dim)' }"
-                    >{{ slot.active ? "Active" : "Inactive" }}</span>
+                    >{{ slot.active ? "On" : "Off" }}</span>
                     <span class="max-w-56 truncate text-sm text-fg-dim">{{ summary(slot) }}</span>
                 </button>
             </div>

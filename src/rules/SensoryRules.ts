@@ -11,8 +11,7 @@ import { membersValue } from "@/system/gui/Settings";
 export const SensoryDepSound: RuleDefinition = {
     id: "sensory.sound",
     name: "Sensory deprivation: Sound",
-    description: "Impacts the player's natural hearing the same way items do, independent of them. "
-        + "Strength is adjustable; stacks with worn items.",
+    description: "The player hears badly, as if they wore earplugs. Earplugs on top make it worse.",
     category: "Sensory",
     bcxEquivalent: "alt_restrict_hearing",
     settings: [{
@@ -37,8 +36,8 @@ export const SensoryDepSound: RuleDefinition = {
 export const HearingWhitelist: RuleDefinition = {
     id: "sensory.hearingWhitelist",
     name: "Hearing whitelist",
-    description: "The listed members are always understood clearly, no matter how deafened the "
-        + "player is (by items or rules). Optionally even when those members are gagged.",
+    description: "The player always understands these people, however deaf they are. If you like, also when "
+        + "those people are gagged.",
     category: "Sensory",
     bcxEquivalent: "alt_hearing_whitelist",
     settings: [
@@ -90,8 +89,7 @@ export const HearingWhitelist: RuleDefinition = {
 export const SensoryDepSight: RuleDefinition = {
     id: "sensory.sight",
     name: "Sensory deprivation: Sight",
-    description: "Impacts the player's natural eyesight the same way items do, independent of them. "
-        + "Strength is adjustable; stacks with worn items.",
+    description: "The player sees badly, as if they wore a blindfold. A blindfold on top makes it worse.",
     category: "Sensory",
     bcxEquivalent: "alt_restrict_sight",
     settings: [{
@@ -117,8 +115,7 @@ export const SensoryDepSight: RuleDefinition = {
 export const SeeingWhitelist: RuleDefinition = {
     id: "sensory.seeingWhitelist",
     name: "Seeing whitelist",
-    description: "The listed members are always seen normally, no matter how blinded the player "
-        + "is (by items or rules).",
+    description: "The player always sees these people, however blind they are.",
     category: "Sensory",
     bcxEquivalent: "alt_seeing_whitelist",
     settings: [{

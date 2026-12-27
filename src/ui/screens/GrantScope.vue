@@ -47,8 +47,7 @@ function toggleScoped(itemId: string): void {
 <template>
     <div v-if="role" class="flex max-w-3xl flex-col gap-2">
         <p class="px-3 text-sm text-fg-dim">
-            Choose what this role's grant covers: everything, or only the ticked items. Members can
-            then use the permission exactly on those items and nothing else.
+            What may people with this role change? Everything, or only what you tick here.
         </p>
         <label
             class="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 font-semibold hover:bg-surface"

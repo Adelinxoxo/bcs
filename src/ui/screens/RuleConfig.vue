@@ -5,6 +5,7 @@ import { useBcsVersion, useNow } from "@/ui/composables";
 import SettingRow from "@/ui/components/SettingRow.vue";
 import Conditions from "@/ui/screens/Conditions.vue";
 import { PICKER_KEY } from "@/ui/picker";
+import { unfinished } from "@/system/rules/Unfinished";
 import { LocalRuleAccess, RemoteRuleAccess } from "@/system/rules/RuleAccess";
 import { bcsCharacter } from "@/ui/composables";
 import type Authority from "@/modules/Authority";
@@ -48,6 +49,7 @@ const state = computed(() => {
     version.value;
     return access.state(props.ruleId);
 });
+const missing = computed(() => unfinished(definition, state.value.settings));
 const isOwner = access.isOwner();
 const ownerLocked = computed(() => {
     version.value;
@@ -225,6 +227,10 @@ function pickMembers(setting: AnySetting): void {
             >Save</button>
         </div>
 
+        <p v-if="missing" class="rounded-lg px-3 py-2 text-sm" style="background: rgba(218,165,32,0.12); color: #daa520;">
+            This rule does nothing yet. {{ missing }}
+        </p>
+
         <!-- Status banners -->
         <p v-if="collarLocked" class="rounded-lg px-3 py-2 text-sm" style="background: rgba(224,82,82,0.12); color: #e05252;">
             Held by an eternal collar. It is always on until the owner takes the collar off.
@@ -247,6 +253,20 @@ function pickMembers(setting: AnySetting): void {
         <p v-if="ownerLocked && !isOwner" class="rounded-lg px-3 py-2 text-sm" style="background: rgba(218,165,32,0.12); color: #daa520;">
             Locked by {{ local ? "your" : "their" }} owner - only they can change this rule.
         </p>
+
+        <!-- Custom settings -->
+        <section v-if="definition.settings && definition.settings.length > 0" class="flex flex-col gap-1">
+            <h3 class="px-3 text-lg font-semibold">Settings</h3>
+            <SettingRow
+                v-for="setting in definition.settings"
+                :key="setting.name"
+                :setting="setting"
+                :value="settingValue(setting)"
+                :disabled="!settingActive(setting)"
+                @update="setSetting(setting, $event)"
+                @pick-members="pickMembers(setting)"
+            />
+        </section>
 
         <!-- Toggles -->
         <section class="flex flex-col gap-1">
@@ -316,20 +336,6 @@ function pickMembers(setting: AnySetting): void {
                 >{{ usesGlobal ? "When they apply" : "When it applies" }}</button>
                 <span class="min-w-0 flex-1 truncate text-sm text-fg-dim">{{ conditionsSummary }}</span>
             </div>
-        </section>
-
-        <!-- Custom settings -->
-        <section v-if="definition.settings && definition.settings.length > 0" class="flex flex-col gap-1">
-            <h3 class="px-3 text-lg font-semibold">Settings</h3>
-            <SettingRow
-                v-for="setting in definition.settings"
-                :key="setting.name"
-                :setting="setting"
-                :value="settingValue(setting)"
-                :disabled="!settingActive(setting)"
-                @update="setSetting(setting, $event)"
-                @pick-members="pickMembers(setting)"
-            />
         </section>
     </div>
     <p v-else class="text-fg-dim">Unknown rule.</p>

@@ -75,14 +75,14 @@ export const ForbidTyingSelf = tyingRule(
 export const ForbidTyingOthers = tyingRule(
     "items.tyingOthers",
     "Forbid tying up others",
-    "The player cannot use items on other characters. Can be limited to characters "
-        + "with a higher dominant score than the player.",
+    "The player cannot use items on other people. If you like, only on people who are more "
+        + "dominant than they are.",
     false,
     [{
         type: "checkbox",
         name: "onlyDominants",
         label: "Only forbid using items on more dominant characters",
-        default: true,
+        default: false,
     }],
     (ctx, C) => !C.IsPlayer() && (!ctx.setting<boolean>("onlyDominants")
         || ReputationCharacterGet(Player, "Dominant") < ReputationCharacterGet(C, "Dominant")),
@@ -145,17 +145,16 @@ function freeingRule(id: string, name: string, description: string, onSelf: bool
 export const ForbidFreeingSelf = freeingRule(
     "items.freeingSelf",
     "Forbid freeing self",
-    "The player cannot remove, struggle out of or escape items on their own body. "
-        + "Others can still remove them. Low-difficulty items (hand-held toys, plushies...) "
-        + "can optionally stay removable.",
+    "The player cannot take anything off themselves or struggle out of it. Others still can. "
+        + "If you like, simple things like toys in their hands stay allowed.",
     true,
 );
 
 export const ForbidFreeingOthers = freeingRule(
     "items.freeingOthers",
     "Forbid freeing others",
-    "The player cannot remove items from other characters. Low-difficulty items "
-        + "(hand-held toys, plushies...) can optionally stay removable.",
+    "The player cannot take anything off other people. If you like, simple things like toys "
+        + "in their hands stay allowed.",
     false,
 );
 

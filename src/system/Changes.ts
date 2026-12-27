@@ -6,6 +6,16 @@ export interface VersionNotes {
 
 export const CHANGES: VersionNotes[] = [
     {
+        version: "0.1.3",
+        changes: [
+            "New Help button: how to control someone, how to end a bet, how to get out, and more",
+            "Every page says what it is for, and all rules are explained in simpler words",
+            "Rules that do nothing until you fill something in now tell you so",
+            "Bets: you see at once why something cannot be bet, and a lost rule always counts in full",
+            "\"Forbid tying up others\" now covers everyone unless you limit it to more dominant people",
+        ],
+    },
+    {
         version: "0.1.2",
         changes: [
             "When a new version is out, BCS shows a beep and tells you in the chat what is new",

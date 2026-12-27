@@ -19,6 +19,9 @@ interface WindowRect {
     h: number;
 }
 
+/** The tabs of the window. */
+export type TabId = "rules" | "curses" | "commands" | "bets" | "permissions" | "statistics" | "logs" | "settings" | "about";
+
 const MIN_W = 560;
 const MIN_H = 400;
 /** Never larger than the screen: phones are smaller than the usual minimum. */
@@ -53,7 +56,7 @@ export class UIWindow {
     /** Only the bets are shown: the player may not use the rest right now. */
     readonly betsOnly = ref(false);
     /** Shows one of the tabs; set by the app while the window is open. */
-    goTo: ((tab: "bets") => void) | null = null;
+    goTo: ((tab: TabId) => void) | null = null;
 
     /** Member number whose BCS this window shows; null = the player's own. */
     private readonly viewingMember = ref<number | null>(null);

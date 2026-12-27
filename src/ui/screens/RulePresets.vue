@@ -86,7 +86,7 @@ function remove(preset: RulePreset): void {
     <div v-else class="flex max-w-3xl flex-col gap-3">
         <p class="text-fg-dim">
             One click switches a whole set of rules on{{ props.member === undefined ? "" : ` for ${MemberNumberToName(props.member)}` }}.
-            Every rule can still be changed afterwards.
+            Every rule can still be changed afterwards. A new preset replaces the old one.
         </p>
         <p v-if="!canEdit" class="text-fg-dim">You may look, but not change anything here.</p>
 
@@ -107,7 +107,7 @@ function remove(preset: RulePreset): void {
                     style="background: var(--bcs-fill); color: var(--bcs-on-accent);"
                     :disabled="!canEdit"
                     @click="apply(preset)"
-                >{{ isActive(preset) ? "Put back" : "Use" }}</button>
+                >{{ isActive(preset) ? "Undo the changes" : "Use" }}</button>
                 <button
                     v-if="isActive(preset)"
                     class="rounded-lg bg-bg px-4 py-1.5 hover:bg-surface-hover disabled:opacity-50"

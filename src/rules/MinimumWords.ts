@@ -5,9 +5,8 @@ import { meantText, spokenPayload, spokenText } from "@/rules/speechUtils";
 export const MinimumWords: RuleDefinition = {
     id: "speech.minimumWords",
     name: "Require detailed speech",
-    description: "Every chat message must contain at least the configured number of words - "
-        + "doll talk in reverse, for detailed roleplay. Purely out-of-character messages and "
-        + "emotes are exempt.",
+    description: "Every message has to have at least this many words. Emotes and messages in (brackets) do "
+        + "not count.",
     category: "Speech",
     announceAttempt: "{Name} was told to speak in more detail.",
     settings: [

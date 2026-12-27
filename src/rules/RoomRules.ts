@@ -11,8 +11,7 @@ import { stringListValue } from "@/system/gui/Settings";
 export const ForbidCreatingRooms: RuleDefinition = {
     id: "rooms.create",
     name: "Forbid creating new rooms",
-    description: "The player cannot open the room creation screen. Changing settings of "
-        + "an existing room they administrate is unaffected.",
+    description: "The player cannot open new rooms. They can still change a room where they are an admin.",
     category: "Rooms",
     bcxEquivalent: "block_creating_rooms",
     load(ctx) {
@@ -37,10 +36,9 @@ function allowedRooms(ctx: RuleContext): string[] {
 export const RestrictRoomEntry: RuleDefinition = {
     id: "rooms.entry",
     name: "Restrict entering rooms",
-    description: "The player can only join rooms whose name is on the configured list "
-        + "(case-insensitive). As a safety measure the rule does nothing while the list is "
-        + "empty. Being moved by a BCS command or summon is not restricted. Combines well "
-        + "with \"Forbid creating new rooms\".",
+    description: "The player can only go into the rooms in this list. While the list is empty, the rule does "
+        + "nothing. Being summoned or sent somewhere still works. Goes well with \"Forbid creating new "
+        + "rooms\".",
     category: "Rooms",
     bcxEquivalent: "block_entering_rooms",
     announceViolation: "{Name} entered a room a rule does not allow.",
@@ -73,9 +71,8 @@ export const RestrictRoomEntry: RuleDefinition = {
 export const ForbidRoomAdminUI: RuleDefinition = {
     id: "rooms.adminUI",
     name: "Forbid room admin UI while blind",
-    description: "The player cannot open the room administration screen while unable to see "
-        + "- it would disclose the room background and admin member numbers. Admin chat "
-        + "commands still work.",
+    description: "While the player cannot see, they cannot open the room settings, because those would show "
+        + "them the room. Chat commands for admins still work.",
     category: "Rooms",
     bcxEquivalent: "block_room_admin_UI",
     load(ctx) {

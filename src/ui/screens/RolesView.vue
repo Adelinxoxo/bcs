@@ -227,6 +227,7 @@ function setAddRole(event: Event): void {
 <template>
     <p v-if="dead" class="text-fg-dim">They are no longer in this room.</p>
     <div v-else class="flex h-full flex-col gap-3">
+        <p class="text-sm text-fg-dim">A role says how much somebody may do. What each role may do is set under Permissions. Owner, lovers, whitelist and friends come from the game by themselves.</p>
         <div class="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
             <div class="flex items-center gap-3 px-3 pb-1 text-sm text-fg-dim">
                 <span class="w-52">Role</span>

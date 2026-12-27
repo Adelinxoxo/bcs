@@ -5,8 +5,7 @@ import { isRuleSend } from "@/rules/speechUtils";
 export const ForbidOOC: RuleDefinition = {
     id: "speech.forbidOOC",
     name: "Forbid OOC messages",
-    description: "The player cannot send messages containing out-of-character (parenthesized) text. "
-        + "Whispers are not affected.",
+    description: "The player cannot write in (brackets), so not out of character. In whispers they still can.",
     category: "Speech",
     bcxEquivalent: "speech_block_ooc",
     announceAttempt: "{Name} tried to use OOC in a message, which a rule forbids.",

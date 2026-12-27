@@ -104,7 +104,11 @@ function flipAsk(): void {
     <div v-else class="flex max-w-4xl flex-col gap-7">
         <section v-if="local" class="flex flex-col gap-3">
             <h2 class="text-lg font-semibold">Make a bet</h2>
-            <p class="text-fg-dim">Rules, restraints, time or your freedom. You both choose what is at stake, and nothing counts before you both agree. With your submissive you can play for how long they stay as they are: longer when they lose, shorter when they win. Who sits down with you?</p>
+            <ol class="flex list-decimal flex-col gap-1 pl-5 text-fg-dim">
+                <li>Click who you want to play with. They get a yes or no question.</li>
+                <li>You both add what the loser pays: rules, restraints, time or freedom.</li>
+                <li>When you both agree, a coin or dice decide. The loser pays automatically.</li>
+            </ol>
             <div v-if="people.length > 0" class="flex flex-wrap gap-2">
                 <button
                     v-for="person in people"
@@ -124,8 +128,9 @@ function flipAsk(): void {
             </label>
         </section>
 
-        <section v-if="won.length > 0" class="flex flex-col gap-2">
+        <section v-if="local" class="flex flex-col gap-2">
             <h2 class="text-lg font-semibold">What you won</h2>
+            <p v-if="won.length === 0" class="text-fg-dim">Nobody in this room owes you anything. People you won from show up here while they are in the room with you.</p>
             <div
                 v-for="{ from, debt } in won"
                 :key="debt.id"
@@ -138,7 +143,7 @@ function flipAsk(): void {
                 </div>
                 <button class="rounded-md bg-surface px-3 py-1 hover:bg-surface-hover" style="border: 1px solid var(--bcs-border);" @click="letOff(debt, from)">Let them off</button>
             </div>
-            <p class="text-sm text-fg-dim">Restraints also stay off when you or anyone else but the loser takes them off by hand. People show up here while they are in the room with you.</p>
+            <p v-if="won.length > 0" class="text-sm text-fg-dim">You can also just take a restraint off them in the game. It stays off, and that part of the bet is over.</p>
         </section>
 
         <section class="flex flex-col gap-2">

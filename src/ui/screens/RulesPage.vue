@@ -16,6 +16,7 @@ import RuleConfig from "@/ui/screens/RuleConfig.vue";
 import RulePresets from "@/ui/screens/RulePresets.vue";
 import { LocalRuleAccess, RemoteRuleAccess } from "@/system/rules/RuleAccess";
 import { RULE_PRESETS, presetChanges, resolvePreset } from "@/system/rules/RulePresets";
+import { unfinished } from "@/system/rules/Unfinished";
 import type { RulePreset } from "@/system/rules/RulePresets";
 import type { RuleDefinition } from "@/system/rules/RuleTypes";
 import type Authority from "@/modules/Authority";
@@ -113,6 +114,9 @@ function setView(all: boolean): void {
 /** Only what is out of the ordinary gets a word; a plain active rule just has its switch on. */
 function noteFor(id: string): string {
     const state = access.state(id);
+    if (state.active && unfinished(rules.getDefinition(id), state.settings) !== null) {
+        return "Not filled in";
+    }
     if (access.ownerLocked(id)) {
         return "Owner only";
     }
@@ -168,6 +172,9 @@ function flip(definition: RuleDefinition): void {
     if (on) {
         // A rule that is on should do something: "only recorded" is a choice made under Adjust
         access.setEnforce(definition.id, true);
+        if (unfinished(definition, access.state(definition.id).settings) !== null) {
+            openRule.value = definition.id;
+        }
     } else {
         linger.value = new Set([...linger.value, definition.id]);
     }
@@ -276,7 +283,7 @@ function discard(): void {
                 class="rounded-md bg-surface px-3 py-1 hover:bg-surface-hover"
                 style="border: 1px solid var(--bcs-border);"
                 @click="usePreset(preset)"
-            >Put back</button>
+            >Undo the changes</button>
             <span class="flex-1"></span>
             <button v-if="removable.length > 0" class="text-fg-dim underline underline-offset-2 hover:text-fg" @click="allOff()">Switch all off</button>
             <button class="text-fg-dim underline underline-offset-2 hover:text-fg" title="Place, time and company in which the rules count" @click="openGlobalConditions()">When they apply</button>
@@ -288,9 +295,9 @@ function discard(): void {
         </div>
 
         <div v-if="access.isOwner() && (lockable.length > 0 || lockedByMe.length > 0)" class="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1" style="color: var(--bcs-owner);">
-            <span>{{ lockedByMe.length === 0 ? "No rule is owner only" : `${lockedByMe.length} rule${lockedByMe.length === 1 ? "" : "s"} owner only` }}</span>
-            <button v-if="lockable.length > 0" class="underline underline-offset-2" title="Nobody but you can change the rules that are on now" @click="lockRules(lockable, true)">Make all active rules owner only</button>
-            <button v-if="lockedByMe.length > 0" class="underline underline-offset-2" @click="lockRules(lockedByMe, false)">Undo for all</button>
+            <span>{{ lockedByMe.length === 0 ? "Others with permission can change these rules too" : `${lockedByMe.length} rule${lockedByMe.length === 1 ? "" : "s"} only you can change` }}</span>
+            <button v-if="lockable.length > 0" class="underline underline-offset-2" title="Nobody but you can change the rules that are on now" @click="lockRules(lockable, true)">Lock all active rules, so only I can change them</button>
+            <button v-if="lockedByMe.length > 0" class="underline underline-offset-2" @click="lockRules(lockedByMe, false)">Unlock all</button>
         </div>
 
         <div v-if="canEdit && (inBoth.length > 0 || bcxAnswer)" class="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 text-fg-dim">
@@ -311,7 +318,7 @@ function discard(): void {
                     {{ search.trim() ? "No rule with that name." : "No rules are on. Pick a preset, or open All rules." }}
                 </p>
                 <p v-if="groups.length === 0 && !search.trim() && local" class="pt-2 text-fg-dim">
-                    These are your own rules. To control someone else, open their profile in the game and click the BCS button there.
+                    New here? The Help button at the top answers the most common questions.
                 </p>
                 <div style="columns: 270px; column-gap: 30px;">
                     <section v-for="group in groups" :key="group.category" class="mb-5" style="break-inside: avoid;">

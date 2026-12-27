@@ -5,6 +5,7 @@ import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
 import { err, warn } from "@/system/Console";
 import { BCSMessageContent, BCSNotifyPlayer, FindCharacterInRoom, SafeReasonSuffix, SendAction, SendBCSMessage } from "@/utils/Messaging";
 import { getChatroomCharacter } from "@/utils/BCSCharacter";
+import { RemoteRuleAccess } from "@/system/rules/RuleAccess";
 import type { BCSCharacter } from "@/utils/BCSCharacter";
 import { jsonClone } from "@/utils/BCUtils";
 import { hex, sha256 } from "@/utils/Crypto";
@@ -323,6 +324,16 @@ export default class Bets extends ModuleInstance {
             return;
         }
         this.Note = "";
+        if ("add" in edit && !this.hosting) {
+            // Told right here: otherwise it would go off the table again without a word
+            const stake = cleanStake({ ...edit.add as object, id: newId(), by: this.me }, this.Table.seats.map((seat) => seat.member));
+            const no = stake && this.stakeRefusal(stake);
+            if (no) {
+                this.Note = `Not possible: ${no}.`;
+                this.changed();
+                return;
+            }
+        }
         if (this.hosting) {
             void this.inTurn(() => this.applyEdit(edit, this.me));
         } else {
@@ -421,7 +432,7 @@ export default class Bets extends ModuleInstance {
             case "rules":
                 return this.Preset === "Dominant" ? `rules never apply to ${name}, who is Dominant`
                     : "rules" in stake && Object.keys(stake.rules ?? {}).every((id) => this.fixedRule(id))
-                        ? `${name}'s owner has locked that` : null;
+                        ? `${name}'s owner has locked these rules` : null;
             case "set":
                 return "items" in stake && stake.items!.every((item) => this.blocked(item)) ? `${name} blocked these items` : null;
             case "time":
@@ -664,6 +675,19 @@ export default class Bets extends ModuleInstance {
         return this.Debts.some((debt) => id in debt.rules);
     }
 
+    /** The same for either side of the table, so nobody is offered what cannot be bet. */
+    cannotBet(id: string, member: number): boolean {
+        if (member === this.me) {
+            return this.fixedRule(id);
+        }
+        const them = getChatroomCharacter(member);
+        if (!them) {
+            return false;
+        }
+        const access = new RemoteRuleAccess(this.rules, this.authority, them);
+        return access.ownerLocked(id) || access.collarLocked(id);
+    }
+
     /** Rules only the owner may touch are never at stake. */
     private fixedRule(id: string): boolean {
         return this.rules.isRuleOwnerLocked(id) || this.rules.isRuleCollarLocked(id);
@@ -695,8 +719,11 @@ export default class Bets extends ModuleInstance {
                 const { active, enforce, settings: own } = this.rules.peekRuleState(id);
                 // Lost before: what counts is how it was before all bets
                 debt.rules[id] = jsonClone(this.Debts.find((other) => id in other.rules)?.rules[id] ?? { active, enforce, settings: own });
+                // A rule that was off starts fresh, so nobody can set it to "hardly anything" before losing it
+                const fresh = active ? {} : Object.fromEntries((this.rules.getDefinition(id)?.settings ?? [])
+                    .flatMap((s) => ("default" in s ? [[s.name, jsonClone(s.default)]] : [])));
                 this.rules.asOwner(() => {
-                    for (const [name, value] of Object.entries(settings)) {
+                    for (const [name, value] of Object.entries({ ...fresh, ...settings })) {
                         this.rules.setRuleSetting(id, name, value);
                     }
                     this.rules.setRuleEnforce(id, true);

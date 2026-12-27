@@ -5,8 +5,7 @@ import { spokenPayload } from "@/rules/speechUtils";
 export const GaggedOOC: RuleDefinition = {
     id: "speech.gaggedOOC",
     name: "Block OOC while gagged",
-    description: "The player cannot use out-of-character (parenthesized) text while gagged - "
-        + "a gag should not be so easy to talk around.",
+    description: "While gagged, the player cannot write in (brackets) to get around the gag.",
     category: "Speech",
     bcxEquivalent: "speech_block_gagged_ooc",
     announceAttempt: "{Name} mumbles into the gag, unable to slip out of character.",

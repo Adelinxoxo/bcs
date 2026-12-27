@@ -36,6 +36,20 @@ const note = computed(() => {
     version.value;
     return bets.Note;
 });
+/** What to do about it later on, said while they are still looking. */
+const hint = computed(() => {
+    const stakes = bets.Table?.stakes ?? [];
+    if (!result.value || result.value.lost.length === 0) {
+        return "";
+    }
+    const lost = stakes.filter((stake) => (stake.who === me) !== result.value!.won).map((stake) => stake.kind);
+    const [set, rules] = [lost.includes("set"), lost.includes("rules")];
+    if (result.value.won) {
+        const ways = [set ? "take the restraints off them in the game" : "", set || rules ? "open Bets in your BCS and click \"Let them off\"" : ""].filter((way) => way !== "");
+        return ways.length > 0 ? `Want to let them go earlier? You can ${ways.join(", or ")}.` : "";
+    }
+    return [set || rules ? "How long it lasts is listed under Bets in your BCS." : "", set ? "Others can take the restraints off you." : ""].filter((line) => line !== "").join(" ");
+});
 const sides = computed(() => [
     { member: me, title: "If you lose" },
     { member: other.member, title: `If ${other.name} loses` },
@@ -119,6 +133,7 @@ const FILL = "background: var(--bcs-fill); color: var(--bcs-on-accent);";
                         <p v-for="(text, i) in result.lost" :key="i" class="first-letter:uppercase">{{ text }}</p>
                     </template>
                 </div>
+                <p v-if="hint" class="max-w-xl text-center text-sm text-fg-dim">{{ hint }}</p>
                 <button class="rounded-md px-5 py-2 font-semibold" :style="FILL" @click="bets.edit({ again: true }); touch()">Another round</button>
             </template>
         </div>
@@ -137,7 +152,7 @@ const FILL = "background: var(--bcs-fill); color: var(--bcs-on-accent);";
                 </span>
                 <label class="flex cursor-pointer items-center gap-3" title="The room is told what was at stake and who lost">
                     <input type="checkbox" role="switch" :checked="table.aloud" @change="bets.edit({ aloud: !table.aloud }); touch()">
-                    <span>Tell the room how it ends</span>
+                    <span>Tell the room what was at stake and who lost</span>
                 </label>
             </div>
 
@@ -163,7 +178,7 @@ const FILL = "background: var(--bcs-fill); color: var(--bcs-on-accent);";
                 <button v-if="!mine" class="rounded-md px-5 py-2 font-semibold disabled:opacity-50" :style="FILL" :disabled="table.stakes.length === 0" @click="agree()">I agree to all of this</button>
                 <button v-else :class="BUTTON" :style="BORDER" @click="bets.think()">Wait, not yet</button>
                 <p class="text-fg-dim">
-                    {{ theirs ? `${other.name} agrees. It starts as soon as you do.` : mine ? `Waiting for ${other.name} to agree.` : "Any change asks you both again." }}
+                    {{ theirs ? `${other.name} agrees. It starts as soon as you do.` : mine ? `Waiting for ${other.name} to agree.` : table.stakes.length === 0 ? "First add what the loser pays." : "Any change asks you both again." }}
                 </p>
             </div>
             <RestraintSets class="pt-4" />

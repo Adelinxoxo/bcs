@@ -67,15 +67,15 @@ const GROUPS: { title: string; rows: Row[] }[] = [
             { label: "Setup", note: "Pick who controls you, or let a few questions decide", component: Setup },
             { label: "Give someone your keys", note: "They control your BCS until they give them back", action: giveKeys },
             { label: "Roles", note: "Co-owners, mistresses and roles of your own", module: "roles", component: RolesView },
-            { label: "Strict mode and reset", note: "No way back for a while, and the last way out", module: "strict", component: StrictView },
-            { label: "Eternal collar", note: local ? "Belong to your owner for good" : "They belong to their owner for good", module: "eternal", component: EternalView },
+            { label: "Strict mode and reset", note: "Lock yourself out for a week or more, or delete everything", module: "strict", component: StrictView },
+            { label: "Eternal collar", note: local ? "A collar with rules that only your owner can take off" : "A collar with rules that only their owner can take off", module: "eternal", component: EternalView },
         ],
     },
     {
         title: "More",
         rows: [
             { label: "General", note: "Being asked first, colors and the window", module: "core" },
-            { label: "Names", note: "What people are called", module: "relationships", component: Relationships },
+            { label: "Names", note: "Call someone Mistress instead of their name, for example", module: "relationships", component: Relationships },
             // On someone else's BCS this is a tab
             ...(local ? [{ label: "Commands", note: "What others may whisper you to do", module: "commands", component: CommandsView }] : []),
             { label: "Rooms", note: "Save a room and open it again", module: "rooms", component: RoomsView },

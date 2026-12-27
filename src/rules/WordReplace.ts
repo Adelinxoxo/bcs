@@ -15,9 +15,8 @@ function parseReplacements(entries: string[]): [string, string][] {
 export const WordReplace: RuleDefinition = {
     id: "speech.wordReplace",
     name: "Replace spoken words",
-    description: "Configured words are replaced in everything the player says. "
-        + "Each entry is word:replacement (e.g. \"i:this doll\"). "
-        + "Out-of-character text is not affected.",
+    description: "Words are swapped in everything the player says. Write word:replacement, like i:this doll. "
+        + "What they write in (brackets) is not touched.",
     category: "Speech",
     bcxEquivalent: "speech_replace_spoken_words",
     settings: [{

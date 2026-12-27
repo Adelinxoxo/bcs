@@ -4,9 +4,8 @@ import { RuleDefinition } from "@/system/rules/RuleTypes";
 export const ForbidLeaving: RuleDefinition = {
     id: "chat.forbidLeaving",
     name: "Forbid leaving the room",
-    description: "The player cannot leave the chat room they are in - the exit button and "
-        + "leave commands from other mods are both blocked. Forced moves (leashes, kicks, "
-        + "BC's safeword release) and disconnects are not prevented.",
+    description: "The player cannot leave the room by themselves. Being led away on a leash, being kicked, "
+        + "the game's safeword and a lost connection still get them out.",
     category: "Other",
     bcxEquivalent: "block_leaving_room",
     announceAttempt: "{Name} tried to leave the room, which a rule forbids.",

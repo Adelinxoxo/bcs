@@ -5,8 +5,8 @@ import { lettersOfWords, meantText, spokenPayload, spokenText } from "@/rules/sp
 export const DollTalk: RuleDefinition = {
     id: "speech.dollTalk",
     name: "Doll talk",
-    description: "The player can only speak in short, simple phrases: limited words per message "
-        + "and letters per word. Out-of-character text is not affected.",
+    description: "The player can only use short, simple sentences: so many words, and so many letters in a "
+        + "word. What they write in (brackets) is not touched.",
     category: "Speech",
     bcxEquivalent: "speech_doll_talk",
     announceAttempt: "{Name} tried to say something too complex for a doll.",

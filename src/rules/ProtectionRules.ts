@@ -14,8 +14,8 @@ import { RoleNames, roleFromName } from "@/system/Roles";
 export const ForbidOwnerChanges: RuleDefinition = {
     id: "protect.ownerChanges",
     name: "Forbid club owner changes",
-    description: "The player cannot leave their current club owner or submit to a new one. "
-        + "Advancing a trial to full ownership is unaffected, and their owner can still release them.",
+    description: "The player cannot leave their owner in the club or take a new one. A trial can still become "
+        + "full ownership, and their owner can still release them.",
     category: "Protection",
     bcxEquivalent: "rc_club_owner",
     load(ctx) {
@@ -60,8 +60,8 @@ export const ForbidOwnerChanges: RuleDefinition = {
 export const ForbidNewLovers: RuleDefinition = {
     id: "protect.newLovers",
     name: "Forbid getting new lovers",
-    description: "The player cannot start dating anyone new. Advancing an existing lovership "
-        + "(dating to engagement to marriage) is unaffected.",
+    description: "The player cannot start anything with a new lover. With the lovers they have they can still "
+        + "get engaged or married.",
     category: "Protection",
     bcxEquivalent: "rc_lover_new",
     load(ctx) {
@@ -87,9 +87,7 @@ export const ForbidNewLovers: RuleDefinition = {
 export const ForbidBreakingUp: RuleDefinition = {
     id: "protect.breakup",
     name: "Forbid breaking up with lovers",
-    description: "The player cannot leave any of their lovers, at any lovership stage - neither "
-        + "through the Management mistress nor directly in a chat room. "
-        + "Their lovers can still break up with them.",
+    description: "The player cannot leave any of their lovers. Their lovers can still leave them.",
     category: "Protection",
     bcxEquivalent: "rc_lover_leave",
     load(ctx) {
@@ -116,8 +114,8 @@ export const ForbidBreakingUp: RuleDefinition = {
 export const ForbidNewSubmissives: RuleDefinition = {
     id: "protect.newSubs",
     name: "Forbid taking new submissives",
-    description: "The player cannot offer an ownership trial to a new submissive. "
-        + "Advancing an existing trial to full ownership is unaffected.",
+    description: "The player cannot take a new submissive on trial. A trial that is running can still become "
+        + "full ownership.",
     category: "Protection",
     bcxEquivalent: "rc_sub_new",
     load(ctx) {
@@ -141,8 +139,7 @@ export const ForbidNewSubmissives: RuleDefinition = {
 export const ForbidDisowning: RuleDefinition = {
     id: "protect.disowning",
     name: "Forbid disowning submissives",
-    description: "The player cannot let go of any of their submissives (trial or full ownership). "
-        + "Their submissives can still break the bond themselves.",
+    description: "The player cannot let go of any of their submissives. Their submissives can still leave.",
     category: "Protection",
     bcxEquivalent: "rc_sub_leave",
     load(ctx) {
@@ -161,11 +158,8 @@ export const ForbidDisowning: RuleDefinition = {
 export const HardcoreMode: RuleDefinition = {
     id: "protect.hardcore",
     name: "Hardcore Mode",
-    description: "Forces both hardcore options from Settings, General, on while this rule is in "
-        + "effect, locked: the player cannot open their own BCS while their hands are bound, and "
-        + "people whose hands are bound are refused when they try to change anything in the "
-        + "player's BCS. The player's own choice of the two options is untouched underneath and "
-        + "returns the moment the rule ends. Requires enforcement to have any effect.",
+    description: "While the player's hands are bound, they cannot open their own BCS, and people whose own "
+        + "hands are bound cannot change anything in it.",
     category: "Protection",
     load() {
         // No hooks: Core reads this rule's in-effect state wherever the two
@@ -178,8 +172,8 @@ const PROTECT_ROLE_OPTIONS = RoleNames.slice(0, 6) as string[]; // BC Owner .. F
 export const PreventBlacklisting: RuleDefinition = {
     id: "protect.blacklist",
     name: "Prevent blacklisting",
-    description: "The player cannot add people holding the configured role (or higher) to their "
-        + "BC blacklist or ghostlist.",
+    description: "The player cannot put people with this role, or a higher one, on their blacklist or "
+        + "ghostlist.",
     category: "Protection",
     bcxEquivalent: "block_blacklisting",
     announceAttempt: "{Name} tried to blacklist someone a rule protects.",
@@ -212,8 +206,7 @@ export const PreventBlacklisting: RuleDefinition = {
 export const PreventWhitelisting: RuleDefinition = {
     id: "protect.whitelist",
     name: "Prevent whitelisting",
-    description: "The player can only add people holding the configured role (or higher) to their "
-        + "BC whitelist.",
+    description: "The player can only put people with this role, or a higher one, on their whitelist.",
     category: "Protection",
     bcxEquivalent: "block_whitelisting",
     announceAttempt: "{Name} tried to whitelist someone a rule does not allow.",

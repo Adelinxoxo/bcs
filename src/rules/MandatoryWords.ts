@@ -6,8 +6,8 @@ import { containsWord, meantText, spokenPayload, spokenText } from "@/rules/spee
 export const MandatoryWords: RuleDefinition = {
     id: "speech.mandatoryWords",
     name: "Mandatory words",
-    description: "Every chat message must contain at least one of the configured words "
-        + "(e.g. \"Miss, please, humbly\"). Purely out-of-character messages are exempt.",
+    description: "Every message has to have at least one of these words in it, like Miss, please, humbly. "
+        + "Messages in (brackets) do not count.",
     category: "Speech",
     bcxEquivalent: "speech_mandatory_words",
     announceAttempt: "{Name} forgot to speak properly.",

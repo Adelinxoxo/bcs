@@ -149,6 +149,20 @@ test("winning costs the player nothing, and the other one pays on their side", a
     assert.equal(bets.Debts.length, 0);
 });
 
+test("a lost rule cannot be weakened beforehand, and the old settings come back", async () => {
+    const TIE = "items.tyingOthers";
+    openToAll();
+    rules.setRuleSetting(TIE, "onlyDominants", true);
+    await sitDown();
+    await put(rule(ME, 60, TIE));
+    await play(false);
+    assert.equal(rules.peekRuleState(TIE).settings?.onlyDominants, false);
+    later(HOUR + SHOW_MS);
+    bets.tick();
+    assert.equal(rules.peekRuleState(TIE).active, false);
+    assert.equal(rules.peekRuleState(TIE).settings?.onlyDominants, true);
+});
+
 test("the owner can end a bet, and their own change survives it", async () => {
     await sitDown();
     await put(rule(ME));
@@ -187,6 +201,20 @@ test("what the owner locked is never at stake", async () => {
     authority.setSetting("bets.join.role", "BC Owner");
     bets.leave();
     assert.match(bets.ask(STRANGER)!, /does not allow/);
+});
+
+test("a guest hears at once why their own offer does not count", async () => {
+    command(OWNER, "setOwnerLock", TALK, true);
+    core.askPlayer = () => Promise.resolve(true);
+    await (bets as unknown as { asked(s: Character, n: number, c: unknown): Promise<void> })
+        .asked(them, STRANGER, { message: "Bet", action: "ask", table: { id: "g9" } });
+    assert.equal(bets.Phase, "open");
+    assert.equal(bets.cannotBet(TALK, ME), true);
+    assert.equal(bets.cannotBet(SUMMON, ME), false);
+    bets.edit(rule(ME));
+    assert.match(bets.Note, /owner has locked these rules/);
+    bets.edit(rule(ME, 60, SUMMON));
+    assert.equal(bets.Note, "");
 });
 
 test("any change asks both again, and an old yes does not count", async () => {

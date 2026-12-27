@@ -115,7 +115,7 @@ export const ForbidPoseChanges = poseBlockRule(
 export const ForbiddenPoses = poseBlockRule(
     "body.forbiddenPoses",
     "Forbid specific poses",
-    "The player cannot change into the listed poses by themselves. Pose names: "
+    "The player cannot take the poses in this list by themselves. The names are: "
         + `${ALL_POSE_NAMES.join(", ")}.`,
     [{
         type: "stringList",
@@ -134,9 +134,8 @@ const KNEEL_CHECK_MS = 4000;
 export const ForceKneeling: RuleDefinition = {
     id: "body.forceKneel",
     name: "Forced to kneel",
-    description: "The player must stay on their knees: choosing a standing lower-body pose is "
-        + "blocked, and if they end up standing they are put back down. Poses that need aid "
-        + "(restraints forcing them upright) are left alone rather than fought.",
+    description: "The player has to stay on their knees. When they stand up, they are put back down, unless "
+        + "restraints keep them standing.",
     category: "Body",
     announceViolation: "{Name} is put back down on their knees.",
     load(ctx) {
@@ -243,10 +242,9 @@ const POSE_CATEGORY: Partial<Record<string, AssetPoseCategory>> = {
 export const ForcedPosition: RuleDefinition = {
     id: "body.forcedPosition",
     name: "Forced position",
-    description: "The player is held in a chosen position: pick an arms pose, a legs pose, or "
-        + "both (e.g. hands behind back with legs spread), or a full-body position (hogtied or "
-        + "all fours) that overrides the other two. Changing away is blocked and any deviation "
-        + "is corrected. Poses held by restraints are left alone rather than fought.",
+    description: "The player is held in the position picked below: arms, legs, or the whole body (hogtied or "
+        + "on all fours). When they change it, they go back. Poses that come from restraints are left "
+        + "alone.",
     category: "Body",
     announceViolation: "{Name} is put back into the required position.",
     settings: [
@@ -365,10 +363,9 @@ export const ForcedPosition: RuleDefinition = {
 export const ControlOrgasms: RuleDefinition = {
     id: "body.controlOrgasms",
     name: "Control orgasms",
-    description: "Controls what happens when the player's arousal peaks, independent of items: "
-        + "Edge keeps the meter just below the top so the orgasm never starts; Ruin starts the "
-        + "orgasm screen but denies the actual climax; No resisting removes the option to fight "
-        + "an orgasm off. Requires the arousal meter to be enabled.",
+    description: "What happens when the player is about to orgasm. Edged: they stay just below it. Ruined: it "
+        + "starts, but they get nothing out of it. Unresistable: they cannot fight it off. Needs the "
+        + "game's arousal meter.",
     category: "Body",
     bcxEquivalent: "alt_control_orgasms",
     settings: [{
@@ -426,9 +423,8 @@ export const ControlOrgasms: RuleDefinition = {
 export const SecretOrgasms: RuleDefinition = {
     id: "body.secretOrgasms",
     name: "Secret arousal meter",
-    description: "The player cannot see their own arousal meter even while it is active - the "
-        + "orgasm quick-time event comes as a surprise. Whether others can see the meter is "
-        + "unchanged (that stays a BC setting).",
+    description: "The player cannot see their own arousal meter, so an orgasm comes as a surprise. Others see "
+        + "it as before.",
     category: "Body",
     bcxEquivalent: "alt_secret_orgasms",
     load(ctx) {

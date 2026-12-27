@@ -17,7 +17,7 @@ function findForbiddenWord(content: string, words: string[]): string | null {
 export const ForbiddenWords: RuleDefinition = {
     id: "speech.forbiddenWords",
     name: "Forbidden words",
-    description: "The player cannot use the configured words in chat or whispers.",
+    description: "The player cannot use these words, in the chat or in whispers.",
     category: "Speech",
     bcxEquivalent: "speech_ban_words",
     announceAttempt: "{Name} tried to say a forbidden word.",

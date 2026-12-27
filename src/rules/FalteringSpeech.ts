@@ -24,8 +24,8 @@ function stutter(text: string): string {
 export const FalteringSpeech: RuleDefinition = {
     id: "speech.faltering",
     name: "Enforce faltering speech",
-    description: "The player's spoken messages come out st-st-stuttering. "
-        + "Out-of-character text is not affected.",
+    description: "Everything the player says comes out st-st-stuttering. What they write in (brackets) is not "
+        + "touched.",
     category: "Speech",
     bcxEquivalent: "speech_alter_faltering",
     load(ctx) {

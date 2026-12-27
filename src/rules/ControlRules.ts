@@ -22,8 +22,7 @@ function chatCommandName(msg: string): string {
 export const ForbidDifficultyChange: RuleDefinition = {
     id: "control.difficulty",
     name: "Forbid changing difficulty",
-    description: "The player cannot change their Bondage Club multiplayer difficulty, "
-        + "whatever it currently is.",
+    description: "The player cannot change the difficulty of the game.",
     category: "Other",
     bcxEquivalent: "block_difficulty_change",
     load(ctx) {
@@ -46,9 +45,8 @@ export const ForbidDifficultyChange: RuleDefinition = {
 export const ForbidCommands: RuleDefinition = {
     id: "control.commands",
     name: "Forbid chat commands",
-    description: "The configured slash commands are disabled for the player (for example "
-        + "wardrobe, friendlist, beep - without the slash). The safeword and /bcs can never "
-        + "be blocked: entries for them are ignored.",
+    description: "The chat commands in this list do not work for the player. Write them without the slash, "
+        + "like wardrobe, friendlist, beep. The safeword and /bcs always work.",
     category: "Other",
     announceAttempt: "{Name} tried to use a command a rule forbids.",
     settings: [{
@@ -149,8 +147,8 @@ const LEASH_ROLE_OPTIONS = ["BC Owner", "Co-Owner", "Lover", "Mistress", "Whitel
 export const RestrictLeashing: RuleDefinition = {
     id: "control.leash",
     name: "Restrict who may leash",
-    description: "Only people of at least the configured BCS role can take the player onto a "
-        + "leash; everyone else's leash slips off with a room message.",
+    description: "Only people with the role picked below, or a higher one, can put the player on a leash. For "
+        + "everyone else it slips off.",
     category: "Protection",
     bcxEquivalent: "alt_restrict_leashability",
     settings: [{
@@ -188,9 +186,8 @@ const NICKNAME_CHECK_MS = 3000;
 export const ControlNickname: RuleDefinition = {
     id: "control.nickname",
     name: "Control nickname",
-    description: "Locks the player's BC nickname: with a nickname configured it is forced to "
-        + "that; with the field left empty the nickname the player had when the rule took hold "
-        + "is kept. The nickname stays as-is when the rule ends.",
+    description: "The player cannot change their nickname. Fill in a name and they are called that; leave it "
+        + "empty and they keep the one they have. They keep the name when the rule ends.",
     category: "Social",
     bcxEquivalent: "alt_set_nickname",
     settings: [{
@@ -235,9 +232,8 @@ const PROFILE_CHECK_MS = 5000;
 export const LockProfileDescription: RuleDefinition = {
     id: "control.profile",
     name: "Lock profile description",
-    description: "Freezes the player's online profile description: any change is reverted to "
-        + "the text it had when the rule took hold. The description stays as-is when the "
-        + "rule ends.",
+    description: "The player cannot change the text on their profile. It stays as it was when the rule "
+        + "started, also afterwards until they change it.",
     category: "Social",
     bcxEquivalent: "alt_set_profile_description",
     load(ctx) {

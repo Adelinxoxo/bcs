@@ -1,5 +1,14 @@
 # BCS change log
 
+## 0.1.3
+
+- Help page, reached from every page, with a search; each page starts with a line on what it is for, on the player's own BCS and on someone else's
+- Rule descriptions, setting rules, statistics, curses, roles, names and settings are worded more simply; a rule's own settings come before its switches
+- A rule that does nothing until something is filled in says so, and opens when it is switched on; such rules are not offered in bets
+- Bets: how it works in three steps, what to do afterwards, and rules the owner locked are not offered. The invited side is told why its own offer does not count (it just vanished)
+- Bets: a lost rule that was off starts with its normal settings instead of whatever the loser had set; theirs come back afterwards
+- "Forbid tying up others" covers everyone by default instead of only more dominant people; rules set up earlier keep their setting
+
 ## 0.1.2
 
 - News about a new version: a beep wherever the player is (in a room there was only a chat line), with what is new in the chat; looked up every hour instead of every three

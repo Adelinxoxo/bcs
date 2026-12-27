@@ -95,13 +95,13 @@ function refresh(): void {
 <template>
     <p v-if="dead" class="text-fg-dim">They are no longer in this room.</p>
     <div v-else class="flex h-full flex-col gap-3">
-        <p v-if="local && !canView" class="px-2 text-fg-dim">You are not permitted to view your own statistics.</p>
-        <p v-else-if="remoteState === 'pending'" class="px-2 text-fg-dim">Requesting statistics...</p>
+        <p v-if="local && !canView" class="px-2 text-fg-dim">You may not see your own statistics.</p>
+        <p v-else-if="remoteState === 'pending'" class="px-2 text-fg-dim">Asking for their statistics...</p>
         <div v-else-if="remoteState === 'denied' || remoteState === 'timeout'" class="flex flex-wrap items-center gap-3 px-2">
             <p class="text-fg-dim">
                 {{ remoteState === 'denied'
-                    ? `${character!.Nickname} does not permit you to view their statistics.`
-                    : "No response - they may be busy, disconnected, or running an older BCS." }}
+                    ? `${character!.Nickname} does not let you see their statistics.`
+                    : "No answer. They may be busy or offline." }}
             </p>
             <button
                 class="rounded-lg bg-surface px-3 py-1.5 hover:bg-surface-hover"

@@ -56,7 +56,7 @@ function toggleWhisper(): void {
                 :checked="whisperOn"
                 @change="toggleWhisper()"
             >
-            <span>Others may whisper these (!bcs kneel)</span>
+            <span>Others may also whisper these to me, like "!bcs kneel". That works without BCS too.</span>
         </label>
         <p v-if="!canUse" class="px-2 text-fg-dim">You may not use commands here.</p>
 

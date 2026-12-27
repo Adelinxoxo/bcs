@@ -16,10 +16,9 @@ const REPLY_COOLDOWN_MS = 5 * 60 * 1000;
 export const ForcedAfkBehavior: RuleDefinition = {
     id: "body.afkBehavior",
     name: "Forced AFK behavior",
-    description: "When the player goes idle, the configured behaviors apply automatically: "
-        + "the Afk emoticon, closed eyes, kneeling, and an automatic reply to whispers. "
-        + "Emoticon and eyes are restored the moment the player is back; a forced kneel "
-        + "is left for them to stand up from.",
+    description: "When the player has been away for a while, this happens by itself: the Afk emoticon, closed "
+        + "eyes, kneeling and an automatic answer to whispers, whatever is switched on below. When "
+        + "they come back, emoticon and eyes go back to normal. They have to stand up themselves.",
     category: "Body",
     settings: [
         {

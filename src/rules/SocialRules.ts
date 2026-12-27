@@ -11,9 +11,8 @@ import { membersValue } from "@/system/gui/Settings";
 export const ForbidBeeps: RuleDefinition = {
     id: "social.forbidBeeps",
     name: "Forbid sending beeps",
-    description: "The player cannot send any beeps at all, with or without a message. "
-        + "Hidden mod-to-mod beeps (leashes, summons, BCX) are unaffected, and "
-        + "configured members can still be beeped.",
+    description: "The player cannot send any beeps, except to the people picked below. Being leashed or "
+        + "summoned still works.",
     category: "Social",
     announceAttempt: "{Name} tried to send a beep, which a rule forbids.",
     announceViolation: "{Name} sent a beep, which a rule forbids.",
@@ -78,8 +77,7 @@ export const ForbidBeeps: RuleDefinition = {
 export const ForbidFriendListChanges: RuleDefinition = {
     id: "social.friendListChanges",
     name: "Forbid friend-list changes",
-    description: "The player cannot add or remove BC friends; each direction can be "
-        + "toggled separately. Covers the friend list screen and in-room dialogs.",
+    description: "The player cannot add or remove friends. Pick below which of the two.",
     category: "Social",
     announceAttempt: "{Name} tried to change the friend list, which a rule forbids.",
     announceViolation: "{Name} changed the friend list, which a rule forbids.",

@@ -242,6 +242,7 @@ const SECONDARY = "rounded-lg bg-surface px-4 py-2 hover:bg-surface-hover";
                 >{{ chosen.plan.self ? "Use this setup" : "Yes, lock me out" }}</button>
                 <button :class="SECONDARY" style="border: 1px solid var(--bcs-border);" @click="back()">Back</button>
             </div>
+            <p v-if="asksLeader && leader === null" class="text-sm text-fg-dim">First choose above whether BCX or BCS leads.</p>
         </template>
     </div>
 </template>

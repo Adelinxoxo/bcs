@@ -4,6 +4,7 @@ import { useBcsVersion } from "@/ui/composables";
 import { LENGTHS, lengthText } from "@/system/bets/BetTypes";
 import type { SetItem, StakeKind } from "@/system/bets/BetTypes";
 import { RULE_PRESETS } from "@/system/rules/RulePresets";
+import { unfinished } from "@/system/rules/Unfinished";
 import ItemsEditor from "@/ui/screens/ItemsEditor.vue";
 import type Bets from "@/modules/Bets";
 import type Core from "@/modules/Core";
@@ -16,6 +17,13 @@ const { version, core } = useBcsVersion();
 const bets = core.ModuleManager.getModule<Bets>("bets")!;
 const rules = core.ModuleManager.getModule<Rules>("rules")!;
 const mine = props.who === Player.MemberNumber;
+/** One line about what this means for whoever loses. */
+const NOTES: Partial<Record<Choice, string>> = {
+    rule: `${mine ? "You get" : "They get"} these rules when ${mine ? "you lose" : "they lose"}. Afterwards everything is as it was before.`,
+    preset: `${mine ? "You get" : "They get"} a whole set of rules when ${mine ? "you lose" : "they lose"}.`,
+    craft: `One of your crafted items goes on ${mine ? "you" : "them"} and comes back when ${mine ? "you take" : "they take"} it off.`,
+    set: `Restraints go on ${mine ? "you" : "them"} and come back when ${mine ? "you take" : "they take"} them off. Others can take them off.`,
+};
 const AMOUNTS = LENGTHS.map((length) => length.minutes).filter((m) => m > 0);
 
 type Choice = "rule" | "preset" | "craft" | Exclude<StakeKind, "rules">;
@@ -50,9 +58,13 @@ const search = ref("");
 const chosen = ref<string[]>([]);
 const found = computed(() => {
     const term = search.value.trim().toLocaleLowerCase();
-    return rules.Definitions.filter((d) => !chosen.value.includes(d.id)
+    return rules.Definitions.filter((d) => !chosen.value.includes(d.id) && !bets.cannotBet(d.id, props.who) && unfinished(d, {}) === null
         && (term === "" || d.name.toLocaleLowerCase().includes(term) || d.category.toLocaleLowerCase().includes(term)))
         .sort((a, b) => a.name.localeCompare(b.name));
+});
+const locked = computed(() => {
+    version.value;
+    return rules.Definitions.filter((d) => bets.cannotBet(d.id, props.who)).length;
 });
 const nameOf = (id: string): string => rules.getDefinition(id)?.name ?? id;
 
@@ -133,6 +145,8 @@ function done(): void {
             >{{ k.label }}</button>
         </div>
 
+        <p v-if="kind && NOTES[kind]" class="text-sm text-fg-dim">{{ NOTES[kind] }}</p>
+
         <template v-if="kind === 'rule'">
             <div v-if="chosen.length > 0" class="flex flex-wrap gap-2">
                 <button v-for="id in chosen" :key="id" class="rounded-md bg-surface-hover px-2.5 py-1 text-sm" title="Take it out" @click="chosen = chosen.filter((c) => c !== id)">{{ nameOf(id) }} &#10005;</button>
@@ -141,6 +155,7 @@ function done(): void {
             <div class="flex max-h-52 flex-col overflow-y-auto">
                 <button v-for="d in found" :key="d.id" class="rounded px-2 py-1 text-left hover:bg-surface-hover" :title="d.description" @click="chosen = [...chosen, d.id]">{{ d.name }}</button>
             </div>
+            <p v-if="locked > 0" class="text-sm text-fg-dim">{{ locked === 1 ? "One rule is" : `${locked} rules are` }} not in this list, because only {{ mine ? "your" : "their" }} owner may change {{ locked === 1 ? "it" : "them" }}.</p>
         </template>
         <label v-else-if="kind === 'preset'" class="flex flex-col gap-2">
             <select v-model="preset" aria-label="Preset">

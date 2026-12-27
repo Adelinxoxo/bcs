@@ -5,7 +5,7 @@ import { sayAsRule } from "@/rules/speechUtils";
 export const FarewellOnLeave: RuleDefinition = {
     id: "social.farewell",
     name: "Farewell on leave",
-    description: "When leaving a chat room, the player automatically says the configured farewell first.",
+    description: "When the player leaves a room, they say this first, by themselves.",
     category: "Social",
     bcxEquivalent: "farewell_on_slow_leave",
     settings: [{

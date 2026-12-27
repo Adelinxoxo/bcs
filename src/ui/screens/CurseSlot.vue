@@ -161,7 +161,7 @@ function removeCurse(): void {
                         :checked="spec.strict" :disabled="!canEdit"
                         @change="set(() => access.setStrict(props.group, index, !spec.strict))"
                     >
-                    <span title="Color and settings have to stay exactly the same too">Exactly like this</span>
+                    <span title="Color and settings have to stay exactly the same too">Only in this color and setting</span>
                 </label>
                 <button
                     v-if="canEdit"

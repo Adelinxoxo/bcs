@@ -51,10 +51,7 @@ function forcedSettingRule<T>(spec: ForcedSettingSpec<T>): RuleDefinition {
     return {
         id: spec.id,
         name: `Force '${spec.setting}'`,
-        description: `${spec.description} While enforced, the '${spec.setting}' setting is held `
-            + "at the configured value - changes snap back within seconds. With the restore "
-            + "option on, the value from before the rule took hold returns when the rule stops "
-            + "applying.",
+        description: `${spec.description} The setting stays at the value picked here and cannot be changed while the rule is on.`,
         category: "Settings",
         bcxEquivalent: spec.bcxEquivalent,
         // No announce texts: a revert loop in chat would be spam - corrections
@@ -63,14 +60,14 @@ function forcedSettingRule<T>(spec: ForcedSettingSpec<T>): RuleDefinition {
             {
                 type: "option",
                 name: "value",
-                label: "Forced value",
+                label: "The setting is",
                 options: [...(spec.canKeep ? [KEEP_SETTING] : []), ...spec.choices.map((c) => c.label)],
                 default: spec.defaultChoice,
             },
             {
                 type: "checkbox",
                 name: "restore",
-                label: "Restore the previous value when the rule ends",
+                label: "Give them their own setting back when the rule ends",
                 default: true,
             },
         ],
@@ -147,7 +144,7 @@ const TOGGLE = (on: string, off: string): readonly { label: string; value: boole
 export const ForceItemPermission = forcedSettingRule<AllowedInteractions>({
     id: "settings.itemPermission",
     setting: "Item permission",
-    description: "Pins who is allowed to use items on the player.",
+    description: "Decides who is allowed to use items on the player.",
     bcxEquivalent: "setting_item_permission",
     choices: [
         { label: "Everyone, no exceptions", value: 0 },
@@ -168,7 +165,7 @@ export const ForceItemPermission = forcedSettingRule<AllowedInteractions>({
 export const ForceLockpickingSelf = forcedSettingRule<boolean>({
     id: "settings.lockpickingSelf",
     setting: "Locks on you can't be picked",
-    description: "Pins whether locks on the player can be picked at all.",
+    description: "Decides whether locks on the player can be picked at all.",
     bcxEquivalent: "setting_forbid_lockpicking",
     choices: TOGGLE("Locks cannot be picked", "Locks can be picked"),
     defaultChoice: "Locks cannot be picked",
@@ -181,7 +178,7 @@ export const ForceLockpickingSelf = forcedSettingRule<boolean>({
 export const ForceSPRoomLock = forcedSettingRule<boolean>({
     id: "settings.spRooms",
     setting: "Cannot enter single-player rooms when restrained",
-    description: "Pins whether being restrained blocks entering single-player rooms.",
+    description: "Decides whether being restrained blocks entering single-player rooms.",
     bcxEquivalent: "setting_forbid_SP_rooms",
     choices: TOGGLE("Blocked while restrained", "Always allowed"),
     defaultChoice: "Blocked while restrained",
@@ -194,7 +191,7 @@ export const ForceSPRoomLock = forcedSettingRule<boolean>({
 export const ForceSafewordSetting = forcedSettingRule<boolean>({
     id: "settings.safeword",
     setting: "Allow safeword use",
-    description: "Pins BC's safeword setting. Forcing it off removes the player's in-game "
+    description: "Decides whether the player can use the game's safeword. Without it they lose the in-game "
         + "safeword release - use with care and consent.",
     bcxEquivalent: "setting_forbid_safeword",
     choices: TOGGLE("Safeword allowed", "Safeword disabled"),
@@ -210,7 +207,7 @@ export const ForceSafewordSetting = forcedSettingRule<boolean>({
 export const ForceArousalMeter = forcedSettingRule<string>({
     id: "settings.arousalMeter",
     setting: "Arousal meter",
-    description: "Pins the arousal meter's activation mode.",
+    description: "Decides how the player's arousal meter works.",
     bcxEquivalent: "setting_arousal_meter",
     choices: [
         { label: "Disable sexual activities", value: "Inactive" },
@@ -230,7 +227,7 @@ export const ForceArousalMeter = forcedSettingRule<string>({
 export const ForceArousalStutter = forcedSettingRule<string>({
     id: "settings.arousalStutter",
     setting: "Arousal speech stuttering",
-    description: "Pins when arousal makes the player's speech stutter.",
+    description: "Decides when arousal makes the player's speech stutter.",
     bcxEquivalent: "setting_arousal_stutter",
     choices: [
         { label: "Never stutter", value: "None" },
@@ -248,7 +245,7 @@ export const ForceArousalStutter = forcedSettingRule<string>({
 export const ForceVibeModes = forcedSettingRule<boolean>({
     id: "settings.vibeModes",
     setting: "Block advanced vibrator modes",
-    description: "Pins whether advanced (escalating/random/edging) vibrator modes work on the player.",
+    description: "Decides whether advanced (escalating/random/edging) vibrator modes work on the player.",
     bcxEquivalent: "setting_block_vibe_modes",
     choices: TOGGLE("Advanced modes blocked", "Advanced modes allowed"),
     defaultChoice: "Advanced modes allowed",
@@ -263,7 +260,7 @@ export const ForceVibeModes = forcedSettingRule<boolean>({
 export const ForceAfkBubble = forcedSettingRule<boolean>({
     id: "settings.afkBubble",
     setting: "Show AFK bubble",
-    description: "Pins whether the player shows the automatic AFK bubble when idle.",
+    description: "Decides whether the player shows the automatic AFK bubble when idle.",
     bcxEquivalent: "setting_show_afk",
     choices: TOGGLE("AFK bubble shown", "AFK bubble hidden"),
     defaultChoice: "AFK bubble shown",
@@ -276,7 +273,7 @@ export const ForceAfkBubble = forcedSettingRule<boolean>({
 export const ForceBodyModAccess = forcedSettingRule<boolean>({
     id: "settings.bodyMod",
     setting: "Allow others to alter your whole appearance",
-    description: "Pins whether people with wardrobe access may change the player's whole "
+    description: "Decides whether people with wardrobe access may change the player's whole "
         + "appearance including body parts.",
     bcxEquivalent: "setting_allow_body_mod",
     choices: TOGGLE("Full appearance access", "Body is off-limits"),
@@ -290,7 +287,7 @@ export const ForceBodyModAccess = forcedSettingRule<boolean>({
 export const ForceCosplayLock = forcedSettingRule<boolean>({
     id: "settings.cosplayChange",
     setting: "Prevent others from changing cosplay items",
-    description: "Pins whether others may change the player's cosplay items (ears, tails, wings).",
+    description: "Decides whether others may change the player's cosplay items (ears, tails, wings).",
     bcxEquivalent: "setting_forbid_cosplay_change",
     choices: TOGGLE("Cosplay items protected", "Cosplay items changeable"),
     defaultChoice: "Cosplay items changeable",
@@ -305,7 +302,7 @@ export const ForceCosplayLock = forcedSettingRule<boolean>({
 export const ForceSensDepSetting = forcedSettingRule<string>({
     id: "settings.sensdep",
     setting: "Sensory deprivation setting",
-    description: "Pins how strongly blindness items affect the player.",
+    description: "Decides how strongly blindness items affect the player.",
     bcxEquivalent: "setting_sensdep",
     choices: [
         { label: "Light", value: "SensDepLight" },
@@ -324,7 +321,7 @@ export const ForceSensDepSetting = forcedSettingRule<string>({
 export const ForceHideNonAdjacent = forcedSettingRule<boolean>({
     id: "settings.hideNonAdjacent",
     setting: "Hide non-adjacent players while partially blind",
-    description: "Pins whether partial blindness hides everyone not standing next to the player.",
+    description: "Decides whether partial blindness hides everyone not standing next to the player.",
     bcxEquivalent: "setting_hide_non_adjecent",
     choices: TOGGLE("Hidden while blind", "Always visible"),
     defaultChoice: "Hidden while blind",
@@ -337,7 +334,7 @@ export const ForceHideNonAdjacent = forcedSettingRule<boolean>({
 export const ForceBlindRoomGarbling = forcedSettingRule<boolean>({
     id: "settings.blindRoomGarbling",
     setting: "Garble chatroom names and descriptions while blind",
-    description: "Pins whether room names and descriptions garble while the player is blind.",
+    description: "Decides whether room names and descriptions garble while the player is blind.",
     bcxEquivalent: "setting_blind_room_garbling",
     choices: TOGGLE("Garbled while blind", "Always readable"),
     defaultChoice: "Garbled while blind",
@@ -350,7 +347,7 @@ export const ForceBlindRoomGarbling = forcedSettingRule<boolean>({
 export const ForceRelogRestraints = forcedSettingRule<boolean>({
     id: "settings.relogKeepsRestraints",
     setting: "Keep all restraints when relogging",
-    description: "Pins whether restraints stay on through a relog.",
+    description: "Decides whether restraints stay on through a relog.",
     bcxEquivalent: "setting_relog_keeps_restraints",
     choices: TOGGLE("Restraints kept", "Restraints removed"),
     defaultChoice: "Restraints kept",
@@ -363,7 +360,7 @@ export const ForceRelogRestraints = forcedSettingRule<boolean>({
 export const ForceLeashedRoomChange = forcedSettingRule<boolean>({
     id: "settings.leashedRoomChange",
     setting: "Players can drag you to rooms when leashed",
-    description: "Pins whether leash holders can drag the player between rooms.",
+    description: "Decides whether leash holders can drag the player between rooms.",
     bcxEquivalent: "setting_leashed_roomchange",
     choices: TOGGLE("Dragging allowed", "Dragging blocked"),
     defaultChoice: "Dragging allowed",
@@ -376,7 +373,7 @@ export const ForceLeashedRoomChange = forcedSettingRule<boolean>({
 export const ForceRoomRejoin = forcedSettingRule<boolean>({
     id: "settings.roomRejoin",
     setting: "Return to chatrooms on relog",
-    description: "Pins whether the player returns to the room they were in when they relog.",
+    description: "Decides whether the player returns to the room they were in when they relog.",
     bcxEquivalent: "setting_room_rejoin",
     choices: TOGGLE("Returns to the room", "Starts in the main hall"),
     defaultChoice: "Returns to the room",
@@ -389,7 +386,7 @@ export const ForceRoomRejoin = forcedSettingRule<boolean>({
 export const ForcePlugVibeEvents = forcedSettingRule<boolean>({
     id: "settings.plugVibeEvents",
     setting: "Events while plugged or vibed",
-    description: "Pins whether worn plugs and vibrators cause random immersive chat events.",
+    description: "Decides whether worn plugs and vibrators cause random immersive chat events.",
     bcxEquivalent: "setting_plug_vibe_events",
     choices: TOGGLE("Events enabled", "Events disabled"),
     defaultChoice: "Events enabled",
@@ -402,7 +399,7 @@ export const ForcePlugVibeEvents = forcedSettingRule<boolean>({
 export const ForceTintEffects = forcedSettingRule<boolean>({
     id: "settings.tintEffects",
     setting: "Allow item tint effects",
-    description: "Pins whether items may tint the player's vision (colored hoods etc.).",
+    description: "Decides whether items may tint the player's vision (colored hoods etc.).",
     bcxEquivalent: "setting_allow_tint_effects",
     choices: TOGGLE("Tints allowed", "Tints disabled"),
     defaultChoice: "Tints allowed",
@@ -417,7 +414,7 @@ export const ForceTintEffects = forcedSettingRule<boolean>({
 export const ForceBlurEffects = forcedSettingRule<boolean>({
     id: "settings.blurEffects",
     setting: "Allow item blur effects",
-    description: "Pins whether items may blur the player's vision.",
+    description: "Decides whether items may blur the player's vision.",
     bcxEquivalent: "setting_allow_blur_effects",
     choices: TOGGLE("Blur allowed", "Blur disabled"),
     defaultChoice: "Blur allowed",
@@ -430,7 +427,7 @@ export const ForceBlurEffects = forcedSettingRule<boolean>({
 export const ForceUpsideDownView = forcedSettingRule<boolean>({
     id: "settings.upsideDownView",
     setting: "Flip room vertically when upside-down",
-    description: "Pins whether hanging upside-down flips the player's view of the room.",
+    description: "Decides whether hanging upside-down flips the player's view of the room.",
     bcxEquivalent: "setting_upsidedown_view",
     choices: TOGGLE("View flips", "View stays upright"),
     defaultChoice: "View flips",
