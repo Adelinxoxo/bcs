@@ -119,6 +119,13 @@ const TOPICS: { title: string; answers: Answer[] }[] = [
                 go: { label: "Open Rules", tab: "rules" },
             },
             {
+                ask: "What does \"At your mercy\" do?",
+                text: [
+                    "It is a switch at the top of somebody's BCS, for their owner and for whoever has their keys. While it is on, nobody else can change anything in it, not even the person themselves. Everyone else can only look.",
+                    "Only the one who switched it on, or the owner, can switch it off. Everything they had allowed before counts again then.",
+                ],
+            },
+            {
                 ask: "What are strict mode and hardcore mode?",
                 text: [
                     "Strict mode: you cannot change anything in your own BCS for at least 7 days. Your owner can switch it on without asking, anyone else has to ask you first.",

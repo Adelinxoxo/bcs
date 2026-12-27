@@ -198,9 +198,12 @@ export default class Authority extends ModuleInstance {
         } else {
             return;
         }
-        this.tell(sender, on
-            ? `${nameOf(sender)} keeps you to themselves: only they control your BCS now.`
-            : `${nameOf(sender)} opened your BCS again. Everyone you allow can use it as before.`);
+        const name = nameOf(sender);
+        this.tell(sender, !on
+            ? `${name} loosens their grip: your BCS is as open as before again.`
+            : this.isOwner(senderNumber)
+                ? `You are completely at ${name}'s mercy now. They own you and your BCS: nobody else can change anything, not even you.`
+                : `You are at ${name}'s mercy now. They have your keys, and nobody else can change anything, not even you.${Player.Ownership ? " Only your owner stands above them." : ""}`);
     }
 
     /** Why the keys cannot be handed over right now, or null. */

@@ -4,6 +4,10 @@
 
 - Home is the first tab: boxes for everything, in three groups (on you right now, who is in control, more). What is on is lit, the eternal collar in gold. The tabs Settings and About are gone, both are boxes now
 - Strict mode and hardcore mode are switches at the top of the window. Strict mode asks before it goes on, and says why it does not go off yet. A Dominant setup only sees them while they are on. On somebody else's BCS hardcore mode is there for their owner and for whoever holds the keys
+- The switch "Only me" is called "At your mercy". Its line says what it does, also in a small window: nobody else can change anything, not even the person themselves. It shows in gold while it is on, and the one it is about reads it in gold at the top of their own BCS
+- Bets: whoever agrees first asks the other one: a question with everything that is at stake pops up, also while their BCS window is closed, with "Start the bet" and "Not yet". It goes away by itself when the list changes or the yes is taken back. Betting the own freedom is asked in red. "Not yet" is told to the one who waits
+- Bets: whoever agreed is told when the other one changes the list, because both have to agree again. Before, the agreement was gone without a word
+- Bets: both see the toss, whatever page they are on
 - Rule options: Active, Enforced, Logged and Announced, each with a line about what it does, then the rule's own options, then when it is in effect. Rules that cannot be broken only show Active. Descriptions use the person's name
 - "Conditions" and "Global conditions" instead of "When it counts", for rules and curses
 - New preset "Good manners": a polite word in every sentence, no shouting, greets and says goodbye, never ties up anyone more dominant, stays in the restraints

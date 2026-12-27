@@ -32,6 +32,10 @@ const theirs = computed(() => {
     version.value;
     return bets.TheyAgreed;
 });
+const notYet = computed(() => {
+    version.value;
+    return bets.NotYet;
+});
 const note = computed(() => {
     version.value;
     return bets.Note;
@@ -68,8 +72,7 @@ function add(stake: unknown): void {
 
 async function agree(): Promise<void> {
     const freedom = table.value?.stakes.some((stake) => stake.kind === "freedom" && stake.who === me);
-    if (freedom && !await modalConfirm(`You are betting your freedom.\n\nIf you lose, you become ${other.name}'s submissive: it starts as a trial, `
-        + "as always in the club, and your owner always controls your BCS.\n\nDo you really want that?", true)) {
+    if (freedom && !await modalConfirm(`${bets.freedomWarning()}\n\nDo you really want that?`, true)) {
         return;
     }
     await bets.agree();
@@ -177,8 +180,8 @@ const FILL = "background: var(--bcs-fill); color: var(--bcs-on-accent);";
             <div class="flex flex-wrap items-center gap-4 pt-1">
                 <button v-if="!mine" class="rounded-md px-5 py-2 font-semibold disabled:opacity-50" :style="FILL" :disabled="table.stakes.length === 0" @click="agree()">I agree to all of this</button>
                 <button v-else :class="BUTTON" :style="BORDER" @click="bets.think()">Wait, not yet</button>
-                <p class="text-fg-dim">
-                    {{ theirs ? `${other.name} agrees. It starts as soon as you do.` : mine ? `Waiting for ${other.name} to agree.` : table.stakes.length === 0 ? "First add what the loser pays." : "Any change asks you both again." }}
+                <p :class="theirs ? 'font-semibold' : 'text-fg-dim'" role="status">
+                    {{ theirs ? `${other.name} is ready. It starts as soon as you agree.` : mine ? (notYet ? `${other.name} is not ready yet. Give them a moment, or talk it over.` : `${other.name} has been asked to start. Waiting for their answer.`) : table.stakes.length === 0 ? "First add what the loser pays." : "Any change asks you both again." }}
                 </p>
             </div>
             <RestraintSets class="pt-4" />

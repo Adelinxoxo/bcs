@@ -169,8 +169,8 @@ export function modalConfirm(text: string, danger = false): Promise<boolean> {
 }
 
 /** A yes/no question on behalf of someone else; no answer within the time means no. */
-export function modalAsk(text: string, unansweredAfter: number, withdrawn?: AbortSignal, danger = false): Promise<boolean> {
-    return showModal({ text, buttons: ["Yes", "No"], unansweredAfter, withdrawn, danger }).then((r) => r.button === "Yes");
+export function modalAsk(text: string, unansweredAfter: number, withdrawn?: AbortSignal, danger = false, buttons: [yes: string, no: string] = ["Yes", "No"]): Promise<boolean> {
+    return showModal({ text, buttons, unansweredAfter, withdrawn, danger }).then((r) => r.button === buttons[0]);
 }
 
 /** For what cannot be undone: `yes` works only once the word is typed. No answer within the time means no. */

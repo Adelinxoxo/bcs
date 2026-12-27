@@ -69,7 +69,7 @@ async function giveKeys(): Promise<void> {
     }
     if (authority.keysRefusal() !== null) {
         await modalInfo(authority.KeyHolder ? `${authority.KeyHolder.name} already has your keys.`
-            : authority.OwnerOnly ? "Your owner alone controls your BCS right now, so you have no keys to give."
+            : authority.OwnerOnly ? "You are completely at your owner's mercy, so you have no keys to give."
                 : "With the Dominant setup nobody controls you, so your keys would do nothing. Pick another setup first.");
         return;
     }

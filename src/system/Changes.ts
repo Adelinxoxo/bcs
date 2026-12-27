@@ -10,6 +10,8 @@ export const CHANGES: VersionNotes[] = [
         changes: [
             "New first page: everything in boxes, with what is on you right now at the top",
             "Strict mode and hardcore mode are switches at the top of the window, on every page",
+            "The owner's switch \"Only me\" is called \"At your mercy\" now, and says what it means: you own them and their BCS, and nobody else can change anything, not even the submissive",
+            "Bets: when the other one is ready, you are asked to start with everything that is at stake, wherever you are in the club. If you are not ready yet or change something, they hear about it",
             "Every rule says in plain words what Active, Enforced, Logged and Announced do",
             "Two new presets: Good manners, for those who should stay polite, and Pet, on all fours with animal sounds only",
             "When a preset ends, rules that were on before are back the way they were",

@@ -159,6 +159,11 @@ const ownerOnly = computed(() => {
 /** The switch that shuts everyone else out, as the player set it. */
 const onlyMe = computed(() => (owned.value ? ownerOnly.value : holding.value && keys.value?.only === true));
 
+/** What the switch "At your mercy" does, in full: it is the strongest thing an owner has. */
+const mercyNote = computed(() => (owned.value
+    ? `${onlyMe.value ? "You own them and their BCS completely." : "Own them completely, and their BCS too."} Nobody else can change anything, not even ${name.value}.`
+    : `${onlyMe.value ? "You hold them and their BCS." : "Take over completely."} Nobody else can change anything, not even ${name.value}. Only their owner stands above you.`));
+
 function flipOnlyMe(): void {
     if (character.value) {
         authority?.setRemoteOnlyMe(character.value, !onlyMe.value);
@@ -179,14 +184,16 @@ function switchTheme(): void {
     win.applyTheme();
 }
 
+/** Belonging to somebody shows in gold, on both sides. */
+const golden = computed(() => owned.value || (member.value === null && ownerOnly.value));
 const status = computed(() => {
     version.value;
     if (member.value === null) {
         if (ownerOnly.value) {
-            return "Only your owner controls your BCS right now. You can look, but not change anything.";
+            return `You are completely at ${Player.Ownership?.Name ?? "your owner"}'s mercy. They own you and your BCS: nobody else can change anything, not even you.`;
         }
         if (keys.value) {
-            return `${keys.value.name} has your keys${keys.value.only ? " and locked you out. You can look, but not change anything." : "."}`;
+            return `${keys.value.only ? `You are at ${keys.value.name}'s mercy: they have your keys, and you can look, but not change anything.` : `${keys.value.name} has your keys.`}`;
         }
         const setup = coreModule?.getPreset() ?? "Switch";
         return `${Player.Ownership ? `Owned by ${Player.Ownership.Name}. ` : ""}`
@@ -200,7 +207,7 @@ const status = computed(() => {
         return `You own them. You can change anything.${keys.value ? ` ${keys.value.name} has their keys.` : ""}`;
     }
     if (ownerOnly.value) {
-        return "Their owner keeps them to themselves right now. You can look, but not change anything.";
+        return "They are completely at their owner's mercy. You can look, but not change anything.";
     }
     if (holding.value) {
         return "You have their keys. Only their owner stands above you.";
@@ -292,7 +299,7 @@ const current = computed(() => nav.stack[nav.stack.length - 1]);
                 <header class="flex shrink-0 select-none items-start gap-1 pl-6 pr-3 pt-2.5">
                     <div class="min-w-0 flex-1 cursor-move self-stretch pb-2" @pointerdown="win.startDrag($event)">
                         <h1 class="truncate text-2xl font-semibold leading-tight">{{ welcome ? "BCS" : name }}</h1>
-                        <p v-if="!welcome && !win.minimized.value" :class="owned ? '' : 'text-fg-dim'" :style="owned ? 'color: var(--bcs-owner);' : ''">{{ status }}</p>
+                        <p v-if="!welcome && !win.minimized.value" :class="golden ? '' : 'text-fg-dim'" :style="golden ? 'color: var(--bcs-owner);' : ''">{{ status }}</p>
                         <p v-if="strictLine && !welcome && !win.minimized.value" class="text-fg-dim">{{ strictLine }}</p>
                     </div>
                     <button
@@ -327,11 +334,14 @@ const current = computed(() => nav.stack[nav.stack.length - 1]);
                     <div v-if="character || ownSwitches" class="mx-6 mb-1.5 flex flex-wrap items-center gap-x-6 gap-y-1">
                         <label
                             v-if="character && (owned || (holding && !ownerOnly))"
-                            class="flex cursor-pointer items-center gap-2.5"
-                            title="Everyone else, also the person themselves, can look but change nothing. Their own permissions stay as they are and count again when you switch this off."
+                            class="mb-1 flex basis-full cursor-pointer items-start gap-2.5"
+                            title="Everyone else can still look. Their own permissions stay as they are and count again when you switch this off."
                         >
                             <input type="checkbox" role="switch" :checked="onlyMe" @change="flipOnlyMe()">
-                            <span>Only me <span class="hidden text-sm text-fg-dim @2xl:inline">everyone else can only look</span></span>
+                            <span>
+                                <span :class="onlyMe ? 'font-semibold' : ''" :style="onlyMe ? 'color: var(--bcs-owner);' : ''">At your mercy</span>
+                                <span class="block text-sm text-fg-dim">{{ mercyNote }}</span>
+                            </span>
                         </label>
                         <label
                             v-if="owned || ownSwitches"

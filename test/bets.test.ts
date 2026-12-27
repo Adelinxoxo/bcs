@@ -32,7 +32,15 @@ interface Worn { Asset: { Name: string; Group: { Name: string } }; Property?: ob
 let worn: Map<string, Worn>;
 let blocked: string[];
 
+/** What the player was asked before a toss, and how they answer; no answer unless a test gives one. */
+let asked: { text: string; withdrawn: AbortSignal; danger: boolean; answer: (yes: boolean) => void }[] = [];
+let beeps: string[] = [];
+
 beforeEach(() => {
+    asked = [];
+    beeps = [];
+    bets.askStart = (text, withdrawn, danger) => new Promise((resolve) => { asked.push({ text, withdrawn, danger, answer: resolve }); });
+    g.ServerShowBeep = (text: string) => { beeps.push(text); };
     core.Data.firstRun = false;
     bets.Load();
     them = character(STRANGER);
@@ -232,6 +240,115 @@ test("any change asks both again, and an old yes does not count", async () => {
     await receive({ action: "agree", table: old, commit: hex(await sha256("s")) });
     assert.equal(bets.TheyAgreed, false);
     assert.equal(bets.Table!.stakes.at(-1)!.by, STRANGER);
+});
+
+const theySayYes = async (secret = "s"): Promise<void> => {
+    const { id, seats, game, aloud, stakes, rev } = bets.Table!;
+    const list = JSON.stringify([id, seats.map((seat) => seat.member), game, aloud, rev, stakes]);
+    await receive({ action: "agree", table: hex(await sha256(list)), commit: hex(await sha256(secret)) });
+};
+const answer = async (yes: boolean): Promise<void> => {
+    asked.at(-1)!.answer(yes);
+    await new Promise((resolve) => { realTimeout(resolve, 5); });
+    await bets.settled();
+};
+
+test("the other one is ready: the player is asked with everything that is at stake, and can start right there", async () => {
+    await sitDown();
+    await put(rule(ME));
+    await put(set(STRANGER));
+    await theySayYes();
+    assert.equal(asked.length, 1);
+    assert.match(asked[0]!.text, /is ready to start the bet\.\n\nIf you lose:\n- .+\n\nIf .+ loses:\n- .*My rope/);
+    assert.equal(asked[0]!.danger, false);
+    assert.ok(beeps.some((text) => text.includes("is ready to start")));
+    await answer(true);
+    assert.equal(bets.Phase, "rolling");
+    assert.equal(said("secret").length, 1);
+    await receive({ action: "secret", secret: "s" });
+    assert.equal(bets.Phase, "done");
+});
+
+test("not yet: the other one hears it, and nothing starts", async () => {
+    await sitDown();
+    await put(rule(ME));
+    await theySayYes();
+    await answer(false);
+    assert.equal(bets.Phase, "open");
+    assert.equal(bets.IAgreed, false);
+    assert.equal(said("notYet").length, 1);
+    // They can still agree on the page
+    await bets.agree();
+    assert.equal(bets.Phase, "rolling");
+});
+
+test("the question goes away when it is settled or out of date", async () => {
+    await sitDown();
+    await put(rule(ME));
+    const settledBy: (() => Promise<unknown>)[] = [
+        () => receive({ action: "think" }),
+        () => put(set(STRANGER)),
+        () => receive({ action: "edit", edit: { game: "dice" } }),
+        () => bets.agree(),
+    ];
+    for (const settle of settledBy) {
+        await theySayYes();
+        const question = asked.at(-1)!;
+        assert.equal(question.withdrawn.aborted, false);
+        await settle();
+        assert.equal(question.withdrawn.aborted, true, String(settle));
+        const before = said("agree").length;
+        await answer(true);
+        assert.equal(said("agree").length, before, "a late yes is no yes to another list");
+    }
+    assert.equal(asked.length, settledBy.length);
+    assert.equal(said("notYet").length, 0);
+});
+
+test("whoever waits hears that the other one is not ready, or changed the list", async () => {
+    await sitDown();
+    await put(rule(ME));
+    await receive({ action: "notYet" });
+    assert.equal(bets.NotYet, false, "nobody was asked");
+    await bets.agree();
+    await receive({ action: "notYet" });
+    assert.equal(bets.NotYet, true);
+    assert.ok(beeps.at(-1)!.includes("not ready"));
+    await receive({ action: "edit", edit: { game: "dice" } });
+    assert.match(bets.Note, /changed what is at stake\. Have a look and agree again/);
+    assert.ok(beeps.at(-1)!.includes("changed what is at stake"));
+    await bets.agree();
+    assert.deepEqual([bets.Note, bets.NotYet], ["", false]);
+    const heard = beeps.length;
+    await put({ game: "coin" });
+    assert.equal(beeps.length, heard, "their own change is no news");
+});
+
+test("a guest hears about changes of the other one too, not about their own", async () => {
+    core.askPlayer = () => Promise.resolve(true);
+    await (bets as unknown as { asked(s: Character, n: number, c: unknown): Promise<void> })
+        .asked(them, STRANGER, { message: "Bet", action: "ask", table: { id: "t1" } });
+    const stake = cleanStake({ id: "a", who: ME, by: STRANGER, kind: "rules", name: "x", minutes: 60, rules: { [TALK]: {} } }, [ME, STRANGER]);
+    const list = (rev: number): Promise<void> => receive({ action: "table", table: { stakes: [stake], game: "coin", aloud: true, rev } });
+    await list(1);
+    await bets.agree();
+    await put({ aloud: false });
+    await list(2);
+    assert.equal(bets.Note, "");
+    await bets.agree();
+    await list(3);
+    assert.match(bets.Note, /changed what is at stake/);
+});
+
+test("starting a bet about the own freedom is asked in red, with what it means", async () => {
+    player().Ownership = null;
+    (g.Player as { Owner: string }).Owner = "";
+    await sitDown();
+    await put({ add: { kind: "freedom", who: ME, minutes: 0 } });
+    assert.equal(bets.Table!.stakes.length, 1, bets.Note);
+    await theySayYes();
+    assert.equal(asked[0]!.danger, true);
+    assert.match(asked[0]!.text, /You are betting your freedom\. If you lose, you become/);
 });
 
 test("whoever changes their secret number ends the bet, and nothing is lost", async () => {

@@ -9,7 +9,8 @@ import {
 import { getChatroomCharacter } from "@/utils/BCSCharacter";
 import { RemoteRuleAccess } from "@/system/rules/RuleAccess";
 import type { BCSCharacter } from "@/utils/BCSCharacter";
-import { jsonClone } from "@/utils/BCUtils";
+import { InfoBeep, jsonClone } from "@/utils/BCUtils";
+import { modalAsk } from "@/gui/Modal";
 import { hex, sha256 } from "@/utils/Crypto";
 import { DAY, MINUTE, duration } from "@/utils/Duration";
 import { placeName } from "@/utils/Places";
@@ -34,6 +35,8 @@ const TICK_MS = 1500;
 const EXPLAIN_AGAIN = 10 * MINUTE;
 /** The question on the other side closes after 2 minutes; a little slack on top. */
 const ASKING_LASTS = 150_000;
+/** This long the question whether to start stays open. */
+const START_LASTS = 3 * MINUTE;
 /** Longer than this for the last two messages means the other side is gone. */
 const ROLLING_LASTS = 30_000;
 /** The coin turns this long before anybody hears how it fell. */
@@ -189,6 +192,11 @@ export default class Bets extends ModuleInstance {
     }
 
     private changed(): void {
+        // Answered on the page, taken back, or about a list that is no longer the same
+        if (this.startQuestion && (this.Phase !== "open" || this.Table === null || this.mine || !this.theirs)) {
+            this.startQuestion.abort();
+            this.startQuestion = null;
+        }
         this.Events.emit("characterSyncReceived", { memberNumber: this.me });
     }
 
@@ -205,6 +213,8 @@ export default class Bets extends ModuleInstance {
     Result: (Outcome & { won: boolean; loserName: string; lost: string[]; gained: string[]; at: number }) | null = null;
     /** Why something was not possible, for the page */
     Note = "";
+    /** The other one was asked to start and is not ready */
+    NotYet = false;
     private phaseSince = 0;
     private mine: (Agreement & { secret: string }) | null = null;
     private theirs: Agreement | null = null;
@@ -352,6 +362,7 @@ export default class Bets extends ModuleInstance {
             return;
         }
         this.Note = "";
+        this.ownEdit = true;
         if ("add" in edit && !this.hosting) {
             // Told right here: otherwise it would go off the table again without a word
             const stake = cleanStake({ ...edit.add as object, id: newId(), by: this.me }, this.Table.seats.map((seat) => seat.member));
@@ -404,11 +415,22 @@ export default class Bets extends ModuleInstance {
             this.Result = null;
         }
         table.rev++;
-        // Whatever was agreed was another list
-        this.mine = this.theirs = null;
-        this.setPhase("open");
+        this.newList(by !== this.me);
         this.send("table", { table });
     }
+
+    /** The list is another one now, so whatever was agreed no longer counts. */
+    private newList(byOther: boolean): void {
+        const agreed = this.Phase === "open" && this.mine !== null;
+        this.mine = this.theirs = null;
+        this.setPhase("open");
+        if (agreed && byOther) {
+            this.Note = `${this.Other!.name} changed what is at stake. Have a look and agree again.`;
+            InfoBeep(`BCS: ${this.Note}`, 8000, true);
+        }
+    }
+    /** The next list that comes back is what the player changed themselves */
+    private ownEdit = false;
 
     /** The guest's copy of the list, checked piece by piece. */
     private takeTable(raw: unknown): void {
@@ -430,8 +452,9 @@ export default class Bets extends ModuleInstance {
         table.game = value.game === "dice" ? "dice" : "coin";
         table.aloud = value.aloud === true;
         table.rev = value.rev!;
-        this.mine = this.theirs = this.Result = null;
-        this.setPhase("open");
+        this.Result = null;
+        this.newList(!this.ownEdit);
+        this.ownEdit = false;
         // What the player cannot pay goes off the table again
         for (const stake of table.stakes) {
             const no = this.stakeRefusal(stake);
@@ -562,6 +585,7 @@ export default class Bets extends ModuleInstance {
                 return;
             }
             this.Note = "";
+            this.NotYet = false;
             const secret = randomText();
             this.mine = { secret, commit: hex(await sha256(secret)), table: hex(await sha256(this.agreedText())) };
             this.send("agree", { table: this.mine.table, commit: this.mine.commit });
@@ -583,6 +607,47 @@ export default class Bets extends ModuleInstance {
         if (this.mine && this.theirs) {
             this.setPhase("rolling");
             this.send("secret", { secret: this.mine.secret });
+            // Nobody should miss how it falls
+            this.ModuleManager.getModule<GUI>("gui")?.openBets();
+        }
+    }
+
+    private startQuestion: AbortController | null = null;
+    /** Shows the question; replaceable, so the tests can answer. */
+    askStart: (text: string, withdrawn: AbortSignal, danger: boolean) => Promise<boolean> =
+        (text, withdrawn, danger) => modalAsk(text, START_LASTS, withdrawn, danger, ["Start the bet", "Not yet"]);
+
+    /** What betting the own freedom means, said before it can count. */
+    freedomWarning(): string {
+        return `You are betting your freedom. If you lose, you become ${this.Other!.name}'s submissive: it starts as a trial, `
+            + "as always in the club, and your owner always controls your BCS.";
+    }
+
+    /** The other one is ready. Said wherever the player is: they may have closed the page, or think they are done. */
+    private async askToStart(): Promise<void> {
+        const other = this.Other!;
+        const question = new AbortController();
+        this.startQuestion = question;
+        const pays = (who: number): string => this.Table!.stakes.filter((stake) => stake.who === who).map((stake) => {
+            const text = stakeText(stake, stake.by === this.me, who === this.me);
+            return `- ${text[0]!.toUpperCase()}${text.slice(1)}${stake.kind === "time" ? `. ${this.timeOutlook(stake)}` : ""}`;
+        }).join("\n") || "- Nothing";
+        const freedom = this.Table!.stakes.some((stake) => stake.kind === "freedom" && stake.who === this.me);
+        InfoBeep(`BCS: ${other.name} is ready to start the bet.`, 8000, true);
+        const yes = await this.askStart(`${other.name} is ready to start the bet.\n\nIf you lose:\n${pays(this.me)}\n\nIf ${other.name} loses:\n${pays(other.member)}`
+            + (freedom ? `\n\n${this.freedomWarning()}` : ""), question.signal, freedom);
+        if (question.signal.aborted) {
+            return;
+        }
+        this.startQuestion = null;
+        if (yes) {
+            await this.agree();
+        } else {
+            this.send("notYet");
+        }
+        if (!this.mine) {
+            // To change something, or to see why it could not start
+            this.ModuleManager.getModule<GUI>("gui")?.openBets();
         }
     }
 
@@ -1443,6 +1508,15 @@ export default class Bets extends ModuleInstance {
                 if (this.Phase === "open" && typeof content.commit === "string" && content.table === hex(await sha256(this.agreedText()))) {
                     this.theirs = { table: content.table, commit: content.commit };
                     this.ready();
+                    if (!this.mine) {
+                        this.askToStart().catch((e) => err("Asking to start the bet failed:", e));
+                    }
+                }
+                break;
+            case "notYet":
+                if (this.Phase === "open" && this.mine) {
+                    this.NotYet = true;
+                    InfoBeep(`BCS: ${other.name} is not ready to start the bet yet.`, 6000);
                 }
                 break;
             case "think":

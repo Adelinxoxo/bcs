@@ -483,11 +483,11 @@ export default class Core extends ModuleInstance {
      */
     setupRefusal(id: SetupId): string | null {
         if (this.ModuleManager.getModule<Authority>("authority")?.OwnerOnly) {
-            return "Only your owner controls your BCS right now.";
+            return "You are completely at your owner's mercy: only they control your BCS.";
         }
         const holder = this.ModuleManager.getModule<Authority>("authority")?.KeyHolder;
         if (holder?.only) {
-            return `Only ${holder.name} controls your BCS right now: they have your keys.`;
+            return `You are at ${holder.name}'s mercy: they have your keys, and only they control your BCS.`;
         }
         if (this.strict?.State) {
             return "You cannot change this in strict mode.";
