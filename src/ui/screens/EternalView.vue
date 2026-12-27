@@ -2,7 +2,9 @@
 import { computed, ref } from "vue";
 import { modalConfirm } from "@/gui/Modal";
 import { bcsCharacter, useBcsVersion, useNow } from "@/ui/composables";
+import { lasted } from "@/utils/Duration";
 import Eternal from "@/modules/Eternal";
+import { clubTime } from "@/modules/Strict";
 
 const props = defineProps<{ member?: number }>();
 const { version, touch, core } = useBcsVersion();
@@ -20,6 +22,10 @@ const collar = computed(() => {
     return character ? eternal.remoteCollar(character) : local ? eternal.Collar : null;
 });
 const since = computed(() => (collar.value ? new Date(collar.value.since).toLocaleDateString() : ""));
+const worn = computed(() => {
+    now.value;
+    return collar.value ? lasted(collar.value.since, clubTime()) : "";
+});
 
 /** The viewer owns them in the game, and whether fully. */
 const owned = computed(() => {
@@ -76,7 +82,7 @@ const FILL = "background: var(--bcs-fill); color: var(--bcs-on-accent);";
     <div v-else class="flex max-w-3xl flex-col gap-4">
         <template v-if="collar">
             <p class="text-lg font-semibold" style="color: var(--bcs-owner);">
-                {{ local ? "You wear" : `${character?.Nickname} wears` }} {{ owned ? "your" : `${collar.ownerName}'s` }} eternal collar, since {{ since }}.
+                {{ local ? "You wear" : `${character?.Nickname} wears` }} {{ owned ? "your" : `${collar.ownerName}'s` }} eternal collar for {{ worn }}, since {{ since }}.
             </p>
             <p>{{ owned ? "Only you can take it off." : `Only ${collar.ownerName} can take it off.` }}</p>
         </template>

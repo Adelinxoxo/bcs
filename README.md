@@ -26,7 +26,7 @@ The easy way is the [install page](https://adelinxoxo.github.io/bcs/#bookmark): 
    It has to begin with `javascript:`. Some browsers remove that part when you paste; then type it in front again.
 3. Open the club and click the bookmark there, before or after you log in. Once you are logged in, BCS says when it is ready.
 
-Click it again every time you open or reload the club. If someone controls you, click it before you enter a room: without it your rules do nothing, and the room may be told that BCS was missing.
+Click it again every time you open or reload the club. If someone controls you, click it right after you log in: without it your rules do nothing, and whoever controls you is told after about 2 minutes that BCS is missing.
 
 BCS is made by **Adelin** and based on [BC+](https://github.com/Seles84/bc-plus) by Seles84 (MIT license, see `LICENSE`). It keeps its own save under `BCS`; an existing BC+ setup can be copied over on first start and is never changed. Do not run both at once.
 
@@ -36,7 +36,7 @@ The pet part is switched off for now (`PET_PART` in `src/system/Constants.ts`). 
 
 - BCS is for adults, like the game itself.
 - You are asked before somebody puts you in a preset, unless it is your owner.
-- Strict mode, the setup "Complete slave" and some presets are meant to be hard to get out of, and some switch the game's safeword off. Loading the club without BCS stops its rules at once; restraints stay on, a safeword that was switched off has to be switched on again in the game's preferences, and the room may be told that BCS was missing.
+- Strict mode, the setup "Complete slave" and some presets are meant to be hard to get out of, and some switch the game's safeword off. Loading the club without BCS stops its rules at once; restraints stay on, a safeword that was switched off has to be switched on again in the game's preferences, whoever controls you is told that BCS is missing, and the room may hear it later.
 - BCS sends nothing about you to its page. It only asks for the newest version number, and that can be switched off.
 
 ## Principles

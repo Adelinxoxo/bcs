@@ -76,7 +76,7 @@ const GROUPS: { title: string; rows: Row[] }[] = [
     {
         title: "More",
         rows: [
-            { label: "General", note: "Being asked first, colors and the window", module: "core" },
+            { label: "General", note: "Being asked first, alerts, colors and the window", module: "core" },
             { label: "Names", note: "Call someone Mistress instead of their name, for example", module: "relationships", component: Relationships },
             // On someone else's BCS this is a tab
             ...(local ? [{ label: "Commands", note: "What others may whisper you to do", module: "commands", component: CommandsView }] : []),

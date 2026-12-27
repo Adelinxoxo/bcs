@@ -6,6 +6,15 @@ export interface VersionNotes {
 
 export const CHANGES: VersionNotes[] = [
     {
+        version: "0.1.6",
+        changes: [
+            "Owners and key holders get a beep after about 2 minutes when someone they control plays without BCS, in the same room or in another one",
+            "Another room works for your own submissives, and for friends whose keys you have. Meet once with BCS on both sides first",
+            "You can switch that off in Settings, under General",
+            "Eternal collar: your profile shows how long you have been wearing it, from the first minute on",
+        ],
+    },
+    {
         version: "0.1.5",
         changes: [
             "Bets: picking restraints works now, and so does \"Save what I am wearing\"",

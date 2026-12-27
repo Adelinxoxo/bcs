@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { COLLAR_RULES, collarLine } from "@/modules/Eternal";
 import type { CollarCommand } from "@/modules/Eternal";
-import { DAY } from "@/utils/Duration";
+import { DAY, lasted } from "@/utils/Duration";
 import { ME, OWNER, STRANGER, command, core, eternal, g, person, rules, hookResult, runHook, sent } from "./world";
 
 const [RULE] = COLLAR_RULES as [string];
@@ -126,7 +126,7 @@ test("a release in the game opens it, a hiccup does not", async () => {
 test("every full year is told once, and the profile line counts days", async () => {
     together(true);
     await send(OWNER, "on");
-    assert.match(collarLine(eternal.Data)!, /eternal collar of Owner$/);
+    assert.match(collarLine(eternal.Data)!, /eternal collar of Owner for 1 minute$/);
     g.CurrentTime = (g.CurrentTime as number) + 3 * DAY;
     assert.match(collarLine(eternal.Data)!, /for 3 days$/);
     g.CurrentTime = (g.CurrentTime as number) + 363 * DAY;
@@ -136,6 +136,19 @@ test("every full year is told once, and the profile line counts days", async () 
     assert.equal(count(), 1);
     eternal.Data.onProfile = false;
     assert.equal(collarLine(eternal.Data), null);
+});
+
+test("how long it has been on counts from the first minute", () => {
+    const at = (y: number, m: number, d: number, h = 12, min = 0): number => new Date(y, m, d, h, min).getTime();
+    const start = at(2026, 11, 27);
+    for (const [now, text] of [
+        [start - 5000, "1 minute"], [start, "1 minute"], [at(2026, 11, 27, 12, 45), "45 minutes"], [at(2026, 11, 27, 13), "1 hour"],
+        [at(2026, 11, 28, 11), "23 hours"], [at(2026, 11, 28), "1 day"], [at(2027, 0, 10), "14 days"], [at(2027, 11, 26), "364 days"],
+        [at(2027, 11, 27), "1 year"], [at(2027, 11, 28), "1 year and 1 day"], [at(2029, 0, 5), "2 years and 9 days"],
+    ] as const) {
+        assert.equal(lasted(start, now), text);
+    }
+    assert.equal(lasted(at(2028, 1, 29), at(2029, 1, 28)), "365 days", "a leap day has its year on the first of March");
 });
 
 test("after a no from the owner, or once the collar is off again, the wearer is asked anew", async () => {

@@ -1,5 +1,15 @@
 # BCS change log
 
+## 0.1.6
+
+- Whoever controls someone is told when that person plays without BCS: a beep, a line in the chat and an entry in the log, after 1.5 to 2 minutes instead of 5, and also when they are in another room. Told once until BCS runs again or they go offline, and again when it is back
+- How it works in other rooms: BCS asks the server who is online and sends their BCS a hidden beep, which it answers. The game shows neither, and no room name is sent along. Only the owner and the key holder get to know whether BCS runs; the answer to other friends is just that they are not in charge
+- No false alarms: only for people whose BCS answered such a question before, and after a crash or a lost connection the server has long noticed that they are gone
+- What the room hears afterwards still takes 5 minutes without BCS in the same room
+- Someone who was released while away is no longer watched
+- Settings, General: "Tell me when someone I control plays without BCS"
+- Eternal collar: the profile and its page say how long it has been on from the first minute (minutes, hours, days, then years and days). Before, the profile showed nothing until a full day had passed
+
 ## 0.1.5
 
 - Bets: "Restraints" shows the item picker. It never appeared, at the table and under "Pick items yourself", in every version since 0.1.0

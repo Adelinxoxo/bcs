@@ -123,9 +123,12 @@ export default class Logging extends ModuleInstance {
         return this.Data.entries as LogEntry[];
     }
 
-    /** Appends an entry, pruning the oldest beyond the cap. */
-    log(category: LogCategory, message: string): void {
-        if (this.Preset === "Dominant" || !this.Config.Active) {
+    /**
+     * Appends an entry, pruning the oldest beyond the cap. The Dominant setup
+     * keeps no log about the player, only `aboutOthers` they control.
+     */
+    log(category: LogCategory, message: string, aboutOthers = false): void {
+        if ((this.Preset === "Dominant" && !aboutOthers) || !this.Config.Active) {
             return;
         }
         // Categories without a toggle (praise/scold/note) are always recorded

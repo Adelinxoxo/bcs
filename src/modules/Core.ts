@@ -191,6 +191,14 @@ export default class Core extends ModuleInstance {
                 default: "BCX leads",
                 active: () => !this.isHeld(),
             }] : []),
+            {
+                type: "checkbox",
+                name: "watchMissing",
+                category: "People you control",
+                label: "Tell me when someone I control plays without BCS",
+                hoverText: "After about 2 minutes, in your room or in another one. In other rooms it works for your submissives, and for friends whose keys you have. A crash or a lost connection does not count.",
+                default: true,
+            },
             // Pointless while there is no address to ask
             ...(BCS_VERSION_ENDPOINT === "" ? [] : [{
                 type: "checkbox" as const,

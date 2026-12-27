@@ -27,7 +27,7 @@ const bcx = computed(() => {
                 </section>
                 <section>
                     <h2 class="text-sm text-fg-dim">If you need out</h2>
-                    <p class="text-sm">Load the club without BCS and its rules stop at once. Restraints stay on, and the game's safeword may have to be switched on again in its preferences. The room may be told that BCS was missing.</p>
+                    <p class="text-sm">Load the club without BCS and its rules stop at once. Restraints stay on, and the game's safeword may have to be switched on again in its preferences. Whoever controls you is told that BCS is missing, and the room may hear it later.</p>
                 </section>
             </div>
             <div class="flex flex-col gap-6 @2xl:col-span-2">

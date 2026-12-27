@@ -46,6 +46,29 @@ export function SendBCSMessage(message: BCSMessageContent, target?: number): voi
     } as unknown as ServerChatRoomMessage);
 }
 
+/**
+ * The same through the game's beeps, which reach other rooms too. The game
+ * shows nothing for a type it does not know, so nobody sees these, with or
+ * without BCS. The server passes a beep on only to friends and to one's own
+ * submissives; `anyway` uses the type it passes on to everyone.
+ */
+export function SendBCSBeep(message: BCSMessageContent, target: number, anyway = false): void {
+    if (ServerIsConnected) {
+        ServerSend("AccountBeep", {
+            MemberNumber: target,
+            BeepType: anyway ? "Leash" : "BCS",
+            // Leaves out the room
+            IsSecret: true,
+            Message: { BCS: message },
+        } as unknown as ServerAccountBeepRequest);
+    }
+}
+
+export function GetBCSMessageFromBeep(beep: unknown): BCSMessageContent | null {
+    const content = (beep as { Message?: { BCS?: Partial<BCSMessageContent> } } | null | undefined)?.Message?.BCS;
+    return typeof content?.message === "string" ? content as BCSMessageContent : null;
+}
+
 /** Sends an action-style message visible in chat, to the room or one character. */
 export function SendAction(content: string, target?: Character, dictionary: ChatMessageDictionary = []): void {
     // The activity lookup for "BCSAction" intentionally misses; the dictionary

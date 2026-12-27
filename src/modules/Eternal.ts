@@ -2,7 +2,7 @@ import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig } from "@/system/module/ModuleTypes";
 import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
 import { BCSNotifyPlayer, nameOf, SafeReasonSuffix, SendAction, SendBCSMessage } from "@/utils/Messaging";
-import { DAY, MINUTE } from "@/utils/Duration";
+import { MINUTE, fullYears, lasted } from "@/utils/Duration";
 import { clubTime } from "@/modules/Strict";
 import type { BCSCharacter } from "@/utils/BCSCharacter";
 import type Core from "@/modules/Core";
@@ -40,8 +40,7 @@ export function collarLine(data: Record<string, unknown> | undefined | null): st
     if (!collar || data?.["onProfile"] === false) {
         return null;
     }
-    const days = Math.max(0, Math.floor((clubTime() - collar.since) / DAY));
-    return `Wears the eternal collar of ${collar.ownerName}${days > 0 ? `, for ${days} day${days === 1 ? "" : "s"}` : ""}`;
+    return `Wears the eternal collar of ${collar.ownerName} for ${lasted(collar.since, clubTime())}`;
 }
 
 /** Whether someone is fully collared by this member; a trial is not enough. */
@@ -261,12 +260,7 @@ export default class Eternal extends ModuleInstance {
 
     /** Every full year is told once, in the first room after it. */
     private celebrate(collar: EternalCollar): void {
-        const from = new Date(collar.since), now = new Date(clubTime());
-        let years = now.getFullYear() - from.getFullYear();
-        from.setFullYear(now.getFullYear());
-        if (from > now) {
-            years--;
-        }
+        const years = fullYears(collar.since, clubTime());
         if (years <= (this.Data.years as number) || (this.Data.tellYears !== false && !ServerPlayerIsInChatRoom())) {
             return;
         }

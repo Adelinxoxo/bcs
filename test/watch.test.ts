@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { beforeEach, test } from "node:test";
+import { beforeEach, mock, test } from "node:test";
 import { MINUTE } from "@/utils/Duration";
+import Logging from "@/modules/Logging";
 import StorageManager from "@/system/StorageManager";
 import type { SaveFile } from "@/system/storage/SaveFile";
-import { ME, OWNER, STRANGER, TALK, command, core, g, person, runHook, sent, watch } from "./world";
+import { ME, OWNER, STRANGER, TALK, beeps, command, core, g, modules, parent, person, runHook, sent, watch } from "./world";
 
 const said = (): string => JSON.stringify(sent.filter((m) => JSON.stringify(m).includes("BCSAction")));
 const item = (locked: boolean): Item => ({
@@ -98,6 +99,181 @@ test("the owner's BCS counts how long someone is here without BCS, and starts an
     assert.notEqual(first, undefined);
     run(60, 20);
     assert.deepEqual(missing(), first, "a second visit does not push the first one out");
+});
+
+// --- Playing without BCS, in this room or another one ---
+
+const PET = 50;
+const HALF = MINUTE / 2;
+const online = (Type = "Submissive"): object[] => [{ MemberNumber: PET, Type }];
+const asked = (): number => sent.filter((m) => (m as { event: string }).event === "AccountBeep"
+    && JSON.stringify(m).includes("AreYouThere")).length;
+const alerts = (): string[] => beeps.filter((text) => /BCS/.test(text));
+const beepFrom = (member: number, message: object): boolean =>
+    runHook("ServerAccountBeep", [{ MemberNumber: member, MemberName: "X", BeepType: "Leash", Message: { BCS: message } }]);
+
+function watching(charge: object = {}): void {
+    beeps.length = 0;
+    watch.Load();
+    g.CurrentScreen = "ChatRoom";
+    watch.Data.charges = { [PET]: { name: "Pet", born: 1, owner: true, answers: true, ...charge } };
+}
+/** Looks every half minute from `from` to `to` minutes, like the timer does. */
+function looks(from: number, to: number, list: object[], answer = false): void {
+    for (let ms = from * MINUTE; ms <= to * MINUTE; ms += HALF) {
+        mock.timers.setTime(ms + 1e12);
+        watch.onOnline(list);
+        if (answer) {
+            beepFrom(PET, { message: "Here", yours: true });
+        }
+    }
+}
+const inTime = (name: string, run: () => void): unknown => test(name, () => {
+    mock.timers.enable({ apis: ["Date"], now: 1e12 });
+    try {
+        run();
+    } finally {
+        watch.Unload();
+        mock.timers.reset();
+    }
+});
+
+inTime("who plays without BCS in another room is noticed after 1.5 minutes, once", () => {
+    watching();
+    looks(0, 1, online());
+    assert.deepEqual(alerts(), []);
+    looks(1.5, 1.5, online());
+    assert.equal(alerts().length, 1);
+    assert.match(alerts()[0]!, /Pet is online, but their BCS has not answered for 2 minutes/);
+    looks(2, 30, online());
+    assert.equal(alerts().length, 1, "not again and again");
+    // Off and on again, still without it
+    looks(30.5, 30.5, []);
+    looks(31, 33, online());
+    assert.equal(alerts().length, 2);
+});
+
+inTime("nobody is accused whose BCS answers, who is offline, or after a crash", () => {
+    watching();
+    looks(0, 30, online(), true);
+    looks(30.5, 60, []);
+    assert.deepEqual(alerts(), []);
+    looks(61, 61, online(), true);
+    // The last answer, and up to 80 seconds later the server notices that they are gone
+    looks(61.5, 62.5, online());
+    assert.deepEqual(alerts(), []);
+    looks(63, 70, []);
+    assert.deepEqual(alerts(), []);
+    // The same while another add-on fetches the list every 20 seconds
+    const second = (at: number): void => {
+        mock.timers.setTime(1e12 + 80 * MINUTE + at * 1000);
+        watch.onOnline(online());
+    };
+    second(0);
+    beepFrom(PET, { message: "Here", yours: true });
+    [20, 40, 60, 80, 100].forEach(second);
+    assert.deepEqual(alerts(), []);
+    second(120);
+    assert.equal(alerts().length, 1, "but then it is no crash");
+});
+
+inTime("whose BCS stops answering is noticed after 2 minutes, and so is its return", () => {
+    watching();
+    looks(0, 5, online(), true);
+    looks(5.5, 6.5, online());
+    assert.deepEqual(alerts(), []);
+    looks(7, 7, online());
+    assert.equal(alerts().length, 1);
+    const heard: string[] = [];
+    g.ChatRoomSendLocal = (text: string) => { heard.push(text); };
+    beepFrom(PET, { message: "Here", yours: true });
+    assert.match(heard.join(), /Pet's BCS is running again/);
+});
+
+inTime("other add-ons may fetch the list as often as they like", () => {
+    watching();
+    for (let second = 0; second <= 80; second += 5) {
+        mock.timers.setTime(1e12 + second * 1000);
+        watch.onOnline(online());
+    }
+    assert.deepEqual(alerts(), []);
+    assert.ok(asked() <= 5, String(asked()));
+});
+
+inTime("only those are watched whose BCS is known to answer, and nobody who was released", () => {
+    watching({ answers: undefined });
+    looks(0, 10, online());
+    assert.equal(alerts().length + asked(), 0, "an older version cannot answer");
+    watching();
+    looks(20, 30, online("Friend"));
+    assert.deepEqual(alerts(), []);
+    assert.deepEqual(watch.Data.charges, {});
+    watching({ owner: false });
+    looks(40, 42, online("Friend"));
+    assert.equal(alerts().length, 1, "friends whose keys the player has");
+    watching();
+    beepFrom(PET, { message: "Here", yours: false });
+    assert.deepEqual(watch.Data.charges, {}, "they say the player has no say any more");
+});
+
+inTime("in a background tab, with one look a minute, it takes a little longer", () => {
+    watching();
+    const minute = (at: number): void => {
+        mock.timers.setTime(1e12 + at * MINUTE);
+        watch.onOnline(online());
+    };
+    [0, 1].forEach(minute);
+    assert.deepEqual(alerts(), []);
+    minute(2);
+    assert.equal(alerts().length, 1);
+});
+
+inTime("a Dominant finds it in the log, but nothing about themselves", () => {
+    (g.Player as { Ownership: unknown }).Ownership = null;
+    core.setSetting("setup", "Dominant");
+    const log = new Logging(parent as never);
+    modules["logging"] = log;
+    watching();
+    looks(0, 2, online());
+    beepFrom(PET, { message: "Here", yours: true });
+    log.log("other", "Something about the player");
+    assert.deepEqual(log.Entries.map((entry) => entry.message.split(",")[0]), ["Noticed: Pet is online", "Noticed: Pet's BCS is running again."]);
+});
+
+inTime("it can be switched off", () => {
+    watching();
+    core.setSetting("watchMissing", false);
+    looks(0, 10, online());
+    assert.equal(alerts().length + asked(), 0);
+});
+
+inTime("in the same room it takes as long, and the list does not matter", () => {
+    watching({ answers: undefined });
+    inRoom({ ...person(PET), Ownership: { MemberNumber: ME } } as unknown as Character);
+    g.ServerIsConnected = true;
+    const start = Date.now();
+    for (const [minutes, told] of [[0, 0], [0.5, 0], [1, 0], [1.5, 1], [2, 1], [9, 1]] as const) {
+        for (let ms = watch["lastTick"] as number; ms <= start + minutes * MINUTE; ms += HALF) {
+            watch.tick(ms);
+        }
+        watch.tick(start + minutes * MINUTE);
+        assert.equal(alerts().length, told, `after ${minutes} minutes`);
+    }
+    assert.match(alerts()[0]!, /Pet has been here for 2 minutes without BCS/);
+});
+
+inTime("only whoever is in charge gets to know whether BCS runs", () => {
+    watch.Load();
+    const answers = (): { MemberNumber: number; Message: { BCS: { yours: boolean } } }[] =>
+        sent.filter((m) => JSON.stringify(m).includes("\"Here\"")).map((m) => (m as unknown as { data: never }).data);
+    assert.equal(beepFrom(STRANGER, { message: "AreYouThere" }), false, "the game never sees it");
+    assert.equal(answers().length, 0);
+    beepFrom(OWNER, { message: "AreYouThere" });
+    assert.deepEqual(answers().map((a) => [a.MemberNumber, a.Message.BCS.yours]), [[OWNER, true]]);
+    (g.Player as { FriendList: number[] }).FriendList = [STRANGER];
+    beepFrom(STRANGER, { message: "AreYouThere" });
+    assert.equal(answers()[1]!.Message.BCS.yours, false);
+    assert.equal(runHook("ServerAccountBeep", [{ MemberNumber: STRANGER, MemberName: "X", BeepType: "", Message: "Hi" }]), true, "real beeps are left alone");
 });
 
 // --- The save ---
