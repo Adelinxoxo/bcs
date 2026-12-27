@@ -12,8 +12,6 @@ export class BCS {
     private readonly events: EventBus = new EventBus();
     private readonly storage: StorageManager = new StorageManager();
     private readonly moduleManager: ModuleManager = new ModuleManager(this);
-    private bcxVersion: BCXVersion | null = null;
-    private mode: BCMode = "control";
 
     get SDK(): SDK {
         return this.sdk;
@@ -31,21 +29,18 @@ export class BCS {
         return this.moduleManager;
     }
 
-    /** How BCS is running; determined once after login. */
+    /**
+     * `tandem` next to BCX, otherwise `control`. Looked up every time: with
+     * bookmarks people may start BCX long after BCS.
+     */
     get Mode(): BCMode {
-        return this.mode;
-    }
-
-    /** Version of the detected BCX install, or null when standalone. */
-    get BCXVersion(): BCXVersion | null {
-        return this.bcxVersion;
+        return window.bcx !== undefined ? "tandem" : "control";
     }
 
     async start(): Promise<void> {
         log(`${BCS_APP_NAME} v${BCS_VERSION} by ${BCS_AUTHOR}`);
         this.storage.onAfterSync = () => this.events.emit("saveSynced", undefined);
         await this.sdk.awaitLogin();
-        this.detectBCX();
         if (!await this.storage.init()) {
             warn("Storage failed to initialize - BCS will not load.");
             return;
@@ -72,25 +67,6 @@ export class BCS {
     restart(): void {
         this.stop();
         launch();
-    }
-
-    /**
-     * Detects BCX and sets the run mode:
-     * `tandem` (BCX present, defer overlapping features) or `control` (standalone).
-     * BCX loads before BCS when both use loader userscripts, so a single
-     * post-login check is sufficient.
-     */
-    private detectBCX(): void {
-        if (window.bcx !== undefined) {
-            this.bcxVersion = window.bcx.versionParsed;
-            this.mode = "tandem";
-            log(`BCX v${window.bcx.version} found - running in tandem mode`);
-        } else {
-            this.bcxVersion = null;
-            this.mode = "control";
-            log("BCX not found - running in control mode");
-        }
-        this.events.emit("modeChanged", { mode: this.mode });
     }
 }
 

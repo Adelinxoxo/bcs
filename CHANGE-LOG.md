@@ -12,6 +12,8 @@
 - Bets: when some of the lost restraints came off early, the list says which are still on
 - Commands that cannot be done answer in plain words
 - "Ask for their keys" is not offered where nobody has control (Dominant without an owner), and giving your own keys away says why it is not possible
+- Install page and README: BCS can be started with a bookmark instead of Tampermonkey, with steps for it
+- BCX is noticed whenever it starts, not only right after login, so the order of the bookmarks does not matter
 - "Control nickname" no longer counts its own change as an attempt
 - Help page, reached from every page, with a search; each page starts with a line on what it is for, on the player's own BCS and on someone else's
 - Rule descriptions, setting rules, statistics, curses, roles, names and settings are worded more simply; a rule's own settings come before its switches

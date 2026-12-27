@@ -13,9 +13,11 @@ if (spawnSync(process.execPath, ["build.mjs"], { stdio: "inherit" }).status !== 
 }
 rmSync("docs", { recursive: true, force: true });
 mkdirSync("docs");
+// The bookmark is on the page twice: as a link to drag and as text to copy
+const bookmark = readFileSync("site/bookmark.js", "utf8").trim();
 for (const file of ["index.html", "bcsLoader.user.js"]) {
     writeFileSync(`docs/${file}`, readFileSync(`site/${file}`, "utf8")
-        .replaceAll("{{HOME}}", homepage).replaceAll("{{REPO}}", repository).replaceAll("{{VERSION}}", version));
+        .replaceAll("{{BOOKMARK}}", () => bookmark).replaceAll("{{HOME}}", homepage).replaceAll("{{REPO}}", repository).replaceAll("{{VERSION}}", version));
 }
 copyFileSync("site/icon.svg", "docs/icon.svg");
 copyFileSync("dist/bcs.js", "docs/bcs.js");

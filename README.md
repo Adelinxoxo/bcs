@@ -2,7 +2,31 @@
 
 An add-on for the web game *Bondage Club*: rules, curses, bets, roles and ready-made presets, for yourself or for the people you control. It runs on its own or next to [BCX](https://github.com/Jomshir98/bondage-club-extended).
 
-**[Install BCS](https://adelinxoxo.github.io/bcs/)** (beta)
+## Install (beta)
+
+Both ways always load the newest version. Pick one.
+
+### With Tampermonkey: BCS starts by itself
+
+1. Install [Tampermonkey](https://www.tampermonkey.net/) or [Violentmonkey](https://violentmonkey.github.io/) in your browser.
+2. Open **[the BCS script](https://adelinxoxo.github.io/bcs/bcsLoader.user.js)** and confirm.
+3. Reload the club.
+
+### With a bookmark: nothing to install
+
+The easy way is the [install page](https://adelinxoxo.github.io/bcs/#bookmark): drag its "Start BCS" button onto your bookmarks bar. By hand it goes like this:
+
+1. Make a bookmark of any page and edit it.
+2. Name it `Start BCS`, delete its address and paste this there instead:
+
+   ```
+   javascript:(()=>{if(typeof CurrentScreen==='undefined'){alert('This only works in the club. Open Bondage Club, then click the bookmark there.');return}if(window.BCS){alert('BCS is already running.');return}const s=document.createElement('script');s.src='https://adelinxoxo.github.io/bcs/bcs.js?_='+Date.now();s.onerror=()=>alert('BCS could not be loaded. Please try again in a moment.');document.head.append(s)})()
+   ```
+
+   It has to begin with `javascript:`. Some browsers remove that part when you paste; then type it in front again.
+3. Open the club and click the bookmark there, before or after you log in. Once you are logged in, BCS says when it is ready.
+
+Click it again every time you open or reload the club. If someone controls you, click it before you enter a room: without it your rules do nothing, and the room may be told that BCS was missing.
 
 BCS is made by **Adelin** and based on [BC+](https://github.com/Seles84/bc-plus) by Seles84 (MIT license, see `LICENSE`). It keeps its own save under `BCS`; an existing BC+ setup can be copied over on first start and is never changed. Do not run both at once.
 

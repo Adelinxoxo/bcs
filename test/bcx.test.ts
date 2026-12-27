@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { RULE_DEFINITIONS } from "@/rules/index";
+import Logging from "@/modules/Logging";
 import { OWNER, bcx, authority, command, core, overlap, rules } from "./world";
 
 const RULE = "speech.forbidTalking";
@@ -122,4 +123,32 @@ test("held by someone: BCS takes over from BCX without the setting, and says so 
     bcx.own.on[TWIN] = true;
     assert.equal(rules.bcxEquivalentStatus(RULE), "both");
     assert.equal(rules.ruleInEffect(RULE), true);
+});
+
+test("the log follows BCX even when BCX starts after BCS, and only once", async (t) => {
+    t.mock.timers.enable({ apis: ["setInterval"] });
+    let there = false;
+    const listeners: ((data: unknown) => void)[] = [];
+    let saved: Record<string, unknown> | undefined;
+    const logging = new (Logging as unknown as new (p: unknown) => Logging)({
+        Storage: { getModuleData: (_slug: string, defaults: Record<string, unknown>) => (saved ??= structuredClone(defaults)) },
+        SDK: {
+            addHook: () => () => {}, removeHooks: () => {},
+            bcxInstalled: () => there,
+            bcxAPI: () => ({ getRuleState: () => ({ isLogged: true, ruleDefinition: { name: "No talking", triggerTexts: { attempt_log: "x" } } }) }),
+            onBCX: (_event: string, listener: (data: unknown) => void) => { listeners.push(listener); return true; },
+        },
+        Events: { emit: () => {}, on: () => () => {} },
+        ModuleManager: { getModule: () => undefined, Modules: [] },
+    });
+    await logging.Init();
+    logging.Load();
+    t.mock.timers.tick(30_000);
+    assert.equal(listeners.length, 0);
+    there = true;
+    t.mock.timers.tick(30_000);
+    assert.equal(listeners.length, 1);
+    listeners[0]!({ rule: "speech_forbid", triggerType: "triggerAttempt" });
+    assert.match(JSON.stringify(logging.Entries.at(-1)), /BCX rule \\"No talking\\" blocked an action/);
+    logging.Unload();
 });

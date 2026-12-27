@@ -2,8 +2,6 @@ import { err } from "@/system/Console";
 
 /** All events BCS can emit internally. Extend this map as new systems are added. */
 export interface BCSEvents {
-    /** Fired once after login when the run mode has been determined. */
-    modeChanged: { mode: BCMode };
     /** Fired after every module has finished loading. */
     modulesLoaded: undefined;
     /** Fired when a single module finishes loading or unloading. */

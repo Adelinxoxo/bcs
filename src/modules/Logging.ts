@@ -7,10 +7,13 @@ import { LOG_MAX_ENTRIES, LOG_REMOTE_LIMIT, LogCategory, LogEntry } from "@/syst
 import { BCSNotifyPlayer, nameOf, NotifyRefused, SendBCSMessage } from "@/utils/Messaging";
 import { jsonClone } from "@/utils/BCUtils";
 import { AnySetting } from "@/system/gui/Settings";
-import { debug, warn } from "@/system/Console";
+import { debug } from "@/system/Console";
 import type Authority from "@/modules/Authority";
 import type Rules from "@/modules/Rules";
 import type Core from "@/modules/Core";
+
+/** How often to look for BCX until it runs. */
+const BCX_LOOK_MS = 10_000;
 
 /**
  * The behavior log: records rule violations, curse triggers, and remote
@@ -27,6 +30,7 @@ export default class Logging extends ModuleInstance {
 
     /** The BCX API survives module toggling; subscribe to it only once. */
     private bcxSubscribed = false;
+    private bcxTimer: ReturnType<typeof setInterval> | undefined;
 
     protected readonly SystemConfig: ModuleConfig = {
         Name: "Logging",
@@ -176,7 +180,52 @@ export default class Logging extends ModuleInstance {
         SendBCSMessage({ message: "LogClear" }, memberNumber);
     }
 
+    /**
+     * BCX rule triggers land in the BCS log too. BCX may be started after
+     * BCS, so this looks again until it is there. Guarded: a BCX API failure
+     * must never take down the rest of this module (its absence once
+     * silently disabled all remote log listeners).
+     */
+    private followBCX(): void {
+        if (this.bcxSubscribed || !this.SDK.bcxInstalled()) {
+            return;
+        }
+        try {
+            const bcxAPI = this.SDK.bcxAPI();
+            this.bcxSubscribed = this.SDK.onBCX("ruleTrigger", (data) => {
+                // Mirror BCX's own behavior-log gate: skip triggers BCX itself
+                // would not record. Its setting-enforcement rules (loggable:
+                // false, no log text) fire this event every time they snap a
+                // BC setting back, which spammed the log.
+                let name = data.rule;
+                try {
+                    const state = bcxAPI?.getRuleState(data.rule);
+                    const definition = state?.ruleDefinition as {
+                        name?: string;
+                        triggerTexts?: { log?: string; attempt_log?: string };
+                    } | null | undefined;
+                    const logText = data.triggerType === "triggerAttempt"
+                        ? definition?.triggerTexts?.attempt_log
+                        : definition?.triggerTexts?.log;
+                    if (state?.isLogged !== true || typeof logText !== "string") {
+                        debug(`BCX rule trigger not logged (BCX would not log it either): ${data.rule}`);
+                        return;
+                    }
+                    if (typeof definition?.name === "string" && definition.name.length > 0) {
+                        name = definition.name;
+                    }
+                } catch {
+                    // On BCX API errors fall back to logging with the raw id
+                }
+                this.log("rule", `BCX rule "${name}" ${data.triggerType === "triggerAttempt" ? "blocked an action" : "was violated"}`);
+            });
+        } catch (e) {
+            debug("Could not subscribe to BCX rule triggers:", e);
+        }
+    }
+
     override Unload(): void {
+        clearInterval(this.bcxTimer);
         for (const unsubscribe of this.eventUnsubs.splice(0)) {
             unsubscribe();
         }
@@ -198,45 +247,8 @@ export default class Logging extends ModuleInstance {
             this.log("curse", `The curse ${verbs[action]} ${label}`);
         }));
 
-        // In tandem mode, BCX rule triggers land in the BCS log too. Guarded:
-        // a BCX API failure must never take down the rest of this module
-        // (its absence once silently disabled all remote log listeners).
-        // The BCX subscription cannot be removed, so it is made once and its
-        // handler goes through log(), which checks Config.Active.
-        if (!this.bcxSubscribed) {
-            try {
-                const bcxAPI = this.SDK.bcxAPI();
-                this.bcxSubscribed = this.SDK.onBCX("ruleTrigger", (data) => {
-                    // Mirror BCX's own behavior-log gate: skip triggers BCX itself
-                    // would not record. Its setting-enforcement rules (loggable:
-                    // false, no log text) fire this event every time they snap a
-                    // BC setting back, which spammed the log.
-                    let name = data.rule;
-                    try {
-                        const state = bcxAPI?.getRuleState(data.rule);
-                        const definition = state?.ruleDefinition as {
-                            name?: string;
-                            triggerTexts?: { log?: string; attempt_log?: string };
-                        } | null | undefined;
-                        const logText = data.triggerType === "triggerAttempt"
-                            ? definition?.triggerTexts?.attempt_log
-                            : definition?.triggerTexts?.log;
-                        if (state?.isLogged !== true || typeof logText !== "string") {
-                            debug(`BCX rule trigger not logged (BCX would not log it either): ${data.rule}`);
-                            return;
-                        }
-                        if (typeof definition?.name === "string" && definition.name.length > 0) {
-                            name = definition.name;
-                        }
-                    } catch {
-                        // On BCX API errors fall back to logging with the raw id
-                    }
-                    this.log("rule", `BCX rule "${name}" ${data.triggerType === "triggerAttempt" ? "blocked an action" : "was violated"}`);
-                });
-            } catch (e) {
-                warn("Could not subscribe to BCX rule triggers:", e);
-            }
-        }
+        this.followBCX();
+        this.bcxTimer = setInterval(() => this.followBCX(), BCX_LOOK_MS);
 
         // Remote log viewing: request/response, gated by log.view on OUR side
         this.addSyncListener("LogRequest", (sender) => {

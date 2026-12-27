@@ -14,11 +14,17 @@ header { display: flex; align-items: center; gap: 20px; }
 header img { width: 84px; height: 84px; }
 h1 { margin: 0; font-size: 34px; line-height: 1.15; text-wrap: balance; }
 h2 { margin: 44px 0 10px; font-size: 23px; }
+h3 { margin: 30px 0 8px; font-size: 19px; }
 p { margin: 10px 0; }
 a { color: #f08ad8; }
 a:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .dim { color: #bfacca; }
 .install { display: inline-block; margin: 6px 0; padding: 11px 22px; border-radius: 10px; background: linear-gradient(120deg, #7f35d8, #b92a95); color: #fff; font-weight: 600; text-decoration: none; }
+.mark { display: inline-block; padding: 3px 14px; border: 1px dashed #f08ad8; border-radius: 8px; color: #fff; font-weight: 600; text-decoration: none; cursor: grab; }
+kbd { padding: 1px 6px; border: 1px solid #57406a; border-radius: 5px; background: #2a1938; font: inherit; font-size: 15px; }
+summary { cursor: pointer; color: #f08ad8; }
+textarea { display: block; box-sizing: border-box; width: 100%; margin: 8px 0; padding: 10px; border: 1px solid #3a2549; border-radius: 8px; background: #1d1128; color: #f3eaf8; font: 13px/1.5 Consolas, monospace; resize: vertical; }
+button { padding: 3px 14px; border: 0; border-radius: 8px; background: #7f35d8; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
 dl { margin: 0; }
 dt { padding-top: 14px; margin-top: 14px; border-top: 1px solid #3a2549; font-weight: 600; }
 dd { margin: 2px 0 0; color: #d9cbe2; }
@@ -39,13 +45,40 @@ footer { margin-top: 52px; padding-top: 18px; border-top: 1px solid #3a2549; }
 <p>BCS is an add-on for the web game Bondage Club. You choose who controls you, and they decide what happens next: rules, ready-made presets, curses and bets. It works on its own or next to BCX.</p>
 
 <h2>Install</h2>
+<p>There are two ways. Both always load the newest version, so you never have to update by hand.</p>
+<ul>
+<li><a href="#tampermonkey">With Tampermonkey</a>: BCS starts by itself every time. Best for most people.</li>
+<li><a href="#bookmark">With a bookmark</a>: nothing to install. You click the bookmark each time you open the club.</li>
+</ul>
+
+<h3 id="tampermonkey">With Tampermonkey</h3>
 <ol>
 <li>Install <a href="https://www.tampermonkey.net/">Tampermonkey</a> or <a href="https://violentmonkey.github.io/">Violentmonkey</a> in your browser.</li>
 <li>Click the button below and confirm.</li>
 <li>Reload the club. BCS asks how you want to play, and opens from your profile or with <code>/bcs menu</code>.</li>
 </ol>
 <p><a class="install" href="bcsLoader.user.js">Install BCS</a></p>
-<p class="dim">You always get the newest version when you load the club. Coming from BC+? Switch BC+ off first: the two cannot run together. BCS offers to copy your setup over and leaves your BC+ save as it is.</p>
+
+<h3 id="bookmark">With a bookmark</h3>
+<ol>
+<li>Show your bookmarks bar: press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd> (on a Mac <kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd>).</li>
+<li>Drag this button onto the bar: <a class="mark" href="javascript:(()=>{if(typeof CurrentScreen==='undefined'){alert('This only works in the club. Open Bondage Club, then click the bookmark there.');return}if(window.BCS){alert('BCS is already running.');return}const s=document.createElement('script');s.src='https://adelinxoxo.github.io/bcs/bcs.js?_='+Date.now();s.onerror=()=>alert('BCS could not be loaded. Please try again in a moment.');document.head.append(s)})()">Start BCS</a></li>
+<li>Open the club and click the bookmark there, before or after you log in. Once you are logged in, BCS says when it is ready. It opens from your profile or with <code>/bcs menu</code>.</li>
+</ol>
+<p><strong>Click it again every time you open or reload the club.</strong> If someone controls you, click it before you enter a room: without it your rules do nothing, and the room may be told that BCS was missing.</p>
+<details>
+<summary>Dragging does not work, or you are on a phone</summary>
+<ol>
+<li>Copy this text: <button type="button" id="copy">Copy</button>
+<textarea id="code" readonly rows="4" spellcheck="false" aria-label="Text for the bookmark">javascript:(()=>{if(typeof CurrentScreen==='undefined'){alert('This only works in the club. Open Bondage Club, then click the bookmark there.');return}if(window.BCS){alert('BCS is already running.');return}const s=document.createElement('script');s.src='https://adelinxoxo.github.io/bcs/bcs.js?_='+Date.now();s.onerror=()=>alert('BCS could not be loaded. Please try again in a moment.');document.head.append(s)})()</textarea></li>
+<li>Make a bookmark of any page, like this one.</li>
+<li>Edit that bookmark: name it <code>Start BCS</code>, delete its address and paste the text there instead. It has to begin with <code>javascript:</code>, and some browsers remove that part. If it is gone, type it in front again.</li>
+<li>Open the club and choose the bookmark. In Chrome on Android, type <code>Start BCS</code> into the address bar while the club is open and tap the entry with the star.</li>
+</ol>
+</details>
+<p class="dim">Pick one of the two ways, not both. If you use BCX too, its own Tampermonkey script or bookmark works next to either, in any order.</p>
+
+<p class="dim">Coming from BC+? Switch BC+ off first: the two cannot run together. BCS offers to copy your setup over and leaves your BC+ save as it is.</p>
 
 <h2>What it does</h2>
 <dl>
@@ -76,5 +109,17 @@ footer { margin-top: 52px; padding-top: 18px; border-top: 1px solid #3a2549; }
 
 <footer class="dim">Made by Adelin. Based on <a href="https://github.com/Seles84/bc-plus">BC+</a> by Seles84, MIT license. <a href="https://github.com/Adelinxoxo/bcs">Source code</a>. Not part of the official Bondage Club.</footer>
 </main>
+<script>
+document.getElementById("copy").addEventListener("click", async (event) => {
+    const code = document.getElementById("code");
+    code.select();
+    try {
+        await navigator.clipboard.writeText(code.value);
+    } catch {
+        document.execCommand("copy");
+    }
+    event.target.textContent = "Copied";
+});
+</script>
 </body>
 </html>
