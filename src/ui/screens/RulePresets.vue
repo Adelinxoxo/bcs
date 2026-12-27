@@ -83,18 +83,19 @@ function remove(preset: RulePreset): void {
 
 <template>
     <p v-if="dead" class="text-fg-dim">They are no longer in this room.</p>
-    <div v-else class="flex max-w-3xl flex-col gap-3">
-        <p class="text-fg-dim">
+    <div v-else class="@container flex flex-col gap-3">
+        <p class="max-w-3xl text-fg-dim">
             One click switches a whole set of rules on{{ props.member === undefined ? "" : ` for ${MemberNumberToName(props.member)}` }}.
-            Every rule can still be changed afterwards. A new preset replaces the old one.
+            Every rule can still be changed afterwards. A new preset replaces the old one, and rules that were on before come back when it ends. The first ones are mild, the last ones are harsh.
         </p>
         <p v-if="!canEdit" class="text-fg-dim">You may look, but not change anything here.</p>
 
+        <div class="grid items-start gap-3 @2xl:grid-cols-2">
         <div
             v-for="preset in cards"
             :key="`${preset.id}:${preset.name}`"
-            class="flex flex-col gap-2 rounded-lg bg-surface p-4"
-            :style="isActive(preset) ? 'border: 2px solid var(--bcs-accent);' : 'border: 1px solid var(--bcs-border);'"
+            class="bcs-box flex flex-col gap-2 rounded-lg p-4"
+            :class="{ 'bcs-lit-on': isActive(preset) }"
         >
             <div class="flex items-center gap-3">
                 <span class="min-w-0 flex-1 truncate font-semibold">{{ preset.name }}</span>
@@ -117,7 +118,7 @@ function remove(preset: RulePreset): void {
                 >Switch off</button>
             </div>
             <p v-if="preset.description" class="text-sm text-fg-dim">{{ preset.description }}</p>
-            <div class="flex gap-4 text-sm">
+            <div class="flex flex-wrap gap-x-4 text-sm">
                 <button class="text-accent" @click="open = open === preset.name ? null : preset.name">
                     {{ open === preset.name ? "Hide the rules" : `Show the ${ruleNames(preset).length} rules` }}
                 </button>
@@ -128,6 +129,7 @@ function remove(preset: RulePreset): void {
                 <button v-if="preset.id === 'own'" class="text-fg-dim" @click="remove(preset)">Delete</button>
             </div>
             <p v-if="open === preset.name" class="text-sm">{{ ruleNames(preset).join(" · ") }}</p>
+        </div>
         </div>
 
         <div class="flex flex-wrap items-center gap-2 rounded-lg p-4" style="border: 1px dashed var(--bcs-border);">

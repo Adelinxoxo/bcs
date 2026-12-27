@@ -86,7 +86,7 @@ function detail(item: RuleMigrationItem | CurseMigrationItem): string {
     }
     const parts = [item.bcxActive ? "on" : "off"];
     if (!item.enforce) {
-        parts.push("only recorded");
+        parts.push("not enforced");
     }
     if (item.conditions) {
         parts.push(describeConditions(item.conditions));

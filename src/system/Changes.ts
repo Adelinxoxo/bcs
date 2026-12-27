@@ -6,6 +6,19 @@ export interface VersionNotes {
 
 export const CHANGES: VersionNotes[] = [
     {
+        version: "0.2.0",
+        changes: [
+            "New first page: everything in boxes, with what is on you right now at the top",
+            "Strict mode and hardcore mode are switches at the top of the window, on every page",
+            "Every rule says in plain words what Active, Enforced, Logged and Announced do",
+            "Two new presets: Good manners, for those who should stay polite, and Pet, on all fours with animal sounds only",
+            "When a preset ends, rules that were on before are back the way they were",
+            "Curses and bets: an item no longer gets harder to escape every time it comes back",
+            "Bets: you see by name what is at stake, instead of \"and more\". A mystery stays a mystery",
+            "Bets: a crafted item goes on without the lock of its craft, so others can always take it off",
+        ],
+    },
+    {
         version: "0.1.7",
         changes: [
             "Eternal collar: there is no time limit any more. Before, you could reset your BCS once your owner had been gone for 30 days. Now it stays on until your owner releases you in the game, also for the ones that are on already",
@@ -16,7 +29,7 @@ export const CHANGES: VersionNotes[] = [
         changes: [
             "Owners and key holders get a beep after about 2 minutes when someone they control plays without BCS, in the same room or in another one",
             "Another room works for your own submissives, and for friends whose keys you have. Meet once with BCS on both sides first",
-            "You can switch that off in Settings, under General",
+            "You can switch that off in Settings",
             "Eternal collar: it is eternal now. Once it is on, nobody can take it off, not even the owner. It only ends if the owner releases the submissive in the game. This also counts for the ones that are on already",
             "Eternal collar: both of you get two clear warnings before it locks, and type a word to confirm. Releasing somebody who wears it warns you as well",
             "Eternal collar: you can have a witness if you like, with or without BCS. Their name stays next to the collar",
@@ -45,7 +58,7 @@ export const CHANGES: VersionNotes[] = [
             "When something stops you, BCS says which rule, curse or bet it is, who put it on you and who can end it",
             "Whoever takes a cursed item off you in vain is told about the curse and how to lift it",
             "What a rule does not let you say stays in the chat box, so you can change it",
-            "New Help button: how to control someone, how to end a bet, how to get out, and more",
+            "New Help button: how to control someone, how to end a bet, and more",
             "Every page says what it is for, and all rules are explained in simpler words",
             "Rules that do nothing until you fill something in now tell you so",
             "Bets: an invitation that is taken back closes by itself, and you see which lost restraints are still on",

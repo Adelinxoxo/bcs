@@ -2,8 +2,8 @@
 import { computed, inject, onMounted, provide, ref } from "vue";
 import { NAV_KEY, WINDOW_KEY } from "@/ui/nav";
 import { useBcsVersion } from "@/ui/composables";
-import AboutPage from "@/ui/screens/AboutPage.vue";
 import HelpPage from "@/ui/screens/HelpPage.vue";
+import HomePage from "@/ui/screens/HomePage.vue";
 import type { TabId } from "@/ui/Shell";
 import AuthorityPage from "@/ui/screens/Authority.vue";
 import CommandsView from "@/ui/screens/CommandsView.vue";
@@ -11,7 +11,6 @@ import RulesPage from "@/ui/screens/RulesPage.vue";
 import BetsPage from "@/ui/screens/BetsPage.vue";
 import CursesList from "@/ui/screens/CursesList.vue";
 import LogView from "@/ui/screens/LogView.vue";
-import SettingsPage from "@/ui/screens/SettingsPage.vue";
 import StatsView from "@/ui/screens/StatsView.vue";
 import Setup from "@/ui/screens/Setup.vue";
 import MemberPickerModal from "@/ui/components/MemberPickerModal.vue";
@@ -21,7 +20,10 @@ import { MemberNumberToName } from "@/utils/Messaging";
 import type { Component } from "vue";
 import type Authority from "@/modules/Authority";
 import type Bets from "@/modules/Bets";
+import { HARDCORE_RULE } from "@/modules/Core";
 import type Core from "@/modules/Core";
+import { RemoteRuleAccess } from "@/system/rules/RuleAccess";
+import type Rules from "@/modules/Rules";
 import type Strict from "@/modules/Strict";
 
 /**
@@ -41,8 +43,9 @@ const authority = core.ModuleManager.getModule<Authority>("authority");
 const strict = core.ModuleManager.getModule<Strict>("strict");
 
 type Tab = TabId;
-/** What is used every day; everything else is a row under Settings. */
+/** What is used every day; everything else is a box on the first page. */
 const TABS: { id: Tab; label: string; module?: string; component: Component; only?: "own" | "others" }[] = [
+    { id: "home", label: "Home", component: HomePage },
     { id: "rules", label: "Rules", module: "rules", component: RulesPage },
     { id: "curses", label: "Curses", module: "curses", component: CursesList },
     { id: "commands", label: "Commands", module: "commands", component: CommandsView, only: "others" },
@@ -50,16 +53,15 @@ const TABS: { id: Tab; label: string; module?: string; component: Component; onl
     { id: "permissions", label: "Permissions", module: "authority", component: AuthorityPage },
     { id: "statistics", label: "Statistics", module: "statistics", component: StatsView },
     { id: "logs", label: "Logs", module: "logging", component: LogView },
-    { id: "settings", label: "Settings", component: SettingsPage },
-    { id: "about", label: "About", component: AboutPage, only: "own" },
 ];
 
-const tab = ref<Tab>("rules");
+const tab = ref<Tab>("home");
 /** What each page is for, on the player's own BCS and on somebody else's. */
 const intro = computed(() => {
     const who = name.value;
     const own: Partial<Record<Tab, string>> = {
-        rules: "What you must do or cannot do. These rules are on you. To put rules on someone else, open their profile in the game and click the heart lock on the left.",
+        home: "This is your own BCS. To control somebody else, open their profile in the game and click the heart lock on the left.",
+        rules: "What you must do or cannot do. These rules are on you.",
         curses: "A cursed place on your body keeps what belongs there: when it is taken off, it comes back.",
         bets: "Play for rules, restraints or time. What you won and what you lost is listed here too.",
         statistics: "How long you were tied, gagged and more, and which rules you broke.",
@@ -73,7 +75,8 @@ const intro = computed(() => {
         statistics: `How long ${who} was tied, gagged and more, and which rules they broke.`,
         logs: `What happened to ${who}: broken rules, changes, bets and more.`,
     };
-    return (member.value === null ? own : others)[tab.value] ?? null;
+    // Once rules are on, the page speaks for itself and the list needs the room
+    return tab.value === "rules" && anyRule.value ? null : (member.value === null ? own : others)[tab.value] ?? null;
 });
 function help(): void {
     if (current.value?.title !== "Help") {
@@ -217,13 +220,50 @@ const strictLine = computed(() => {
 });
 const strictOn = computed(() => {
     version.value;
-    return character.value !== null && strict?.remoteState(character.value) != null;
+    return (member.value === null ? strict?.State : character.value && strict?.remoteState(character.value)) != null;
 });
-function flipStrict(): void {
+async function flipStrict(): Promise<void> {
     if (character.value) {
         strict?.send(character.value, strictOn.value ? "off" : "on");
+    } else if (member.value === null) {
+        await strict?.flipMyself();
+        touch();
     }
 }
+
+const strictNote = computed(() => {
+    version.value;
+    if (member.value !== null) {
+        return strictOn.value ? "they are locked out" : "lock them out";
+    }
+    return strictOn.value ? strict?.endRefusal() ?? "you can end it now" : "lock yourself out for a week or more";
+});
+
+/** For others this is a rule, for the player a choice of their own that the same rule can force on. */
+const rulesModule = core.ModuleManager.getModule<Rules>("rules");
+const theirRules = computed(() => (character.value && rulesModule ? new RemoteRuleAccess(rulesModule, authority, character.value) : null));
+const anyRule = computed(() => {
+    version.value;
+    return rulesModule !== undefined && rulesModule.Definitions.some((d) => (theirRules.value?.state(d.id) ?? rulesModule.peekRuleState(d.id)).active);
+});
+const hardcoreOn = computed(() => {
+    version.value;
+    const theirs = theirRules.value?.state(HARDCORE_RULE);
+    return theirs ? theirs.active && theirs.enforce : member.value === null && coreModule?.Hardcore === true;
+});
+async function flipHardcore(): Promise<void> {
+    if (theirRules.value) {
+        theirRules.value.switchNow(HARDCORE_RULE, !hardcoreOn.value);
+    } else if (member.value === null) {
+        await coreModule?.flipHardcore();
+    }
+    touch();
+}
+/** Nobody controls a Dominant, so these two would do nothing for them. */
+const ownSwitches = computed(() => {
+    version.value;
+    return member.value === null && !welcome.value && !win.betsOnly.value && (coreModule?.getPreset() !== "Dominant" || strictOn.value || hardcoreOn.value);
+});
 
 const bets = core.ModuleManager.getModule<Bets>("bets");
 const mayBet = computed(() => {
@@ -284,26 +324,36 @@ const current = computed(() => nav.stack[nav.stack.length - 1]);
                 </header>
 
                 <template v-if="!win.minimized.value">
-                    <div v-if="character" class="mx-6 mb-1 flex flex-wrap items-center gap-x-5 gap-y-1">
+                    <div v-if="character || ownSwitches" class="mx-6 mb-1.5 flex flex-wrap items-center gap-x-6 gap-y-1">
                         <label
-                            v-if="owned || (holding && !ownerOnly)"
-                            class="flex cursor-pointer items-center gap-3"
+                            v-if="character && (owned || (holding && !ownerOnly))"
+                            class="flex cursor-pointer items-center gap-2.5"
                             title="Everyone else, also the person themselves, can look but change nothing. Their own permissions stay as they are and count again when you switch this off."
                         >
                             <input type="checkbox" role="switch" :checked="onlyMe" @change="flipOnlyMe()">
-                            <span>Only I control their BCS <span class="text-sm text-fg-dim">everyone else can only look</span></span>
+                            <span>Only me <span class="hidden text-sm text-fg-dim @2xl:inline">everyone else can only look</span></span>
                         </label>
                         <label
-                            v-if="owned"
-                            class="flex cursor-pointer items-center gap-3"
-                            title="They cannot change anything themselves, and a reset takes them 7 days. It lasts until you switch it off."
+                            v-if="owned || ownSwitches"
+                            class="flex cursor-pointer items-center gap-2.5"
+                            :title="owned ? 'They cannot change anything themselves, and a reset takes them 7 days. It lasts until you switch it off.'
+                                : 'You cannot change anything in your BCS yourself, and a reset takes 7 days. It lasts at least 7 days. You are asked before it goes on.'"
                         >
                             <input type="checkbox" role="switch" :checked="strictOn" @click.prevent="flipStrict()">
-                            <span>Strict mode <span class="text-sm text-fg-dim">they cannot change anything themselves</span></span>
+                            <span>Strict mode <span class="hidden text-sm text-fg-dim @2xl:inline">{{ strictNote }}</span></span>
+                        </label>
+                        <label
+                            v-if="ownSwitches || (character && (owned || (holding && !ownerOnly)))"
+                            class="flex cursor-pointer items-center gap-2.5"
+                            :title="character ? 'While their hands are bound, they cannot open their own BCS. People whose own hands are bound cannot change anything in it either, except their owner.'
+                                : 'While your hands are bound, you cannot open your BCS. People whose own hands are bound cannot change anything in it either, except your owner.'"
+                        >
+                            <input type="checkbox" role="switch" :checked="hardcoreOn" @click.prevent="flipHardcore()">
+                            <span>Hardcore mode <span class="hidden text-sm text-fg-dim @2xl:inline">no BCS while {{ character ? "they are" : "your hands are" }} bound</span></span>
                         </label>
                         <button v-if="keys && (owned || holding)" class="underline underline-offset-2" @click="returnKeys()">{{ holding ? "Give the keys back" : `Take the keys from ${keys.name}` }}</button>
                         <button
-                            v-if="!owned && !keys && !ownerOnly && !uncontrolled"
+                            v-if="character && !owned && !keys && !ownerOnly && !uncontrolled"
                             class="underline underline-offset-2"
                             title="With their keys you control their BCS until you give them back. They get a yes or no question."
                             @click="authority?.askForKeys(character)"
@@ -332,9 +382,11 @@ const current = computed(() => nav.stack[nav.stack.length - 1]);
                         <h2 class="min-w-0 truncate text-lg font-semibold">{{ current?.title }}</h2>
                     </div>
                 </template>
-                <main v-show="!win.minimized.value" class="min-h-0 flex-1 overflow-y-auto px-6 pb-5 pt-4">
-                    <p v-if="intro && !welcome && nav.depth === 1" class="max-w-3xl pb-3 text-sm text-fg-dim">{{ intro }}</p>
-                    <component :is="current.component" v-bind="current.props" v-if="current" :key="`${member}:${tab}:${nav.depth}`" />
+                <main v-show="!win.minimized.value" class="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 pt-4">
+                    <p v-if="intro && !welcome && nav.depth === 1" class="max-w-3xl shrink-0 pb-3 text-sm text-fg-dim">{{ intro }}</p>
+                    <div class="bcs-page">
+                        <component :is="current.component" v-bind="current.props" v-if="current" :key="`${member}:${tab}:${nav.depth}`" />
+                    </div>
                 </main>
             </div>
         </div>

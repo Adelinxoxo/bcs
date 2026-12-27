@@ -16,6 +16,7 @@ import RuleConfig from "@/ui/screens/RuleConfig.vue";
 import RulePresets from "@/ui/screens/RulePresets.vue";
 import { LocalRuleAccess, RemoteRuleAccess } from "@/system/rules/RuleAccess";
 import { RULE_PRESETS, presetChanges, resolvePreset } from "@/system/rules/RulePresets";
+import { describeRule } from "@/system/rules/RuleTypes";
 import { unfinished } from "@/system/rules/Unfinished";
 import type { RulePreset } from "@/system/rules/RulePresets";
 import type { RuleDefinition } from "@/system/rules/RuleTypes";
@@ -38,6 +39,8 @@ const dead = computed(() => {
 const access = character
     ? new RemoteRuleAccess(rules, core.ModuleManager.getModule<Authority>("authority"), character)
     : new LocalRuleAccess(rules);
+
+const person = character?.Nickname ?? (Player.Nickname || Player.Name);
 
 const canEdit = computed(() => {
     version.value;
@@ -133,9 +136,9 @@ function noteFor(id: string): string {
         return "Also in BCX";
     }
     if (state.active && !state.enforce) {
-        return "Only recorded";
+        return "Not enforced";
     }
-    return local && state.active && !rules.ruleInEffect(id) ? "Waiting" : "";
+    return local && state.active && !rules.ruleInEffect(id) ? "Not in effect" : "";
 }
 
 /** On in both: the viewer can let BCS have them, as far as the BCX of the other lets them. */
@@ -170,7 +173,7 @@ function fixed(id: string): boolean {
 function flip(definition: RuleDefinition): void {
     const on = !isOn(definition.id);
     if (on) {
-        // A rule that is on should do something: "only recorded" is a choice made under Adjust
+        // A rule that is on should do something: "not enforced" is a choice made in its options
         access.setEnforce(definition.id, true);
         if (unfinished(definition, access.state(definition.id).settings) !== null) {
             openRule.value = definition.id;
@@ -229,7 +232,7 @@ const opened = computed(() => (openRule.value === null ? undefined : rules.getDe
 function openGlobalConditions(): void {
     nav.push({
         component: Conditions,
-        title: "When the rules apply",
+        title: "Global conditions",
         props: {
             removeLabel: "Deactivate",
             hideTimer: true,
@@ -258,21 +261,26 @@ function discard(): void {
 <template>
     <p v-if="dead" class="text-fg-dim">They are no longer in this room.</p>
     <div v-else class="@container flex h-full flex-col gap-3">
-        <div class="flex shrink-0 flex-wrap items-center gap-2" role="group" aria-label="Presets">
+        <div class="grid shrink-0 grid-cols-2 gap-2 @2xl:grid-cols-4" role="group" aria-label="Presets">
             <button
                 v-for="p in presets"
                 :key="`${p.id}:${p.name}`"
-                class="rounded-md px-3.5 py-1.5 disabled:opacity-50"
-                :class="isCurrent(p) ? 'font-semibold' : 'hover:bg-surface-hover'"
+                class="bcs-box min-w-0 rounded-md px-3 py-1.5 text-left disabled:opacity-50"
                 :style="isCurrent(p)
                     ? 'background: var(--bcs-fill); border: 1px solid transparent; background-origin: border-box; color: var(--bcs-on-accent);'
-                    : 'border: 1px solid var(--bcs-border);'"
+                    : ''"
                 :aria-pressed="isCurrent(p)"
                 :title="p.description"
                 :disabled="!canEdit"
                 @click="isCurrent(p) ? openPresets() : usePreset(p)"
-            >{{ p.name }}</button>
-            <button class="px-1.5 text-fg-dim underline underline-offset-2 hover:text-fg" @click="openPresets()">About presets</button>
+            >
+                <span class="block truncate font-semibold">{{ p.name }}</span>
+                <small class="block truncate" :class="isCurrent(p) ? '' : 'text-fg-dim'" style="font-size: 13px;">{{ p.tagline }}</small>
+            </button>
+            <button class="min-w-0 rounded-md px-3 py-1.5 text-left hover:bg-surface-hover" style="border: 1px dashed var(--bcs-border);" @click="openPresets()">
+                <span class="block truncate font-semibold">All about presets</span>
+                <small class="block truncate text-fg-dim" style="font-size: 13px;">Compare, or save your own</small>
+            </button>
         </div>
 
         <div class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2">
@@ -286,7 +294,7 @@ function discard(): void {
             >Undo the changes</button>
             <span class="flex-1"></span>
             <button v-if="removable.length > 0" class="text-fg-dim underline underline-offset-2 hover:text-fg" @click="allOff()">Switch all off</button>
-            <button class="text-fg-dim underline underline-offset-2 hover:text-fg" title="Place, time and company in which the rules count" @click="openGlobalConditions()">When they apply</button>
+            <button class="text-fg-dim underline underline-offset-2 hover:text-fg" title="Which rooms, with whom, and at what time of day the rules are in effect" @click="openGlobalConditions()">Global conditions</button>
             <input v-model="search" type="text" class="w-40" placeholder="Find a rule" aria-label="Find a rule">
             <span class="inline-flex overflow-hidden rounded-md" style="border: 1px solid var(--bcs-border);" role="group" aria-label="Which rules to show">
                 <button class="px-3 py-1" :class="showAll ? 'text-fg-dim' : 'bg-surface-hover font-semibold'" :aria-pressed="!showAll" @click="setView(false)">Active</button>
@@ -312,10 +320,10 @@ function discard(): void {
             <button class="rounded-md px-3 py-1.5 hover:bg-surface-hover" style="border: 1px solid var(--bcs-border);" @click="discard()">Undo</button>
         </div>
 
-        <div class="flex min-h-0 flex-1 gap-6">
+        <div class="flex min-h-80 flex-1 gap-6">
             <div class="min-w-0 flex-1 overflow-y-auto pr-2" :class="{ 'hidden @3xl:block': opened }">
                 <p v-if="groups.length === 0" class="text-fg-dim">
-                    {{ search.trim() ? "No rule with that name." : `No rules are on.${canEdit ? " Pick a preset, or open All rules." : ""}` }}
+                    {{ search.trim() ? "No rule with that name." : `No rules are on.${canEdit ? " Pick a preset above, or open All rules." : ""}` }}
                 </p>
                 <p v-if="groups.length === 0 && !search.trim() && local" class="pt-2 text-fg-dim">
                     New here? The Help button at the top answers the most common questions.
@@ -335,11 +343,11 @@ function discard(): void {
                             <button
                                 class="min-w-0 flex-1 py-1 text-left"
                                 :class="{ 'text-fg-dim': !inUse(definition.id) }"
-                                :title="`${definition.description}\n\nClick to adjust`"
+                                :title="`${describeRule(definition, person)}\n\nClick for the options`"
                                 @click="openRule = openRule === definition.id ? null : definition.id"
                             >{{ definition.name }}</button>
                             <small v-if="noteFor(definition.id)" class="shrink-0 text-accent" :style="`font-size: 12px;${noteFor(definition.id) === 'Owner only' ? ' color: var(--bcs-owner);' : ''}`">{{ noteFor(definition.id) }}</small>
-                            <small v-if="limited(definition.id)" class="shrink-0 text-fg-dim" title="Only counts at certain times or places. Click the rule to see them.">&#9201;</small>
+                            <small v-if="limited(definition.id)" class="shrink-0 text-fg-dim" title="Has conditions or a timer. Click the rule to see them.">&#9201;</small>
                             <input
                                 type="checkbox"
                                 role="switch"

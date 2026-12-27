@@ -1,5 +1,6 @@
 import { DAY, HOUR, MINUTE } from "@/utils/Duration";
 import { RULE_DEFINITIONS } from "@/rules/index";
+import { listed } from "@/system/bets/Cover";
 import { stripLockState } from "@/system/curses/CurseTypes";
 import type { CurseItemSpec } from "@/system/curses/CurseTypes";
 import type { PresetRules } from "@/system/rules/RulePresets";
@@ -114,12 +115,18 @@ export function timeWon(stake: Stake & { kind: "time" }): string {
     return stake.off === 0 ? "half the time off everything with a timer" : `${lengthText(stake.off)} off everything with a timer`;
 }
 
+/** What a stake is called that was put together at the table; sets and presets have a name of their own. */
+export const pickedName = (names: readonly string[]): string => (names.length === 1 ? names[0]!.slice(0, 60) : `${names[0]!.slice(0, 40)} and more`);
+const pickedByHand = (name: string, names: readonly string[]): boolean => names.length > 0 && name === pickedName(names);
+const quoted = (names: readonly string[]): string => listed(names.map((name) => `"${name}"`));
+
 /** A stake in words. `open` also says what is in a hidden one; `own` speaks to the one who pays it, `lost` is after the toss. */
 export function stakeText(stake: Stake, open: boolean, own = false, lost = false): string {
     switch (stake.kind) {
         case "rules": {
-            const count = Object.keys(stake.rules).length;
-            return `${count === 1 ? `the rule "${stake.name}"` : `"${stake.name}" (${count} rules)`}, ${howLong(stake.minutes)}`;
+            const names = Object.keys(stake.rules).map((id) => RULE_DEFINITIONS.find((d) => d.id === id)?.name ?? id);
+            return `${names.length === 1 ? `the rule "${stake.name}"` : pickedByHand(stake.name, names) ? `the rules ${quoted(names)}`
+                : `"${stake.name}" (${names.length} rules)`}, ${howLong(stake.minutes)}`;
         }
         case "set": {
             // An LSCG curse has no time: it is paid the moment it is on
@@ -130,10 +137,10 @@ export function stakeText(stake: Stake, open: boolean, own = false, lost = false
             if (once) {
                 return `${stake.items.map((item) => `"${item.name}"`).join(" and ")}, with an LSCG curse on it`;
             }
-            const count = `${stake.items.length} item${stake.items.length === 1 ? "" : "s"}`;
+            const names = stake.items.map((item) => item.name);
             const cursed = stake.items.find((item) => item.group === stake.cursed);
             const others = stake.items.length - 1;
-            const what = !cursed ? `the set "${stake.name}" (${count})`
+            const what = !cursed ? (pickedByHand(stake.name, names) ? quoted(names) : `the set "${stake.name}" (${listed(names)})`)
                 : `the cursed "${cursed.name}"${others > 0 ? `, which brings ${others} more item${others === 1 ? "" : "s"} along` : ""}`;
             return `${what}, ${howLong(stake.minutes)}`;
         }

@@ -5,7 +5,7 @@ import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
 import { Role } from "@/system/Roles";
 import {
     CURSE_LOCKS, CurseItemSpec, CurseSlotData, adoptRestoredState, captureItemSpec, itemMatchesSpec,
-    lockApplicableFor, stripLockState,
+    lockApplicableFor, stripLockState, wearSpec,
 } from "@/system/curses/CurseTypes";
 import {
     BCSMessageContent, BCSNotifyPlayer, MemberNumberToName, nameOf, NotifyRefused, SendAction, SendBCSMessage, TellPlayer,
@@ -849,16 +849,7 @@ export default class Curses extends ModuleInstance {
             // update at the end of the tick (see check())
             InventoryRemove(Player, slot.group, false);
         } else {
-            const item = InventoryWear(
-                Player,
-                spec.asset,
-                slot.group,
-                spec.color ?? null,
-                spec.difficulty ?? null,
-                Player.MemberNumber,
-                spec.craft ?? null,
-                false,
-            );
+            const item = wearSpec(spec, slot.group);
             if (item && spec.property !== undefined) {
                 // Old saves may still carry lock props in the capture - never
                 // resurrect a stale lock, the slot's lock setting owns locks

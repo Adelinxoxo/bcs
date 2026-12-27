@@ -39,10 +39,10 @@ const TOPICS: { title: string; answers: Answer[] }[] = [
             {
                 ask: "What if they play without BCS?",
                 text: [
-                    "Their rules, curses and lost bets do nothing until they start it again. Nothing is deleted: then everything is back on.",
-                    "You get a beep and a line in the chat after about 2 minutes, whether they are in your room or in another one. It is also in your Logs.",
+                    "You find out. After about 2 minutes you get a beep and a line in the chat, whether they are in your room or in another one. It is also in your Logs.",
+                    "Nothing is lost: as soon as they start BCS again, their rules, curses and lost bets are back on.",
                     "In other rooms this works for your own submissives, and for people whose keys you have if you are friends in the game. You have to be online yourself, and to have met them with BCS on since both of you have version 0.1.6.",
-                    "A crash or a lost connection does not count. You can switch this off in Settings, under General.",
+                    "A crash or a lost connection does not count. You can switch this off: Home, then Settings.",
                 ],
             },
             {
@@ -67,7 +67,7 @@ const TOPICS: { title: string; answers: Answer[] }[] = [
                 go: { label: "Open Bets", tab: "bets" },
             },
             {
-                ask: "I lost a bet. How do I get out?",
+                ask: "I lost a bet. When is it over?",
                 text: [
                     "Bets shows what you lost and how long it lasts.",
                     "Restraints: anyone else can take them off you, and then they stay off. Only what your owner won, or the one person who controls you, is theirs to take off.",
@@ -99,11 +99,30 @@ const TOPICS: { title: string; answers: Answer[] }[] = [
                 go: { label: "Open Curses", tab: "curses" },
             },
             {
-                ask: "How do I get the eternal collar off?",
+                ask: "Does the eternal collar ever come off?",
                 text: [
                     "Nobody can take it off, not you and not your owner. That is the point of it, and why you both had to type a word before it locked.",
                     "It only ends if your owner releases you in the game, so that they no longer own you.",
                     "There is no time limit. You cannot reset your BCS while it is on, even if your owner has been gone for a long time.",
+                ],
+            },
+            {
+                ask: "What do Active, Enforced, Logged and Announced mean?",
+                text: [
+                    "Active: the rule is on.",
+                    "Enforced: it really stops you. When this is off you can still do it, but it counts as breaking the rule.",
+                    "Logged: breaking the rule, or trying to, goes in your log.",
+                    "Announced: the people in the room are told as well.",
+                    "Conditions: the rule is only in effect in certain rooms, with certain people or at certain times. Global conditions are one set for all rules.",
+                ],
+                go: { label: "Open Rules", tab: "rules" },
+            },
+            {
+                ask: "What are strict mode and hardcore mode?",
+                text: [
+                    "Strict mode: you cannot change anything in your own BCS for at least 7 days. Your owner can switch it on without asking, anyone else has to ask you first.",
+                    "Hardcore mode: while your hands are bound, you cannot open your BCS at all, and people whose own hands are bound cannot change anything in it.",
+                    "Both switches are at the top of your BCS.",
                 ],
             },
             {
@@ -116,18 +135,11 @@ const TOPICS: { title: string; answers: Answer[] }[] = [
             {
                 ask: "How do I decide who may control me?",
                 text: [
-                    "The easy way: Settings, then Setup. A few questions, and BCS arranges the rest.",
+                    "The easy way: Setup, on the Home page. A few questions, and BCS arranges the rest.",
                     "The exact way: Permissions, where you choose it for every single thing.",
-                    "For one evening: Settings, then \"Give someone your keys\". They control your BCS until they give them back.",
+                    "For one evening: Your keys, on the Home page. Give them to someone, and they control your BCS until they give them back.",
                 ],
-                go: { label: "Open Settings", tab: "settings" },
-            },
-            {
-                ask: "How do I get out completely?",
-                text: [
-                    "Settings, then \"Strict mode and reset\": a full reset deletes everything in your BCS. There can be a waiting time, and that page tells you how long.",
-                    "In an emergency, load the club without BCS. Its rules stop at once. Restraints stay on, and the game's safeword may have to be switched on again in its preferences. Whoever controls you is told that BCS is missing, and the room may hear it later.",
-                ],
+                go: { label: "Open Home", tab: "home" },
             },
         ],
     },
@@ -137,9 +149,9 @@ const TOPICS: { title: string; answers: Answer[] }[] = [
             ...(core.Mode === "tandem" ? [{
                 ask: "I use BCX too. Which one counts?",
                 text: [
-                    "Both work side by side. If the same rule or curse is on in both, only one of them handles it. You choose which one under Settings, General, \"The same rule or curse in both\".",
+                    "Both work side by side. If the same rule or curse is on in both, only one of them handles it. You choose which one: Home, then Settings, \"The same rule or curse in both\".",
                 ],
-                go: { label: "Open Settings", tab: "settings" as const },
+                go: { label: "Open Home", tab: "home" as const },
             }] : []),
             {
                 ask: "Something does not work. Whom do I tell?",

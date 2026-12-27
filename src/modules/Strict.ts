@@ -1,7 +1,7 @@
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig } from "@/system/module/ModuleTypes";
 import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
-import { modalConfirm } from "@/gui/Modal";
+import { modalConfirm, modalInfo } from "@/gui/Modal";
 import { BCSNotifyPlayer, nameOf, SafeReasonSuffix, SendAction, SendBCSMessage } from "@/utils/Messaging";
 import { DAY, HOUR, duration } from "@/utils/Duration";
 import type { BCSCharacter } from "@/utils/BCSCharacter";
@@ -153,6 +153,18 @@ export default class Strict extends ModuleInstance {
         return this.Preset === "Dominant" ? "nobody controls anything in the Dominant setup" : null;
     }
 
+    /** The player's own switch for strict mode: asks or explains, and then does it. */
+    async flipMyself(): Promise<void> {
+        const no = this.State ? this.endRefusal() : this.startRefusal();
+        if (no !== null) {
+            await modalInfo(this.State ? `Strict mode stays on. ${no}` : `Strict mode is not possible: ${no}.`);
+        } else if (this.State) {
+            this.endMyself();
+        } else if (await modalConfirm(`Switch strict mode on for yourself?\n\n${this.question()}`, true)) {
+            this.startMyself();
+        }
+    }
+
     startMyself(): void {
         if (this.State === null && this.startRefusal() === null) {
             this.set(Player.MemberNumber!, Player.Nickname || Player.Name);
@@ -195,7 +207,7 @@ export default class Strict extends ModuleInstance {
 
     /** What strict mode means, for the question before it. */
     question(theirs?: string): string {
-        return "In strict mode you cannot change anything in your BCS yourself, and a reset takes 7 days.\n"
+        return "In strict mode you cannot change anything in your BCS yourself, and a full reset takes 7 days.\n"
             + `It lasts at least 7 days.${theirs ? ` ${theirs} can end it earlier.` : " Your owner, if you have one, can end it earlier."}`;
     }
 

@@ -15,6 +15,7 @@ const REPLY_COOLDOWN_MS = 5 * 60 * 1000;
  */
 export const ForcedAfkBehavior: RuleDefinition = {
     id: "body.afkBehavior",
+    unbreakable: true,
     name: "Forced AFK behavior",
     description: "When the player has been away for a while, this happens by itself: the Afk emoticon, closed "
         + "eyes, kneeling and an automatic answer to whispers, whatever is switched on below. When "

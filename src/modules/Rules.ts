@@ -1,4 +1,4 @@
-import { rememberTyped } from "@/rules/speechUtils";
+import { rememberTyped, spokenPayload } from "@/rules/speechUtils";
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig, PermissionDefinition } from "@/system/module/ModuleTypes";
 import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
@@ -43,6 +43,9 @@ const MANY_RULES = 5;
 /** How long BCS waits before it says again which rule is in the way. */
 const EXPLAIN_AGAIN = 10 * 60_000;
 
+/** How a rule was before a preset took it over. */
+type BeforePreset = Pick<RuleStateData, "enforce" | "settings">;
+
 export default class Rules extends ModuleInstance {
 
     private readonly registry = new Map<string, RuleDefinition>();
@@ -78,7 +81,7 @@ export default class Rules extends ModuleInstance {
     }
 
     override get Defaults(): Record<string, unknown> {
-        return { rules: {}, ruleOrder: [], ruleSort: "category", globalConditions: {}, bcxRules: {}, ownerLocks: [], preset: null };
+        return { rules: {}, ruleOrder: [], ruleSort: "category", globalConditions: {}, bcxRules: {}, ownerLocks: [], preset: null, beforePreset: {} };
     }
 
     /** The shared conditions set that rules with `useGlobal` follow. Never has a timer. */
@@ -343,8 +346,9 @@ export default class Rules extends ModuleInstance {
 
     /**
      * Switches a preset on (null = off): the rules the previous one brought
-     * along go off, the new ones on. Rules the owner, a lost bet or the
-     * eternal collar holds stay as they are.
+     * along go off, the new ones on. A rule that was on before all presets
+     * is how it was again. Rules the owner, a lost bet or the eternal collar
+     * holds stay as they are.
      * @returns how many of the preset's rules could not be touched, or null when the data is no preset
      */
     applyRulePreset(raw: unknown, by?: Originator): number | null {
@@ -352,28 +356,50 @@ export default class Rules extends ModuleInstance {
         if ((preset === null && raw !== null) || (preset !== null && this.Preset === "Dominant")) {
             return null;
         }
-        for (const id of Object.keys(this.ActivePreset?.rules ?? {})) {
-            if (!preset?.rules[id] && this.peekRuleState(id).active && !this.presetMaySkip(id)) {
+        const old = this.ActivePreset?.rules ?? {}, next = preset?.rules ?? {};
+        const before = Object.keys(old).length === 0 ? {} : { ...this.Data.beforePreset as Record<string, BeforePreset> };
+        for (const id of Object.keys(old)) {
+            const earlier = before[id];
+            // Switched off by hand in the meantime, it does not come back
+            const active = this.peekRuleState(id).active;
+            if (!active || !next[id]) {
+                delete before[id];
+            }
+            if (!active || next[id] || this.presetMaySkip(id)) {
+                continue;
+            }
+            if (earlier) {
+                this.takeOver(id, earlier);
+            } else {
                 this.setRuleActive(id, false);
             }
         }
         let skipped = 0;
-        for (const [id, settings] of Object.entries(preset?.rules ?? {})) {
+        for (const [id, settings] of Object.entries(next)) {
             if (this.presetMaySkip(id)) {
                 skipped++;
                 continue;
             }
-            for (const [name, value] of Object.entries(settings)) {
-                this.setRuleSetting(id, name, value);
+            const now = this.peekRuleState(id);
+            if (now.active && !old[id]) {
+                before[id] = jsonClone({ enforce: now.enforce, settings: now.settings });
             }
-            this.setRuleEnforce(id, true);
+            this.takeOver(id, { enforce: true, settings });
             this.setRuleActive(id, true, by);
         }
+        this.Data.beforePreset = before;
         this.Data.preset = preset === null ? null : presetPayload(preset);
         if (this.ownerActing) {
             this.bets?.letGo(Object.keys(preset?.rules ?? {}));
         }
         return skipped;
+    }
+
+    private takeOver(id: string, { enforce, settings }: BeforePreset): void {
+        for (const [name, value] of Object.entries(settings)) {
+            this.setRuleSetting(id, name, value);
+        }
+        this.setRuleEnforce(id, enforce);
     }
 
     private get bets(): Bets | undefined {
@@ -663,6 +689,11 @@ export default class Rules extends ModuleInstance {
 
     override Load(): void {
         this.addHook("ChatRoomSendChat", 0, (args, next) => this.keepStoppedText(() => next(args)) as void);
+        // Last in line: what gets here was changed by a rule at most, not stopped
+        this.addHook("ServerSend", -100, (args, next) => {
+            this.noteSent(args);
+            return next(args);
+        });
         // One-time slim-down: stored records identical to the rule's defaults
         // carry no information - older builds mass-materialized all ~85 of
         // them, bloating every save and room-wide sync message
@@ -909,13 +940,18 @@ export default class Rules extends ModuleInstance {
 
     /** A rule stopped what the player was just saying. */
     private speechStopped = false;
+    /** The player's own words went out all the same. */
+    private speechSent = false;
+    private noteSent(args: unknown[]): void {
+        this.speechSent ||= spokenPayload(args, ["Chat", "Whisper", "Emote"]) !== null;
+    }
     /** What a rule stopped goes back into the chat box, so nobody has to write a long line again because of one word. */
     private keepStoppedText(send: () => unknown): unknown {
         const input = document.getElementById("InputChat") as HTMLTextAreaElement | null;
         const text = input?.value ?? "";
-        this.speechStopped = false;
+        this.speechStopped = this.speechSent = false;
         const result = send();
-        if (this.speechStopped && input && input.value === "" && text !== "") {
+        if (this.speechStopped && !this.speechSent && input && input.value === "" && text !== "") {
             input.value = text;
             input.dispatchEvent(new InputEvent("input"));
         }
@@ -1108,7 +1144,7 @@ export default class Rules extends ModuleInstance {
             verb = "changed the conditions of";
         } else if (action === "setUseGlobal" && typeof value === "boolean") {
             this.setRuleUseGlobal(rule, value);
-            verb = value ? "set the shared times and places for" : "gave own times and places to";
+            verb = value ? "set the global conditions for" : "set own conditions for";
             applied = true;
         }
 
@@ -1297,10 +1333,12 @@ export default class Rules extends ModuleInstance {
         if (applied > 0) {
             const shown = touched.slice(0, 4).join(", ");
             const more = touched.length > 4 ? ` +${touched.length - 4} more` : "";
-            // Nearly always it is a whole set going on or off
-            const first = commands[0]!;
-            const done = failures.length === 0 && commands.every((c) => c.action === "setActive" && c.value === first.value)
-                ? `switched ${applied} rule${applied === 1 ? "" : "s"} ${first.value === true ? "on" : "off"}` : "changed rules";
+            // Nearly always it is a whole set going on or off. "Enforced" comes along with switching on
+            const on = new Set(commands.filter((c) => c.action === "setActive" && c.value === true).map((c) => c.rule));
+            const told = commands.filter((c) => !(c.action === "setEnforce" && c.value === true && on.has(c.rule)));
+            const value = told[0]?.value;
+            const done = failures.length === 0 && told.every((c) => c.action === "setActive" && c.value === value)
+                ? `switched ${touched.length} rule${touched.length === 1 ? "" : "s"} ${value === true ? "on" : "off"}` : "changed rules";
             BCSNotifyPlayer(`${nameOf(sender)} (#${senderNumber}) ${done}: ${shown}${more}.`);
             this.ModuleManager.getModule<Logging>("logging")
                 ?.log("rule", `${nameOf(sender)} (#${senderNumber}) ${done} (${shown}${more})`);

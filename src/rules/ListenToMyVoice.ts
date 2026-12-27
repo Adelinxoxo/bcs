@@ -7,6 +7,7 @@ import { stringListValue } from "@/system/gui/Settings";
  */
 export const ListenToMyVoice: RuleDefinition = {
     id: "other.listenToMyVoice",
+    unbreakable: true,
     name: "Listen to my voice",
     description: "Now and then the player sees one of your sentences in the chat, like a voice in their head. "
         + "Nobody else sees it.",

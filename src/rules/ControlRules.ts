@@ -90,6 +90,7 @@ export const ForbidCommands: RuleDefinition = {
 /** The activities button disappears from the player's item dialogs. */
 export const ForbidActivities: RuleDefinition = {
     id: "control.activities",
+    unbreakable: true,
     name: "Forbid using activities",
     description: "The player cannot use any (sexual) activities on anyone - the activities "
         + "button vanishes from the item dialogs. Others can still use activities on the "

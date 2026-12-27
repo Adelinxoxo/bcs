@@ -157,7 +157,8 @@ export const ForbidDisowning: RuleDefinition = {
 
 export const HardcoreMode: RuleDefinition = {
     id: "protect.hardcore",
-    name: "Hardcore Mode",
+    unbreakable: true,
+    name: "Hardcore mode",
     description: "While the player's hands are bound, they cannot open their own BCS, and people whose own "
         + "hands are bound cannot change anything in it.",
     category: "Protection",

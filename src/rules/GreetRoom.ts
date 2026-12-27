@@ -4,6 +4,7 @@ import { sayAsRule } from "@/rules/speechUtils";
 /** Automatically says the configured greeting when entering a room. */
 export const GreetRoom: RuleDefinition = {
     id: "social.greetRoom",
+    unbreakable: true,
     name: "Order to greet the room",
     description: "When the player enters a room, they say this by themselves.",
     category: "Social",

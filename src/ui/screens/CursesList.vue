@@ -120,7 +120,7 @@ function toggleAnnounce(): void {
         </div>
         <p v-if="slots.length === 0" class="max-w-3xl pt-1 text-fg-dim">
             Nothing is cursed yet.
-            <template v-if="canEdit">Pick a body part, and what is worn there now has to stay. After that you can allow other items too, add a lock, or say when it counts.</template>
+            <template v-if="canEdit">Pick a body part, and what is worn there now has to stay. After that you can allow other items too, add a lock, or set conditions for when it is in effect.</template>
         </p>
 
         <div class="@container min-h-0 flex-1 overflow-y-auto">

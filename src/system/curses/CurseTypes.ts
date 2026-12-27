@@ -152,6 +152,19 @@ export function adoptRestoredState(spec: CurseItemSpec, item: Item): void {
     spec.craft = jsonClone(item.Craft) ?? undefined;
 }
 
+/**
+ * Puts the item of a spec on, exactly as hard to get out of as it was. The
+ * game adds what the asset and the craft are worth to the number it is given,
+ * so handing it the captured one made the item harder every time it came back.
+ */
+export function wearSpec(spec: CurseItemSpec, group: AssetGroupName, craft: CurseItemSpec["craft"] = spec.craft): Item | null {
+    const item = InventoryWear(Player, spec.asset as AssetName, group, spec.color ?? null, null, Player.MemberNumber, craft ?? null, false);
+    if (item && spec.difficulty !== undefined) {
+        item.Difficulty = spec.difficulty;
+    }
+    return item;
+}
+
 /** Whether a worn item satisfies a spec (asset match, plus exact state when strict). */
 export function itemMatchesSpec(item: Item, spec: CurseItemSpec): boolean {
     if (item.Asset.Name !== spec.asset) {

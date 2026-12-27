@@ -34,6 +34,7 @@ function selfWords(): string[] {
 /** Speech laced with (or replaced by) pet sounds. OOC text is exempt. */
 export const PetSpeech: RuleDefinition = {
     id: "pet.speech",
+    unbreakable: true,
     name: "Speak like a pet",
     description: "The player's speech turns pet-like: Sprinkle mode weaves animal sounds "
         + "between the words, Replace mode swaps words for sounds outright - up to fully "
@@ -94,6 +95,7 @@ export const PetSpeech: RuleDefinition = {
 /** The pet only understands pet words; the rest garbles away. */
 export const PetHearing: RuleDefinition = {
     id: "pet.hearing",
+    unbreakable: true,
     name: "Hear like a pet",
     description: "Pet words - commands, praise, the pet's own name, the chosen animal's "
         + "vocabulary and any custom extras - always come through clearly, while the rest "

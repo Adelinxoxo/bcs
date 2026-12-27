@@ -21,7 +21,7 @@ interface WindowRect {
 }
 
 /** The tabs of the window. */
-export type TabId = "rules" | "curses" | "commands" | "bets" | "permissions" | "statistics" | "logs" | "settings" | "about";
+export type TabId = "home" | "rules" | "curses" | "commands" | "bets" | "permissions" | "statistics" | "logs";
 
 const MIN_W = 560;
 const MIN_H = 400;

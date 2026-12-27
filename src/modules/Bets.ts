@@ -16,7 +16,7 @@ import { curseSleeps, hasOwnCurse, looksCursed } from "@/system/bets/Lscg";
 import { LONGEST, MAX_STAKES, cleanItems, cleanStake, howLong, stakeText, timeText, timeWon, toss } from "@/system/bets/BetTypes";
 import type { Game, Outcome, RestraintSet, SetItem, Stake } from "@/system/bets/BetTypes";
 import { coverOf, coverOfPick, hiddenUnder, isCovered, listed } from "@/system/bets/Cover";
-import { captureItemSpec } from "@/system/curses/CurseTypes";
+import { captureItemSpec, wearSpec } from "@/system/curses/CurseTypes";
 import { setupById } from "@/system/setup/Setups";
 import { clubTime } from "@/modules/Strict";
 import type Authority from "@/modules/Authority";
@@ -1206,8 +1206,8 @@ export default class Bets extends ModuleInstance {
     }
 
     private putOn(piece: SetItem): boolean {
-        const item = InventoryWear(Player, piece.asset as AssetName, piece.group, piece.color ?? null, piece.difficulty ?? null,
-            this.me, piece.craft ?? null, false);
+        // Never with the lock of the craft: a password or an owner lock would keep everyone from taking it off
+        const item = wearSpec(piece, piece.group, piece.craft && { ...piece.craft, Lock: "" });
         if (!item) {
             warn(`The lost item ${piece.asset} cannot be worn on ${piece.group}`);
             return false;
@@ -1216,9 +1216,6 @@ export default class Bets extends ModuleInstance {
             item.Property = jsonClone(piece.property);
             // It came from somebody else
             ValidationSanitizeProperties(Player, item);
-        } else if (piece.craft) {
-            // Straight from the workshop: its type, lock and effects
-            InventoryCraft(Player, Player, piece.group, piece.craft, false);
         }
         this.dirty = true;
         return true;

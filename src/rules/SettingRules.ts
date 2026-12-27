@@ -60,14 +60,14 @@ function forcedSettingRule<T>(spec: ForcedSettingSpec<T>): RuleDefinition {
             {
                 type: "option",
                 name: "value",
-                label: "The setting is",
+                label: "Set to",
                 options: [...(spec.canKeep ? [KEEP_SETTING] : []), ...spec.choices.map((c) => c.label)],
                 default: spec.defaultChoice,
             },
             {
                 type: "checkbox",
                 name: "restore",
-                label: "Give them their own setting back when the rule ends",
+                label: "Restore their own setting when the rule ends",
                 default: true,
             },
         ],

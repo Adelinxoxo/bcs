@@ -370,6 +370,7 @@ export const ForcedPosition: RuleDefinition = {
 /** Orgasm control: edge, ruin, or no resisting - mirrors BCX's approach. */
 export const ControlOrgasms: RuleDefinition = {
     id: "body.controlOrgasms",
+    unbreakable: true,
     name: "Control orgasms",
     description: "What happens when the player is about to orgasm. Edged: they stay just below it. Ruined: it "
         + "starts, but they get nothing out of it. Unresistable: they cannot fight it off. Needs the "
@@ -433,6 +434,7 @@ export const ControlOrgasms: RuleDefinition = {
 /** The player cannot see their own arousal meter. */
 export const SecretOrgasms: RuleDefinition = {
     id: "body.secretOrgasms",
+    unbreakable: true,
     name: "Secret arousal meter",
     description: "The player cannot see their own arousal meter, so an orgasm comes as a surprise. Others see "
         + "it as before.",

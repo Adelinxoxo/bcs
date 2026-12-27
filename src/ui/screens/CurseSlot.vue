@@ -138,9 +138,9 @@ function removeCurse(): void {
             <button
                 class="rounded-lg bg-bg px-3 py-1.5 hover:bg-surface-hover"
                 style="border: 1px solid var(--bcs-border);"
-                title="Place, time and company"
+                title="When the curse is in effect: place, time and company"
                 @click="openConditions()"
-            >When it counts</button>
+            >Conditions</button>
             <span class="min-w-0 flex-1 truncate text-sm text-fg-dim">{{ describeConditions(slot.conditions) }}</span>
         </section>
 

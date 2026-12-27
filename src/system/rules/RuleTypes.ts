@@ -102,8 +102,15 @@ export interface RuleDefinition {
     announceAttempt?: string;
     /** Room announcement when a violation happens (rule not enforced); falls back to announceAttempt. */
     announceViolation?: string;
+    /** Works by itself, so nobody can break it: there is nothing to enforce, log or announce. */
+    unbreakable?: true;
     /** Called when the rule becomes active - install hooks via the context */
     load(ctx: RuleContext): void;
+}
+
+/** What the rule does, said about somebody. */
+export function describeRule(definition: Pick<RuleDefinition, "description">, name: string): string {
+    return definition.description.replace(/\b[Tt]he player\b/g, () => name);
 }
 
 import type { ConditionData } from "@/system/conditions/Conditions";

@@ -23,6 +23,7 @@ function stutter(text: string): string {
 /** Makes the player stutter when enforced. OOC text is exempt. */
 export const FalteringSpeech: RuleDefinition = {
     id: "speech.faltering",
+    unbreakable: true,
     name: "Enforce faltering speech",
     description: "Everything the player says comes out st-st-stuttering. What they write in (brackets) is not "
         + "touched.",

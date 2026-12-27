@@ -25,7 +25,8 @@ const COMMAND_TAG = "bcs";
 
 interface BCSCommand {
     name: string;
-    description: string;
+    /** Without one it is not on the list */
+    description?: string;
     handler: (args: string[]) => void;
 }
 
@@ -87,7 +88,7 @@ export default class TextCommands extends ModuleInstance {
                     return;
                 }
                 const lines = on.map((definition) =>
-                    `- ${EscapeHtml(definition.name)}${rules.peekRuleState(definition.id).enforce ? "" : " (only recorded)"}`);
+                    `- ${EscapeHtml(definition.name)}${rules.peekRuleState(definition.id).enforce ? "" : " (not enforced)"}`);
                 this.reply([`Your rules (${on.length} of ${rules.Definitions.length} on):`, ...lines].join("<br>"));
             },
         },
@@ -174,7 +175,7 @@ export default class TextCommands extends ModuleInstance {
             handler: (args: string[]) => {
                 const pet = this.ModuleManager.getModule<Pet>("pet");
                 if (!pet || !pet.Config.Active) {
-                    this.reply("The Pet module is off - switch it on in BCS under Settings, General.");
+                    this.reply("The Pet module is off - switch it on in BCS, under Settings.");
                     return;
                 }
                 if ((args[0] ?? "").toLowerCase() === "refill") {
@@ -213,7 +214,7 @@ export default class TextCommands extends ModuleInstance {
         },
         {
             name: "room",
-            description: "Go to a saved room template (room <name>; bare form lists them)",
+            description: "Go to a saved room (room [name]). Without a name it lists them",
             handler: (args) => {
                 const rooms = this.ModuleManager.getModule<RoomTemplates>("rooms");
                 if (rooms?.Config.Active !== true) {
@@ -224,7 +225,7 @@ export default class TextCommands extends ModuleInstance {
                 if (query === "") {
                     const names = rooms.Templates.map((t) => `- ${EscapeHtml(t.room.Name)}`);
                     this.reply(names.length === 0
-                        ? "No room templates saved - save one in BCS under Settings, Rooms."
+                        ? "No room templates saved - save one in BCS, under Rooms."
                         : ["Saved rooms (/bcs room <name> to go):", ...names].join("<br>"));
                     return;
                 }
@@ -273,12 +274,11 @@ export default class TextCommands extends ModuleInstance {
                 const collar = this.ModuleManager.getModule<Eternal>("eternal")?.Collar;
                 this.reply(collar
                     ? `You wear ${EscapeHtml(collar.ownerName)}'s eternal collar for ${lasted(collar.since, clubTime())}, since ${new Date(collar.since).toLocaleDateString()}.${collar.witness ? ` The witness was ${EscapeHtml(collar.witness)}.` : ""}`
-                    : "You wear no eternal collar. More in BCS under Settings, Eternal collar.");
+                    : "You wear no eternal collar. More in BCS, under Eternal collar.");
             },
         },
         {
             name: "reset",
-            description: "Factory reset: wipe ALL BCS data (rules, curses, roles, permissions, log)",
             handler: () => {
                 setTimeout(() => {
                     void this.ModuleManager.getModule<Strict>("strict")?.reset().then((text) => this.reply(text));
@@ -397,7 +397,7 @@ export default class TextCommands extends ModuleInstance {
     private showHelp(): void {
         this.reply([
             `${BCS_APP_NAME} v${BCS_VERSION} commands:`,
-            ...this.commands.map((c) => `- /bcs ${c.name} - ${c.description}`),
+            ...this.commands.filter((c) => c.description).map((c) => `- /bcs ${c.name} - ${c.description}`),
         ].join("<br>"));
     }
 

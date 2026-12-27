@@ -14,6 +14,7 @@ function parseReplacements(entries: string[]): [string, string][] {
 /** Replaces configured words in spoken text (e.g. "i:this doll"). OOC text is exempt. */
 export const WordReplace: RuleDefinition = {
     id: "speech.wordReplace",
+    unbreakable: true,
     name: "Replace spoken words",
     description: "Words are swapped in everything the player says. Write word:replacement, like i:this doll. "
         + "What they write in (brackets) is not touched.",

@@ -16,6 +16,9 @@ const emit = defineEmits<{
     pickMembers: [];
 }>();
 
+/** Lists and texts need the whole width, under their name. */
+const wide = computed(() => ["stringList", "text"].includes(props.setting.type) || (props.setting as { icons?: unknown }).icons !== undefined);
+
 const listDraft = ref("");
 
 const listEntries = computed(() => {
@@ -51,11 +54,11 @@ const memberCount = computed(() =>
 
 <template>
     <div
-        class="flex min-h-12 items-center gap-4 rounded-lg px-3 py-2 hover:bg-surface"
-        :class="{ 'opacity-50': disabled }"
+        class="flex min-h-12 gap-x-4 gap-y-1.5 rounded-lg px-3 py-2 hover:bg-surface"
+        :class="[wide ? 'flex-col' : 'items-center', { 'opacity-50': disabled }]"
     >
-        <div class="min-w-0 flex-1">
-            <span class="block">{{ setting.label }}</span>
+        <div class="min-w-0" :class="{ 'flex-1': !wide }">
+            <span class="block">{{ setting.label.replace(/:$/, "") }}</span>
             <small v-if="setting.hoverText" class="block text-fg-dim" style="font-size: 13px;">{{ setting.hoverText }}</small>
         </div>
 
@@ -73,7 +76,7 @@ const memberCount = computed(() =>
         >
 
         <!-- Option with icons: one image button per choice -->
-        <div v-else-if="setting.type === 'option' && setting.icons" class="flex shrink-0 gap-1.5">
+        <div v-else-if="setting.type === 'option' && setting.icons" class="flex flex-wrap gap-1.5">
             <button
                 v-for="(option, index) in setting.options"
                 :key="option"
@@ -103,7 +106,7 @@ const memberCount = computed(() =>
         <!-- Text -->
         <CommitInput
             v-else-if="setting.type === 'text'"
-            class="w-64 shrink-0"
+            class="w-full max-w-md"
             :maxlength="setting.maxChars ?? 256"
             :disabled="disabled"
             :value="String(value ?? '')"
@@ -111,7 +114,7 @@ const memberCount = computed(() =>
         />
 
         <!-- String list -->
-        <div v-else-if="setting.type === 'stringList'" class="flex max-w-md flex-wrap items-center justify-end gap-1.5">
+        <div v-else-if="setting.type === 'stringList'" class="flex flex-wrap items-center gap-1.5">
             <span
                 v-for="(entry, index) in listEntries"
                 :key="`${entry}-${index}`"

@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef } from "vue";
 import { useBcsVersion } from "@/ui/composables";
-import { LENGTHS, lengthText } from "@/system/bets/BetTypes";
+import { LENGTHS, lengthText, pickedName } from "@/system/bets/BetTypes";
 import type { SetItem, StakeKind } from "@/system/bets/BetTypes";
 import { RULE_PRESETS } from "@/system/rules/RulePresets";
+import { describeRule } from "@/system/rules/RuleTypes";
+import { MemberNumberToName } from "@/utils/Messaging";
 import { unfinished } from "@/system/rules/Unfinished";
 import ItemsEditor from "@/ui/screens/ItemsEditor.vue";
 import type Bets from "@/modules/Bets";
@@ -113,7 +115,7 @@ function done(): void {
         case "rule":
             emit("add", {
                 ...base, kind: "rules", rules: Object.fromEntries(chosen.value.map((id) => [id, {}])),
-                name: chosen.value.length === 1 ? nameOf(chosen.value[0]!).slice(0, 60) : `${nameOf(chosen.value[0]!).slice(0, 40)} and more`,
+                name: pickedName(chosen.value.map(nameOf)),
             });
             break;
         case "preset": {
@@ -126,7 +128,7 @@ function done(): void {
             break;
         case "set": {
             const { items, cursed } = sets.value[set.value] ?? picked.value;
-            const name = sets.value[set.value]?.name ?? (items.length === 1 ? items[0]!.name.slice(0, 60) : `${items[0]!.name.slice(0, 40)} and more`);
+            const name = sets.value[set.value]?.name ?? pickedName(items.map((item) => item.name));
             emit("add", { ...base, kind: "set", name, items, cursed, hidden: hidden.value });
             break;
         }
@@ -164,7 +166,7 @@ function done(): void {
             </div>
             <input v-model="search" type="text" placeholder="Find a rule" aria-label="Find a rule">
             <div class="flex max-h-52 flex-col overflow-y-auto">
-                <button v-for="d in found" :key="d.id" class="rounded px-2 py-1 text-left hover:bg-surface-hover" :title="d.description" @click="chosen = [...chosen, d.id]">{{ d.name }}</button>
+                <button v-for="d in found" :key="d.id" class="rounded px-2 py-1 text-left hover:bg-surface-hover" :title="describeRule(d, MemberNumberToName(who))" @click="chosen = [...chosen, d.id]">{{ d.name }}</button>
             </div>
             <p v-if="locked > 0" class="text-sm text-fg-dim">{{ locked === 1 ? "One rule is" : `${locked} rules are` }} not in this list, because only {{ mine ? "your" : "their" }} owner may change {{ locked === 1 ? "it" : "them" }}.</p>
         </template>

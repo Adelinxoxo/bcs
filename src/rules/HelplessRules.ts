@@ -111,6 +111,7 @@ const KEPT_BUTTONS: ReadonlySet<string> = new Set(["Profile"]);
 
 export const ForbidRoomButtons: RuleDefinition = {
     id: "control.roomButtons",
+    unbreakable: true,
     name: "Forbid using room buttons",
     description: "The buttons above the chat room disappear (leave, kneel, wardrobe, room settings and so on). "
         + "Only the player's own profile stays.",
@@ -183,6 +184,7 @@ const STRUGGLE_ATTEMPTS = /^(ChatRoomStruggle(Start|GiveUp|Interrupt)|ActionInte
 
 export const Unheard: RuleDefinition = {
     id: UNHEARD,
+    unbreakable: true,
     name: "Nobody notices their attempts",
     description: "Trying to talk, emote, use OOC, struggle or anything else a rule stops tells the room nothing. "
         + "Resetting BCS is still told, and so is everything that succeeds.",

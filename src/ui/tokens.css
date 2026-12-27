@@ -168,3 +168,29 @@ textarea::placeholder {
 .bcs-coin { animation: bcs-coin 0.4s linear infinite; }
 @keyframes bcs-coin { 50% { transform: translateY(-18px) scaleX(0.08); } }
 @media (prefers-reduced-motion: reduce) { .bcs-coin { animation: none; } }
+
+/* The boxes on the first page: quiet, and lit when something in them is on */
+.bcs-box {
+    border: 1px solid var(--bcs-border);
+    background: var(--bcs-surface);
+}
+.bcs-box > svg { color: color-mix(in srgb, var(--bcs-accent-fg) 70%, var(--bcs-text)); }
+.bcs-box:hover, .bcs-box:focus-visible {
+    background: var(--bcs-surface-hover);
+    border-color: var(--bcs-accent-hover);
+}
+.bcs-status { font-size: 13px; color: var(--bcs-text-dim); }
+.bcs-lit-on {
+    border-color: var(--bcs-accent-hover);
+    background: linear-gradient(100deg, color-mix(in srgb, var(--bcs-accent) 30%, var(--bcs-surface)), color-mix(in srgb, var(--bcs-accent-hover) 16%, var(--bcs-surface)));
+}
+.bcs-lit-on > svg, .bcs-lit-on .bcs-status { color: var(--bcs-text); }
+.bcs-lit-gold {
+    border-color: var(--bcs-owner);
+    background: color-mix(in srgb, var(--bcs-owner) 14%, var(--bcs-surface));
+}
+.bcs-lit-gold > svg, .bcs-lit-gold .bcs-status { color: var(--bcs-owner); }
+
+/* A page is as long as it is; one that says h-full fills the window and scrolls inside */
+.bcs-page { flex: none; padding-bottom: 20px; }
+.bcs-page:has(> .h-full) { flex: 1 1 0; min-height: 0; padding-bottom: 12px; }

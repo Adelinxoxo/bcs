@@ -15,6 +15,8 @@ export interface RulePreset {
     /** Built-in id, or "own" for one somebody saved */
     id: string;
     name: string;
+    /** The preset in a few words, for its button */
+    tagline: string;
     description: string;
     rules: PresetRules;
 }
@@ -100,6 +102,44 @@ const RELATIONS: PresetRules = {
     "protect.whitelist": {},
 };
 
+/** What a pet can say. Repeats and long ones count too: "Woof woof", "Meooow". */
+const PET_SOUNDS = ["Woof", "Arf", "Bark", "Ruff", "Yip", "Awoo", "Grr", "Whine", "Whimper", "Meow", "Mew", "Mrow", "Nya", "Purr", "Hiss",
+    "Oink", "Moo", "Neigh", "Baa", "Squeak", "Chirp"];
+
+/** Paws: nothing that takes fingers, on themselves or on others. */
+const PET: PresetRules = {
+    ...HELPLESS,
+    "speech.restrainedSpeech": { phrases: PET_SOUNDS },
+    "body.forcedPosition": { fullPose: "All fours" },
+    "items.tyingOthers": { onlyDominants: false },
+    "items.freeingOthers": { allowEasy: false },
+    "items.wardrobeOthers": {},
+    "locks.remotesOthers": {},
+    "locks.keysOthers": {},
+    "locks.pickOthers": {},
+    "locks.lockOthers": {},
+    "other.summon": {},
+    "settings.leashedRoomChange": { value: "Dragging allowed" },
+};
+
+const MANNERS: PresetRules = {
+    "speech.mandatoryWords": {
+        words: ["Miss", "Mistress", "Ma'am", "Lady", "Goddess", "Sir", "Master", "Lord", "Owner", "please", "thank you", "sorry"],
+        includeWhispers: false,
+    },
+    "speech.forbidShouting": {},
+    "social.greetRoom": {},
+    "social.farewell": {},
+    "items.tyingOthers": { onlyDominants: true },
+    "items.freeingSelf": { allowEasy: true },
+    "locks.keysSelf": {},
+    "locks.pickSelf": {},
+    "rooms.maidRescue": {},
+    "rooms.clubSlave": {},
+    "settings.relogKeepsRestraints": { value: "Restraints kept" },
+    "settings.leashedRoomChange": { value: "Dragging allowed" },
+};
+
 const COMPLETE: PresetRules = {
     ...DOLL,
     ...RELATIONS,
@@ -114,18 +154,12 @@ const COMPLETE: PresetRules = {
     "protect.hardcore": {},
 };
 
+/** From the mildest to the harshest. */
 export const RULE_PRESETS: readonly RulePreset[] = [
-    {
-        id: "doll",
-        name: "Doll",
-        description: "A toy that was put down. No talking, no OOC, no emotes, whispers or beeps, no touching anyone, "
-            + "and pose and face stay as they are. All that is left are activities on their own body: a wiggle, a "
-            + "whimper, a moan. Kept on the edge. Turns the game's safeword off.",
-        rules: DOLL,
-    },
     {
         id: "immersive",
         name: "Immersive",
+        tagline: "Restraints are real",
         description: "Play as normal, but restraints are real. No OOC while gagged, no wardrobe while restrained (a "
             + "collar alone is fine), heavy sensory deprivation, no maid to the rescue, and nothing falls off in a relog.",
         rules: {
@@ -140,8 +174,18 @@ export const RULE_PRESETS: readonly RulePreset[] = [
         },
     },
     {
+        id: "manners",
+        name: "Good manners",
+        tagline: "Polite and well-behaved",
+        description: "Free to talk, but properly. Every sentence needs a word like Miss, Sir, please or thank you, and there is "
+            + "no shouting. Says hello and goodbye, never ties up anyone more dominant, and stays in the restraints "
+            + "they are put in.",
+        rules: MANNERS,
+    },
+    {
         id: "owned",
         name: "Owner's property",
+        tagline: "Free to play, but owned",
         description: "Free to talk and play, but clearly someone's. Comes when summoned, can be leashed along, keeps "
             + "their hands off their own restraints, clothes, name, profile and relationships, and only gets to the edge.",
         rules: {
@@ -156,8 +200,27 @@ export const RULE_PRESETS: readonly RulePreset[] = [
         },
     },
     {
+        id: "pet",
+        name: "Pet",
+        tagline: "On all fours, no words",
+        description: "Paws instead of hands. Stays on all fours and can only make animal sounds, like woof, meow or purr. "
+            + "Cannot use items, keys or remotes on anyone, or change any clothes. Emotes, activities and OOC in "
+            + "(brackets) still work, and they come when summoned.",
+        rules: PET,
+    },
+    {
+        id: "doll",
+        name: "Doll",
+        tagline: "Silent and still",
+        description: "A toy that was put down. No talking, no OOC, no emotes, whispers or beeps, no touching anyone, "
+            + "and pose and face stay as they are. All that is left are activities on their own body: a wiggle, a "
+            + "whimper, a moan. Kept on the edge. Turns the game's safeword off.",
+        rules: DOLL,
+    },
+    {
         id: "complete",
         name: "Complete Submission",
+        tagline: "Silent, blind and helpless",
         description: "No mercy. Silent, deaf, blind and helpless, with every relationship sealed. They can't speak, move, "
             + "touch anyone, play with themselves or leave. Only their owner can still be reached. Turns the game's safeword off.",
         rules: COMPLETE,
@@ -165,6 +228,7 @@ export const RULE_PRESETS: readonly RulePreset[] = [
     {
         id: "unheard",
         name: "Unheard",
+        tagline: "And nobody notices",
         description: "Complete Submission, and nobody notices. Every attempt to talk, emote, use OOC or struggle stays "
             + "between them and the rules, so no one comes to help. Only cheating, like resetting BCS, is told to the room. "
             + "Turns the game's safeword off.",
@@ -176,6 +240,11 @@ export const OWN_PRESET = "own";
 export const MAX_OWN_PRESETS = 20;
 const MAX_NAME = 40;
 const MAX_RULES = 150;
+
+const ruleCount = (rules: PresetRules): string => {
+    const count = Object.keys(rules).length;
+    return `${count} rule${count === 1 ? "" : "s"}`;
+};
 
 export function cleanPresetName(raw: unknown): string {
     // eslint-disable-next-line no-control-regex
@@ -203,7 +272,7 @@ export function resolvePreset(raw: unknown, knows: (ruleId: string) => boolean):
     }
     return Object.keys(rules).length === 0
         ? null
-        : { id: OWN_PRESET, name: cleanPresetName(data.name), description: "", rules };
+        : { id: OWN_PRESET, name: cleanPresetName(data.name), tagline: ruleCount(rules), description: "", rules };
 }
 
 /** The form a preset is stored and sent in. */
@@ -235,5 +304,5 @@ export function snapshotPreset(
                 .map((setting) => [setting.name, current.settings[setting.name]])))) as Record<string, unknown>;
         }
     }
-    return { id: OWN_PRESET, name: cleanPresetName(name), description: "", rules };
+    return { id: OWN_PRESET, name: cleanPresetName(name), tagline: ruleCount(rules), description: "", rules };
 }

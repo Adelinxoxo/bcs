@@ -216,7 +216,7 @@ const SECONDARY = "rounded-lg bg-surface px-4 py-2 hover:bg-surface-hover";
                 <span class="flex min-w-0 flex-1 flex-col gap-1">
                     <span class="font-semibold">Ask me before someone puts a preset on me</span>
                     <span class="text-sm text-fg-dim">
-                        Also when they switch on many rules at once. Your owner never has to ask. You can change this later under Settings, General.
+                        Also when they switch on many rules at once. Your owner never has to ask. You can change this later in Settings.
                     </span>
                 </span>
                 <input v-model="askFirst" type="checkbox">

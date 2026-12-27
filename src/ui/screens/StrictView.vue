@@ -51,6 +51,7 @@ const RULES = local
     ? [
         "You can look, but not change anything in your BCS. Others can, as before.",
         "It lasts at least 7 days. If your owner switched it on, only they end it.",
+        "Your owner can switch it on without asking. Anyone else has to ask you first, every time.",
         "A full reset takes 7 days instead of 24 hours.",
         "If your owner is not seen for 30 days, they no longer hold you in it.",
     ]
@@ -61,11 +62,9 @@ const RULES = local
         "Unless you own them, they are asked first. Every time.",
     ];
 
-async function start(): Promise<void> {
-    if (await modalConfirm(`Switch strict mode on for yourself?\n\n${strict.question()}`)) {
-        strict.startMyself();
-        touch();
-    }
+async function flip(): Promise<void> {
+    await strict.flipMyself();
+    touch();
 }
 async function forGood(): Promise<void> {
     if (await modalConfirm("Make your strict mode permanent?\n\nYou can never end it yourself then. "
@@ -73,10 +72,6 @@ async function forGood(): Promise<void> {
         strict.makePermanentMyself();
         touch();
     }
-}
-function end(): void {
-    strict.endMyself();
-    touch();
 }
 function send(action: StrictCommand): void {
     if (character) {
@@ -132,8 +127,8 @@ const RED = "background: rgba(224,82,82,0.12); border: 1px solid #e05252; color:
                 <li v-for="rule in RULES" :key="rule">{{ rule }}</li>
             </ul>
             <div v-if="local" class="flex flex-wrap gap-3">
-                <button v-if="!state" :class="BUTTON" :style="BORDER" :disabled="strict.startRefusal() !== null" @click="start()">Switch strict mode on</button>
-                <button v-if="state" :class="BUTTON" :style="BORDER" :disabled="strict.endRefusal() !== null" @click="end()">End strict mode</button>
+                <button v-if="!state" :class="BUTTON" :style="BORDER" :disabled="strict.startRefusal() !== null" @click="flip()">Switch strict mode on</button>
+                <button v-if="state" :class="BUTTON" :style="BORDER" :disabled="strict.endRefusal() !== null" @click="flip()">End strict mode</button>
                 <button v-if="state && !state.permanent && !byOwner" :class="BUTTON" :style="BORDER" @click="forGood()">Make it permanent</button>
             </div>
             <div v-else class="flex flex-wrap gap-3">

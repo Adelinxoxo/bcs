@@ -4,6 +4,7 @@ import { DAY, HOUR, duration } from "@/utils/Duration";
 import { OWNER_ABSENT, RESET_OPEN, RESET_WAIT } from "@/modules/Strict";
 import type { StrictCommand } from "@/modules/Strict";
 import type { SetupPlan } from "@/system/setup/Setups";
+import { answeringDocument } from "./dom";
 import { ME, OWNER, STRANGER, TALK, authority, command, core, eternal, g, openToAll, parent, person, rules, strict } from "./world";
 
 const later = (ms: number): void => { g.CurrentTime = (g.CurrentTime as number) + ms; };
@@ -176,4 +177,23 @@ test("times read well and never promise too little", () => {
     assert.equal(duration(7 * DAY), "7 days");
     assert.equal(duration(HOUR + 1), "2 hours");
     assert.equal(duration(1), "1 minute");
+});
+
+test("the player's own switch asks before it goes on, and says why it does not go off", async () => {
+    core.Data.firstRun = false;
+    const said: string[] = [];
+    // Collects what is asked and answers with yes
+    const page = answeringDocument() as { body: { appendChild(node: { textContent: string }): unknown } };
+    const show = page.body.appendChild;
+    page.body.appendChild = (node) => { said.push(node.textContent); return show.call(page.body, node); };
+    g.document = page;
+    await strict.flipMyself();
+    assert.notEqual(strict.State, null);
+    assert.match(said.join(), /at least 7 days/);
+    await strict.flipMyself();
+    assert.notEqual(strict.State, null, "not before the 7 days are over");
+    assert.match(said.join(), /stays on.*7 days/s);
+    later(7 * DAY);
+    await strict.flipMyself();
+    assert.equal(strict.State, null);
 });

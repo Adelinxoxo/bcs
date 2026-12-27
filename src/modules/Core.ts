@@ -18,7 +18,7 @@ import { planPermissions, setupById } from "@/system/setup/Setups";
 import { MAX_OWN_PRESETS, presetPayload } from "@/system/rules/RulePresets";
 import type { ActivePreset, RulePreset } from "@/system/rules/RulePresets";
 import type { SetupId, SetupPlan } from "@/system/setup/Setups";
-import { modalAsk } from "@/gui/Modal";
+import { modalAsk, modalConfirm, modalInfo } from "@/gui/Modal";
 import type Authority from "@/modules/Authority";
 import type Logging from "@/modules/Logging";
 import type Strict from "@/modules/Strict";
@@ -63,7 +63,7 @@ export default class Core extends ModuleInstance {
         HoverText: "General BCS settings: notifications and core behavior.",
         PublicData: false,
         Reference: "core",
-        MenuString: "General",
+        MenuString: "Settings",
     };
 
     override get Defaults(): Record<string, unknown> {
@@ -318,6 +318,30 @@ export default class Core extends ModuleInstance {
         }
     }
 
+    /** The one switch for hardcore mode: both options at once. */
+    get Hardcore(): boolean {
+        return HARDCORE_SETTINGS.some((name) => this.getSetting<boolean>(name) === true);
+    }
+
+    async flipHardcore(): Promise<void> {
+        if (this.hardcoreRuleForced()) {
+            const rules = this.ModuleManager.getModule<Rules>("rules");
+            await modalInfo(`Hardcore mode stays on. ${rules?.reasonFor(HARDCORE_RULE) ?? "A rule keeps it on."}`);
+            return;
+        }
+        const on = !this.Hardcore;
+        if (on && !await modalConfirm("Switch hardcore mode on?\n\nWhile your hands are bound, you cannot open your BCS.\n"
+            + "People whose own hands are bound cannot change anything in it either. Your owner always can.\n\n"
+            + "You can switch it off again when your hands are free.")) {
+            return;
+        }
+        this.setSetting("hardcoreSelf", on);
+        // Who is in charge keeps their way in
+        if (!this.isHeld()) {
+            this.setSetting("hardcoreOthers", on);
+        }
+    }
+
     /** Hardcore option 1: the player's own BCS is off-limits right now. */
     hardcoreSelfBlocked(): boolean {
         return this.getSetting<boolean>("hardcoreSelf") === true && !Player.CanInteract();
@@ -326,9 +350,8 @@ export default class Core extends ModuleInstance {
     /** What to say when the player's own BCS stays closed: why, and until when. */
     hardcoreExplanation(): string {
         const rules = this.ModuleManager.getModule<Rules>("rules");
-        return "Your hands are bound, and in hardcore mode your BCS stays closed until they are free. "
-            + (this.hardcoreRuleForced() && rules ? `A rule does that: ${rules.reasonFor(HARDCORE_RULE)}`
-                : "You can switch that off in the Settings once your hands are free.");
+        return "Your hands are bound, and in hardcore mode your BCS stays closed until they are free."
+            + (this.hardcoreRuleForced() && rules ? ` A rule does that: ${rules.reasonFor(HARDCORE_RULE)}` : "");
     }
 
     /**

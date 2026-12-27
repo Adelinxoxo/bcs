@@ -29,6 +29,7 @@ import EternalView from "@/ui/screens/EternalView.vue";
 import ExportImport from "@/ui/screens/ExportImport.vue";
 import GrantScope from "@/ui/screens/GrantScope.vue";
 import HelpPage from "@/ui/screens/HelpPage.vue";
+import HomePage from "@/ui/screens/HomePage.vue";
 import ItemsEditor from "@/ui/screens/ItemsEditor.vue";
 import LogView from "@/ui/screens/LogView.vue";
 import Migration from "@/ui/screens/Migration.vue";
@@ -40,7 +41,6 @@ import RoomsView from "@/ui/screens/RoomsView.vue";
 import RuleConfig from "@/ui/screens/RuleConfig.vue";
 import RulePresets from "@/ui/screens/RulePresets.vue";
 import RulesPage from "@/ui/screens/RulesPage.vue";
-import SettingsPage from "@/ui/screens/SettingsPage.vue";
 import Setup from "@/ui/screens/Setup.vue";
 import SlotGrid from "@/ui/screens/SlotGrid.vue";
 import StatsView from "@/ui/screens/StatsView.vue";
@@ -80,6 +80,7 @@ const SCREENS: Record<string, [Component, Record<string, unknown>][]> = {
     ExportImport: [[ExportImport, {}]],
     GrantScope: [[GrantScope, { roleId: "custom1", permissionId: "rules.edit", items: [{ id: "a", label: "A" }] }]],
     HelpPage: TWICE(HelpPage),
+    HomePage: TWICE(HomePage),
     ItemsEditor: [[ItemsEditor, { items: [] }]],
     LogView: TWICE(LogView),
     Migration: [[Migration, {}]],
@@ -91,7 +92,6 @@ const SCREENS: Record<string, [Component, Record<string, unknown>][]> = {
     RuleConfig: [],
     RulePresets: TWICE(RulePresets),
     RulesPage: TWICE(RulesPage),
-    SettingsPage: TWICE(SettingsPage),
     Setup: [[Setup, {}]],
     SlotGrid: [[SlotGrid, { note: "", slotState: () => ({ disabled: false, hover: "" }), pick: () => {} }]],
     StatsView: TWICE(StatsView),
@@ -314,7 +314,7 @@ for (const [side, who, place] of [["you", ME, 0], ["they", STRANGER, 1]] as cons
         await press(page, "Put it on the table");
         assert.equal(onTable().who, who);
         assert.deepEqual(itemsOf(onTable()).sort(), ["Gag", "Rope", "Tape"]);
-        assert.match(page.textContent, /The Rope and more/);
+        assert.match(page.textContent, /"The Rope", "The Tape" and "My gag", for/);
     });
 
     test(`every other stake can be picked for when ${side} lose`, async () => {

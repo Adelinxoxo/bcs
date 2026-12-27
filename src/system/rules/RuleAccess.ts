@@ -97,7 +97,7 @@ export class LocalRuleAccess implements RuleAccess {
         const before = this.state(id).enforce;
         this.rules.setRuleEnforce(id, value);
         if (this.state(id).enforce !== before) {
-            this.rules.recordOwnChange(`You ${value ? "made" : "stopped making"} "${this.name(id)}" block things`);
+            this.rules.recordOwnChange(`You switched "Enforced" ${value ? "on" : "off"} for "${this.name(id)}"`);
         }
     }
 
@@ -338,9 +338,28 @@ export class RemoteRuleAccess implements RuleAccess {
         return preset && Object.keys(preset.rules).some((id) => this.state(id).active) ? preset : null;
     }
 
-    /** Sent at once and not shown until their client answers: a preset touches too much to guess the outcome. */
+    /** Switches one rule on or off at once, past the edits that are still waiting. */
+    switchNow(id: string, on: boolean): void {
+        const edits: PendingRuleEdit[] = [
+            ...(on ? [{ action: "setEnforce", rule: id, value: true }] : []),
+            { action: "setActive", rule: id, value: on },
+        ];
+        edits.forEach((edit) => this.applyToMirror(edit));
+        SendBCSMessage({ message: "RuleCommandBatch", commands: edits }, this.character.MemberNumber);
+    }
+
+    /**
+     * Sent at once and not shown until their client answers: a preset touches too much to guess the outcome.
+     * The same preset again undoes all changes; with another one, unsent changes to other rules go on waiting.
+     */
     applyPreset(preset: RulePreset | null): void {
+        const old = this.preset();
+        const left = preset !== null && old?.id === preset.id && old.name === preset.name ? []
+            : this.pending.filter((edit) => !old?.rules[edit.rule] && !preset?.rules[edit.rule]);
         this.discard();
+        if (left.length > 0) {
+            pendingRuleEdits.set(this.character.MemberNumber, left);
+        }
         this.send("applyPreset", "", undefined, preset === null ? null : presetPayload(preset));
     }
 

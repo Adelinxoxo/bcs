@@ -5,6 +5,7 @@ import { useBcsVersion, useNow } from "@/ui/composables";
 import SettingRow from "@/ui/components/SettingRow.vue";
 import Conditions from "@/ui/screens/Conditions.vue";
 import { PICKER_KEY } from "@/ui/picker";
+import { describeRule } from "@/system/rules/RuleTypes";
 import { unfinished } from "@/system/rules/Unfinished";
 import { LocalRuleAccess, RemoteRuleAccess } from "@/system/rules/RuleAccess";
 import { bcsCharacter } from "@/ui/composables";
@@ -76,17 +77,62 @@ const locked = computed(() => collarLocked.value || betHeld.value);
 
 interface Toggle {
     label: string;
+    note: string;
     value: boolean;
     lockable: boolean;
     set: (v: boolean) => void;
 }
 
-const toggles = computed<Toggle[]>(() => [
-    { label: "On", value: state.value.active, lockable: true, set: (v) => access.setActive(props.ruleId, v) },
-    { label: "Really stop them (off: only record it)", value: state.value.enforce, lockable: true, set: (v) => access.setEnforce(props.ruleId, v) },
-    { label: "Write it in the log", value: state.value.log, lockable: false, set: (v) => access.setLog(props.ruleId, v) },
-    { label: "Tell the room when they try", value: state.value.announce, lockable: false, set: (v) => access.setAnnounce(props.ruleId, v) },
-]);
+const person = character?.Nickname ?? (Player.Nickname || Player.Name);
+const you = local ? "you" : "them";
+const they = local ? "you" : "they";
+const announced = definition?.announceAttempt !== undefined || definition?.announceViolation !== undefined;
+
+/** The words BCX and BC+ use as well, each with what it does. A rule that works by itself only has the first one. */
+const toggles = computed<Toggle[]>(() => {
+    const { active, enforce, log, announce } = state.value;
+    const result: Toggle[] = [{
+        label: "Active",
+        note: active ? "The rule is on" : "The rule is off",
+        value: active,
+        lockable: true,
+        set: (v) => {
+            if (v && definition?.unbreakable) {
+                access.setEnforce(props.ruleId, true);
+            }
+            access.setActive(props.ruleId, v);
+        },
+    }];
+    if (!definition?.unbreakable || !enforce) {
+        result.push({
+            label: "Enforced",
+            note: definition?.unbreakable ? "Off, this rule does nothing"
+                : enforce ? `It really stops ${you}` : `Not enforced: ${they} can still break it`,
+            value: enforce,
+            lockable: true,
+            set: (v) => access.setEnforce(props.ruleId, v),
+        });
+    }
+    if (!definition?.unbreakable) {
+        result.push({
+            label: "Logged",
+            note: `Breaking it, or trying to, goes in ${local ? "your" : "their"} log`,
+            value: log,
+            lockable: false,
+            set: (v) => access.setLog(props.ruleId, v),
+        });
+    }
+    if (!definition?.unbreakable && announced) {
+        result.push({
+            label: "Announced",
+            note: `The room is told when ${they} break it or try to`,
+            value: announce,
+            lockable: false,
+            set: (v) => access.setAnnounce(props.ruleId, v),
+        });
+    }
+    return result;
+});
 
 function flipOwnerLock(): void {
     access.setOwnerLock(props.ruleId, !ownerLocked.value);
@@ -115,7 +161,7 @@ const usesGlobal = computed(() => state.value.useGlobal === true);
 const conditionsSummary = computed(() => {
     version.value;
     if (usesGlobal.value) {
-        return `Global: ${describeConditions(access.globalConditions())}`;
+        return describeConditions(access.globalConditions());
     }
     return describeConditions(state.value.conditions);
 });
@@ -161,7 +207,7 @@ function openConditions(): void {
     if (usesGlobal.value) {
         nav.push({
             component: Conditions,
-            title: "When the rules apply",
+            title: "Global conditions",
             props: {
                 removeLabel: "Switch off",
                 hideTimer: true,
@@ -215,7 +261,7 @@ function pickMembers(setting: AnySetting): void {
 <template>
     <p v-if="dead" class="text-fg-dim">They are no longer in this room.</p>
     <div v-else-if="definition" class="flex max-w-3xl flex-col gap-4">
-        <p class="text-sm text-fg-dim">{{ definition.description }}</p>
+        <p class="text-sm text-fg-dim">{{ describeRule(definition, person) }}</p>
 
         <div v-if="pendingCount > 0 && !beside" class="flex items-center gap-3 rounded-lg bg-surface px-3 py-2" style="border: 1px solid var(--bcs-border);">
             <span class="min-w-0 flex-1 text-sm font-semibold" style="color: #d09030;">{{ pendingCount }} unsaved change{{ pendingCount === 1 ? "" : "s" }}</span>
@@ -236,7 +282,7 @@ function pickMembers(setting: AnySetting): void {
             Held by an eternal collar. It is always on until the owner releases them in the game.
         </p>
         <p v-else-if="betHeld" class="rounded-lg px-3 py-2 text-sm" style="background: rgba(169,127,224,0.12); color: #a97fe0;">
-            You lost this rule in a bet. It counts everywhere and always until that is over.
+            You lost this rule in a bet. It is always in effect until that is over.
         </p>
         <p v-else-if="bcxStatus === 'inEffect'" class="rounded-lg px-3 py-2 text-sm" style="background: rgba(218,165,32,0.12); color: #daa520;">
             {{ state.active
@@ -244,22 +290,55 @@ function pickMembers(setting: AnySetting): void {
                 : "BCX has this rule on already." }}
         </p>
         <p v-else-if="bcxStatus === 'active'" class="rounded-lg px-3 py-2 text-sm" style="background: rgba(176,160,104,0.12); color: #b0a068;">
-            BCX has this rule on, but it does not count there right now.
+            BCX has this rule on, but it is not in effect there right now.
         </p>
         <p v-else-if="bcxStatus === 'both'" class="rounded-lg px-3 py-2 text-sm" style="background: rgba(176,160,104,0.12); color: #b0a068;">
-            BCX has this rule on too. Both count.
+            BCX has this rule on too. Both are in effect.
         </p>
 
         <p v-if="ownerLocked && !isOwner" class="rounded-lg px-3 py-2 text-sm" style="background: rgba(218,165,32,0.12); color: #daa520;">
-            Locked by {{ local ? "your" : "their" }} owner - only they can change this rule.
+            Owner only: nobody but {{ local ? "your" : "their" }} owner can change this rule.
         </p>
 
-        <!-- Custom settings -->
+        <!-- Active, enforced, logged, announced -->
+        <section class="grid grid-cols-2 gap-2">
+            <label
+                v-for="toggle in toggles"
+                :key="toggle.label"
+                class="bcs-box flex cursor-pointer flex-col gap-0.5 rounded-lg px-3 py-2"
+                :class="[toggle.value && toggle.label === 'Active' ? 'bcs-lit-on' : '', { 'opacity-50': !canEdit || (toggle.lockable && locked), 'col-span-2': toggles.length === 1 }]"
+            >
+                <span class="flex items-center justify-between gap-2">
+                    <span class="font-semibold">{{ toggle.label }}</span>
+                    <input
+                        type="checkbox"
+                        role="switch"
+                        :checked="toggle.value"
+                        :disabled="!canEdit || (toggle.lockable && locked)"
+                        @change="flip(toggle)"
+                    >
+                </span>
+                <small class="text-fg-dim" style="font-size: 13px; line-height: 1.35;">{{ toggle.note }}</small>
+            </label>
+        </section>
+        <label v-if="isOwner" class="-mt-2 flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2" style="border: 1px solid var(--bcs-owner);">
+            <span class="min-w-0 flex-1">
+                <span class="block font-semibold" style="color: var(--bcs-owner);">Owner only</span>
+                <small class="block text-fg-dim" style="font-size: 13px;">Nobody but you can change this rule</small>
+            </span>
+            <input type="checkbox" role="switch" :checked="ownerLocked" @change="flipOwnerLock()">
+        </label>
+        <p v-if="state.active && state.addedBy" class="-mt-2 px-1 text-sm text-fg-dim">
+            Set by {{ state.addedBy.name }} (#{{ state.addedBy.member }})
+        </p>
+
+        <!-- The rule's own options -->
         <section v-if="definition.settings && definition.settings.length > 0" class="flex flex-col gap-1">
-            <h3 class="px-3 text-lg font-semibold">Settings</h3>
+            <h3 class="text-base font-semibold">Options</h3>
             <SettingRow
                 v-for="setting in definition.settings"
                 :key="setting.name"
+                class="px-1!"
                 :setting="setting"
                 :value="settingValue(setting)"
                 :disabled="!settingActive(setting)"
@@ -268,73 +347,42 @@ function pickMembers(setting: AnySetting): void {
             />
         </section>
 
-        <!-- Toggles -->
-        <section class="flex flex-col gap-1">
-            <label v-if="isOwner" class="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 hover:bg-surface">
-                <input
-                    type="checkbox"
-                    class="h-5 w-5"
-                    style="accent-color: var(--bcs-accent);"
-                    :checked="ownerLocked"
-                    @change="flipOwnerLock()"
-                >
-                <span>Only I can change this rule</span>
+        <!-- When it counts -->
+        <section class="flex flex-col gap-3" :class="{ 'opacity-50': !canEdit || locked }">
+            <h3 class="text-base font-semibold">When it is in effect</h3>
+            <label v-if="state.active" class="flex flex-wrap items-center gap-3 px-1">
+                <span class="min-w-0 flex-1">
+                    <span class="block">Timer</span>
+                    <small class="block text-fg-dim" style="font-size: 13px;">Switches the rule off by itself</small>
+                </span>
+                <select :disabled="!canEdit || locked" @change="setTimer($event)">
+                    <option value="">{{ timerLeft === null ? "No timer" : `${formatDuration(timerLeft)} left` }}</option>
+                    <option v-if="timerLeft !== null" value="0">No timer</option>
+                    <option v-for="time in TIMES" :key="time.ms" :value="time.ms">{{ time.label }}</option>
+                </select>
             </label>
-            <label
-                v-for="toggle in toggles"
-                :key="toggle.label"
-                class="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 hover:bg-surface"
-                :class="{ 'opacity-50': !canEdit || (toggle.lockable && locked) }"
-            >
+            <label class="flex cursor-pointer items-center gap-3 px-1">
+                <span class="min-w-0 flex-1">
+                    <span class="block">Use global conditions</span>
+                    <small class="block text-fg-dim" style="font-size: 13px;">One set of conditions for all rules. Off, this rule has its own.</small>
+                </span>
                 <input
                     type="checkbox"
-                    class="h-5 w-5"
-                    style="accent-color: var(--bcs-accent);"
-                    :checked="toggle.value"
-                    :disabled="!canEdit || (toggle.lockable && locked)"
-                    @change="flip(toggle)"
-                >
-                <span>{{ toggle.label }}</span>
-            </label>
-            <p v-if="state.active && state.addedBy" class="px-3 text-sm text-fg-dim">
-                Set by {{ state.addedBy.name }} (#{{ state.addedBy.member }})
-            </p>
-        </section>
-
-        <!-- Timer -->
-        <label v-if="state.active" class="flex flex-wrap items-center gap-3 px-3" :class="{ 'opacity-50': !canEdit || locked }">
-            <span class="min-w-0 flex-1">Switch off by itself</span>
-            <select :disabled="!canEdit || locked" @change="setTimer($event)">
-                <option value="">{{ timerLeft === null ? "Never" : `In ${formatDuration(timerLeft)}` }}</option>
-                <option v-if="timerLeft !== null" value="0">Never</option>
-                <option v-for="time in TIMES" :key="time.ms" :value="time.ms">After {{ time.label }}</option>
-            </select>
-        </label>
-
-        <!-- Conditions -->
-        <section class="flex flex-col gap-2 rounded-lg bg-surface p-3" style="border: 1px solid var(--bcs-border);">
-            <label class="flex cursor-pointer items-center gap-3" :class="{ 'opacity-50': !canEdit || locked }">
-                <input
-                    type="checkbox"
-                    class="h-5 w-5"
-                    style="accent-color: var(--bcs-accent);"
+                    role="switch"
                     :checked="usesGlobal"
                     :disabled="!canEdit || locked"
                     @change="toggleUseGlobal()"
                 >
-                <span>Same times and places as the other rules</span>
             </label>
-            <div class="flex items-center gap-3">
+            <div class="flex items-center gap-3 px-1">
+                <span class="min-w-0 flex-1 text-sm text-fg-dim">{{ conditionsSummary }}</span>
                 <button
-                    class="rounded-lg bg-bg px-3 py-1.5 hover:bg-surface-hover disabled:opacity-50"
+                    class="shrink-0 rounded-lg bg-surface px-3 py-1.5 hover:bg-surface-hover disabled:opacity-50"
                     style="border: 1px solid var(--bcs-border);"
                     :disabled="locked"
-                    :title="usesGlobal
-                        ? 'Changing this changes it for every rule that follows along'
-                        : 'Place, time and company'"
+                    title="Which rooms, with whom, and at what time of day"
                     @click="openConditions()"
-                >{{ usesGlobal ? "When they apply" : "When it applies" }}</button>
-                <span class="min-w-0 flex-1 truncate text-sm text-fg-dim">{{ conditionsSummary }}</span>
+                >{{ usesGlobal ? "Global conditions" : "Conditions" }}</button>
             </div>
         </section>
     </div>

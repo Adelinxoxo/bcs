@@ -1,5 +1,28 @@
 # BCS change log
 
+## 0.2.0
+
+- Home is the first tab: boxes for everything, in three groups (on you right now, who is in control, more). What is on is lit, the eternal collar in gold. The tabs Settings and About are gone, both are boxes now
+- Strict mode and hardcore mode are switches at the top of the window. Strict mode asks before it goes on, and says why it does not go off yet. A Dominant setup only sees them while they are on. On somebody else's BCS hardcore mode is there for their owner and for whoever holds the keys
+- Rule options: Active, Enforced, Logged and Announced, each with a line about what it does, then the rule's own options, then when it is in effect. Rules that cannot be broken only show Active. Descriptions use the person's name
+- "Conditions" and "Global conditions" instead of "When it counts", for rules and curses
+- New preset "Good manners": a polite word in every sentence, no shouting, greets and says goodbye, never ties up anyone more dominant, stays in the restraints
+- New preset "Pet": all fours, animal sounds only, no hands for items, keys, remotes or clothes. Emotes, activities and OOC in brackets still work
+- Presets go from mild to harsh and say in a few words what they are
+- Restrained speech: several allowed sentences in a row and stretched letters are fine ("Woof woof", "Meooow")
+- Bets: the table, the chat and the list of what is lost name the restraints and rules instead of "Rope Armbinder and more". What is meant to be a mystery stays one
+- Bets: a crafted item goes on without the lock of its craft. A password or owner lock kept everyone from taking it off by hand
+- A preset gives back what was there before: rules that were on before it are on again with their own settings when it ends or another one takes over. They were switched off
+- Changes to somebody's rules that were not sent yet are kept when a preset is picked, unless the preset has the same rule. They were lost
+- Switching a single rule on for somebody is told in one line instead of two
+- Text that a rule only changed (shouting made quiet) no longer stays in the chat box after it was sent
+- Restrained speech names examples when it stops something
+- Curses and bets: an item that is put back on is as hard to get out of as before. It became harder every time, without a limit (also in BC+)
+- Small windows: the list of rules keeps its height, and the switches at the top leave out their explanation
+- Help: what the four rule switches mean, and what strict mode and hardcore mode are
+- The list of /bcs commands shows how to name a room, and /bcs reset is no longer on it (it still works)
+- About, Help, the web page and the readme no longer explain how to get out of BCS. Everything that locks still says so before it goes on
+
 ## 0.1.7
 
 - Eternal collar: the reset stays shut for as long as it is on, also when the owner has not been seen for 30 days, as with a welded collar in BC+. The warnings, the page and the help say that there is no time limit. Without the collar an owner who is gone for 30 days still cannot keep strict mode and the reset shut

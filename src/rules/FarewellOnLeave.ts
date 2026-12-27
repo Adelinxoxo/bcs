@@ -4,6 +4,7 @@ import { sayAsRule } from "@/rules/speechUtils";
 /** Automatically says the configured farewell when leaving a room. */
 export const FarewellOnLeave: RuleDefinition = {
     id: "social.farewell",
+    unbreakable: true,
     name: "Farewell on leave",
     description: "When the player leaves a room, they say this first, by themselves.",
     category: "Social",

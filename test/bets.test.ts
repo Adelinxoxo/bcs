@@ -7,6 +7,8 @@ import type { Stake } from "@/system/bets/BetTypes";
 import { curseSleeps, hasOwnCurse } from "@/system/bets/Lscg";
 import { hex, sha256 } from "@/utils/Crypto";
 import { getChatroomCharacter } from "@/utils/BCSCharacter";
+import { adoptRestoredState, wearSpec } from "@/system/curses/CurseTypes";
+import type { CurseItemSpec } from "@/system/curses/CurseTypes";
 import { DAY, HOUR } from "@/utils/Duration";
 import { ME, OWNER, STRANGER, SUMMON, TALK, bets, command, core, eternal, g, hookResult, openToAll, rules, runHook, sent, authority } from "./world";
 
@@ -46,8 +48,9 @@ beforeEach(() => {
         AssetGet: (_f: string, group: string, name: string) => (name.startsWith("No") ? null
             : { Name: name, Description: name, IsLock: name.endsWith("Padlock"), Group: { Name: group, Category: group.startsWith("Item") ? "Item" : "Appearance" } }),
         InventoryGet: (_c: unknown, group: string) => worn.get(group) ?? null,
-        InventoryWear: (_c: unknown, name: string, group: string, _col: unknown, _dif: unknown, _m: unknown, craft: object) => {
-            const item = { Asset: { Name: name, Group: { Name: group } }, Craft: craft };
+        // As in the game: what the item itself is worth comes on top
+        InventoryWear: (_c: unknown, name: string, group: string, _col: unknown, difficulty: number | null, _m: unknown, craft: object) => {
+            const item = { Asset: { Name: name, Group: { Name: group } }, Craft: craft, Difficulty: 2 + (difficulty ?? 0) };
             worn.set(group, item);
             return item;
         },
@@ -56,7 +59,7 @@ beforeEach(() => {
         InventoryOwnerOnlyItem: (item: Worn) => item.Asset.Name === "OwnersCollar",
         InventoryLoverOnlyItem: () => false, InventoryFamilyOnlyItem: () => false,
         InventoryItemHasEffect: (item: { Asset: { Effect?: string[] } }, effect: string) => item.Asset.Effect?.includes(effect) === true,
-        ValidationSanitizeProperties: () => false, InventoryCraft: () => {}, CharacterRefresh: () => {}, ChatRoomCharacterUpdate: () => {},
+        ValidationSanitizeProperties: () => false, CharacterRefresh: () => {}, ChatRoomCharacterUpdate: () => {},
     });
 });
 const realTimeout = globalThis.setTimeout;
@@ -737,4 +740,26 @@ test("others learn at once which items were lost, before they are even on", asyn
     await play(false);
     const [debt] = bets.publicBets().debts as { pieces: string[] }[];
     assert.ok(debt!.pieces.includes("ItemArms:Rope"), JSON.stringify(debt));
+});
+
+test("a craft with a lock goes on without it, so others can always take it off", async () => {
+    const piece = { group: "ItemArms", asset: "Rope", name: "Tight rope", craft: { Name: "Tight rope", Lock: "PasswordPadlock", MemberNumber: STRANGER } };
+    await sitDown();
+    await put({ add: { kind: "set", name: "x", who: ME, minutes: 60, items: [piece] } } as unknown as TableEdit);
+    await play(false);
+    later(SHOW_MS);
+    bets.tick();
+    const { Craft } = worn.get("ItemArms") as unknown as { Craft: { Name: string; Lock: string } };
+    assert.deepEqual([Craft.Name, Craft.Lock], ["Tight rope", ""]);
+    assert.equal(piece.craft.Lock, "PasswordPadlock", "the winner's own craft keeps its lock");
+});
+
+test("an item does not get harder to escape each time it is put back on", () => {
+    const spec = { asset: "Rope", name: "Rope", strict: false } as CurseItemSpec;
+    for (let i = 0; i < 5; i++) {
+        const item = wearSpec(spec, "ItemArms")!;
+        assert.equal(item.Difficulty, 2);
+        adoptRestoredState(spec, item);
+    }
+    assert.equal(wearSpec({ ...spec, difficulty: 9 }, "ItemArms")!.Difficulty, 9, "tied by somebody with skill, it stays that hard");
 });
