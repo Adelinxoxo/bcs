@@ -306,7 +306,7 @@ function pickMembers(setting: AnySetting): void {
             <label
                 v-for="toggle in toggles"
                 :key="toggle.label"
-                class="bcs-box flex cursor-pointer flex-col gap-0.5 rounded-lg px-3 py-2"
+                class="bcs-box flex cursor-pointer flex-col gap-0.5 rounded-lg px-2.5 py-2"
                 :class="[toggle.value && toggle.label === 'Active' ? 'bcs-lit-on' : '', { 'opacity-50': !canEdit || (toggle.lockable && locked), 'col-span-2': toggles.length === 1 }]"
             >
                 <span class="flex items-center justify-between gap-2">

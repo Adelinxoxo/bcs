@@ -67,7 +67,7 @@
         radial-gradient(70% 55% at 100% 0%, color-mix(in srgb, var(--bcs-accent-hover) 9%, transparent), transparent),
         var(--bcs-bg);
     --bcs-heading: var(--tmd-text, #6a1fb8);
-    --bcs-owner: #8a5a00;
+    --bcs-owner: #7a4f00;
     --bcs-fb-bg: #faf5fd;
     --bcs-fb-surface: #ffffff;
     --bcs-fb-surface-hover: #f1e3f8;

@@ -134,7 +134,7 @@ function refresh(): void {
                         :key="state.id"
                         class="flex items-baseline gap-2 rounded px-3 py-1 hover:bg-surface"
                     >
-                        <span class="min-w-0 flex-1 truncate">{{ state.label }}</span>
+                        <span class="min-w-0 flex-1 break-words">{{ state.label }}</span>
                         <span class="text-sm text-fg-dim">{{ withShare(stats.states[state.id] ?? 0) }}</span>
                     </div>
                 </div>
@@ -145,7 +145,7 @@ function refresh(): void {
                         :key="counter.id"
                         class="flex items-baseline gap-2 rounded px-3 py-1 hover:bg-surface"
                     >
-                        <span class="min-w-0 flex-1 truncate">{{ counter.label }}</span>
+                        <span class="min-w-0 flex-1 break-words">{{ counter.label }}</span>
                         <span class="text-sm text-fg-dim">{{ stats.counters[counter.id] ?? 0 }}</span>
                     </div>
                 </div>
@@ -158,7 +158,7 @@ function refresh(): void {
                     :key="name"
                     class="flex items-baseline gap-2 rounded px-3 py-1 hover:bg-surface"
                 >
-                    <span class="min-w-0 flex-1 truncate">{{ name }}</span>
+                    <span class="min-w-0 flex-1 break-words">{{ name }}</span>
                     <span class="text-sm text-fg-dim">{{ withShare(ms) }}</span>
                 </div>
             </div>
@@ -170,7 +170,7 @@ function refresh(): void {
                     :key="row.label"
                     class="flex items-baseline gap-2 rounded px-3 py-1 hover:bg-surface"
                 >
-                    <span class="min-w-0 flex-1 truncate">{{ row.label }}</span>
+                    <span class="min-w-0 flex-1 break-words">{{ row.label }}</span>
                     <span class="text-sm text-fg-dim">{{ row.count }}</span>
                 </div>
             </div>

@@ -275,12 +275,12 @@ function discard(): void {
                 :disabled="!canEdit"
                 @click="isCurrent(p) ? openPresets() : usePreset(p)"
             >
-                <span class="block truncate font-semibold">{{ p.name }}</span>
-                <small class="block truncate" :class="isCurrent(p) ? '' : 'text-fg-dim'" style="font-size: 13px;">{{ p.tagline }}</small>
+                <span class="block font-semibold break-words">{{ p.name }}</span>
+                <small class="block" :class="isCurrent(p) ? '' : 'text-fg-dim'" style="font-size: 13px;">{{ p.tagline }}</small>
             </button>
             <button class="min-w-0 rounded-md px-3 py-1.5 text-left hover:bg-surface-hover" style="border: 1px dashed var(--bcs-border);" @click="openPresets()">
-                <span class="block truncate font-semibold">All about presets</span>
-                <small class="block truncate text-fg-dim" style="font-size: 13px;">Compare, or save your own</small>
+                <span class="block font-semibold break-words">All about presets</span>
+                <small class="block text-fg-dim" style="font-size: 13px;">Compare, or save your own</small>
             </button>
         </div>
 

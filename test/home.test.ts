@@ -197,6 +197,7 @@ test("somebody with an older BCS gets a new preset with all its rules, because t
         assert.equal("rules" in presetPayload(preset), false, "never in the own save");
         assert.equal(command(STRANGER, "applyPreset", "", presetPayload(preset, "0.1.7")).ok, true);
         assert.equal(rules.ActivePreset?.name, preset.name);
+        assert.equal(rules.ActivePreset?.id, preset.id, "known by its name again after the update");
         assert.deepEqual(Object.keys(preset.rules).filter((id) => !state(id).active), []);
     }
 });

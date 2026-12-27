@@ -257,6 +257,9 @@ export function cleanPresetName(raw: unknown): string {
     return name || "My preset";
 }
 
+const sameRules = (a: PresetRules, b: PresetRules): boolean => Object.keys(a).length === Object.keys(b).length
+    && Object.entries(a).every(([id, settings]) => JSON.stringify(settings) === JSON.stringify(b[id]));
+
 /** Turns stored or received preset data into a usable preset; null when there is none or it is broken. */
 export function resolvePreset(raw: unknown, knows: (ruleId: string) => boolean): RulePreset | null {
     if (typeof raw !== "object" || raw === null) {
@@ -268,6 +271,11 @@ export function resolvePreset(raw: unknown, knows: (ruleId: string) => boolean):
     }
     if (typeof data.rules !== "object" || data.rules === null) {
         return null;
+    }
+    // One of ours that came with all its rules, because BCS was too old for it back then
+    const ours = RULE_PRESETS.find((preset) => preset.since !== undefined && preset.name === data.name && sameRules(preset.rules, data.rules!));
+    if (ours) {
+        return ours;
     }
     const rules: PresetRules = {};
     for (const [id, settings] of Object.entries(data.rules).slice(0, MAX_RULES)) {

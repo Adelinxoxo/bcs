@@ -61,14 +61,14 @@ function toggleWhisper(): void {
         </label>
         <p v-if="!canUse" class="px-2 text-fg-dim">You may not use commands here.</p>
 
-        <div class="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
+        <div class="@container flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
             <div
                 v-for="definition in definitions"
                 :key="definition.id"
-                class="flex items-center gap-4 rounded-lg px-3 py-2 hover:bg-surface"
+                class="flex flex-col gap-x-4 gap-y-1.5 rounded-lg px-3 py-2 hover:bg-surface @md:flex-row @md:items-center"
             >
                 <button
-                    class="w-44 shrink-0 rounded-lg bg-surface px-3 py-2 font-semibold hover:bg-surface-hover disabled:opacity-50"
+                    class="w-44 max-w-full shrink-0 rounded-lg bg-surface px-3 py-2 font-semibold hover:bg-surface-hover disabled:opacity-50"
                     style="border: 1px solid var(--bcs-border);"
                     :disabled="!canUse"
                     @click="invoke(definition)"
@@ -78,7 +78,7 @@ function toggleWhisper(): void {
                     <select
                         v-if="definition.argument?.options"
                         v-model="texts[definition.id]"
-                        class="mt-1.5"
+                        class="mt-1.5 max-w-full"
                         :aria-label="definition.name"
                         :disabled="!canUse"
                     >

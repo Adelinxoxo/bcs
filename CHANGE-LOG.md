@@ -32,7 +32,11 @@
 - Text that a rule only changed (shouting made quiet) no longer stays in the chat box after it was sent
 - Restrained speech names examples when it stops something
 - Curses and bets: an item that is put back on is as hard to get out of as before. It became harder every time, without a limit (also in BC+)
-- Small windows: the list of rules keeps its height, and the switches at the top leave out their explanation
+- Bets: a preset or saved set of rules on the table can be opened to see every rule in it, and the question before the toss names them too. A single rule goes by its real name, not by what it was called at the table
+- A preset that is put on, changed or taken off while a lost bet holds one of its rules counts once the bet is over. The rule stayed on for good
+- The new presets also work on somebody who still has an older BCS: they get all the rules in it
+- What other players send is checked before BCS uses it. Broken data from one of them could leave their pages in your BCS empty
+- Small windows: the list of rules keeps its height, and the switches at the top leave out their explanation. On a phone the commands fit the screen, and names of presets, statistics and rules are not cut off
 - Help: what the four rule switches mean, and what strict mode and hardcore mode are
 - The list of /bcs commands shows how to name a room, and /bcs reset is no longer on it (it still works)
 - About, Help, the web page and the readme no longer explain how to get out of BCS. Everything that locks still says so before it goes on
