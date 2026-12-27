@@ -156,7 +156,8 @@ export default class Eternal extends ModuleInstance {
         return "Please read this first. The eternal collar is meant to be forever:\n\n"
             + `- Once it is on, nobody can take it off again. Not ${wearer}, not ${owner}, and there is no button for it in BCS.\n`
             + `- It only ends if ${owner} releases ${wearer} in the game. Then ${owner} no longer owns them.\n`
-            + `- ${wearer} cannot leave ${owner}, and cannot reset their BCS unless ${owner} has been gone from the club for 30 days.`
+            + `- There is no time limit. If ${owner} stops playing and never comes back, the collar stays on.\n`
+            + `- ${wearer} cannot leave ${owner} and cannot reset their BCS.`
             + (witness ? `\n\nThe witness is ${witness}, who is asked last.` : "\n\nThere is no witness.");
     }
 

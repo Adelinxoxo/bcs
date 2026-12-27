@@ -4,7 +4,7 @@ import { DAY, HOUR, duration } from "@/utils/Duration";
 import { OWNER_ABSENT, RESET_OPEN, RESET_WAIT } from "@/modules/Strict";
 import type { StrictCommand } from "@/modules/Strict";
 import type { SetupPlan } from "@/system/setup/Setups";
-import { ME, OWNER, STRANGER, TALK, authority, command, core, g, openToAll, person, rules, strict } from "./world";
+import { ME, OWNER, STRANGER, TALK, authority, command, core, eternal, g, openToAll, parent, person, rules, strict } from "./world";
 
 const later = (ms: number): void => { g.CurrentTime = (g.CurrentTime as number) + ms; };
 const send = (member: number, action: StrictCommand): Promise<string | null> => (strict as unknown as {
@@ -139,6 +139,36 @@ test("an owner who is gone for 30 days no longer keeps the way out shut", async 
     strict.tick();
     assert.equal(strict.resetStatus().kind, "blocked", "back again");
     assert.notEqual(strict.endRefusal(), null);
+});
+
+test("an eternal collar has no time limit, however long the owner is gone", async () => {
+    answer(true);
+    openToAll();
+    strict.tick();
+    let wiped = false;
+    Object.assign(parent.Storage, { confirmWipe: () => Promise.resolve(true), wipe: () => { wiped = true; } });
+    // Even a reset that was already on its way does not get through
+    strict.startMyself();
+    await strict.reset();
+    assert.equal(strict.resetStatus().kind, "waiting");
+    eternal.Data.collar = { owner: OWNER, ownerName: "Owner", since: 5, witness: null };
+    for (const gone of [0, OWNER_ABSENT + HOUR, 400 * DAY]) {
+        later(gone);
+        eternal.tick();
+        assert.equal(strict.resetStatus().kind, "blocked", String(gone));
+        assert.match(await strict.reset(), /only ends if your owner releases you/);
+        assert.equal(await core.factoryReset(), false);
+        assert.equal(wiped, false);
+        assert.notEqual(core.setupRefusal("Dominant"), null);
+        assert.notEqual(eternal.Collar, null);
+    }
+    // Released in the game: free again
+    (g.Player as { Ownership: unknown }).Ownership = null;
+    for (let i = 0; i < 3; i++) {
+        eternal.tick();
+    }
+    assert.equal(eternal.Collar, null);
+    assert.notEqual(strict.resetStatus().kind, "blocked");
 });
 
 test("times read well and never promise too little", () => {

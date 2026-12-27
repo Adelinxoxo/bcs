@@ -113,7 +113,8 @@ const FILL = "background: var(--bcs-fill); color: var(--bcs-on-accent);";
             <li v-if="!collar">It takes full ownership in the game. A trial is not enough.</li>
             <li>It only ends if {{ owned ? "you release" : "the owner releases" }} {{ local ? "you" : "them" }} in the game and no longer {{ owned ? "own" : "owns" }} {{ local ? "you" : "them" }}.</li>
             <li>{{ local ? "You" : "They" }} cannot leave {{ local ? "your" : "their" }} owner, and the rule for that cannot be changed by anyone.</li>
-            <li>{{ local ? "You" : "They" }} cannot reset {{ local ? "your" : "their" }} BCS, unless the owner has been gone for 30 days.</li>
+            <li>There is no time limit. If {{ owned ? "you stop" : "the owner stops" }} playing and never {{ owned ? "come" : "comes" }} back, it stays on.</li>
+            <li>{{ local ? "You" : "They" }} cannot reset {{ local ? "your" : "their" }} BCS.</li>
             <li>Everyone with BCS sees a gold mark on {{ local ? "your" : "their" }} BCS icon.</li>
             <li>It is a promise, not an item: what {{ local ? "you wear" : "they wear" }} around {{ local ? "your" : "their" }} neck is never locked or changed by it.</li>
         </ul>

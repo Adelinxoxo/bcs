@@ -50,7 +50,7 @@ test("the owner locks it, the wearer says yes and types the word, and nobody ope
     const asked = together(true);
     assert.equal(await send(OWNER, "on"), null);
     assert.equal(asked.length, 1);
-    assert.match(asked[0]!, /nobody can take it off again.*releases.*in the game.*no witness/s);
+    assert.match(asked[0]!, /nobody can take it off again.*releases.*in the game.*no time limit.*no witness/s);
     assert.deepEqual(typed, ["FOREVER"]);
     assert.equal(eternal.Collar?.owner, OWNER);
     assert.equal(eternal.Collar.witness, null);

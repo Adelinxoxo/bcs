@@ -431,13 +431,16 @@ export default class Core extends ModuleInstance {
         return true;
     }
 
-    /** Why there is no way to a reset at all right now, or null. An owner who is long gone cannot keep it shut. */
+    /**
+     * Why there is no way to a reset at all right now, or null. An owner who is
+     * long gone cannot keep it shut, except with an eternal collar: that has no time limit.
+     */
     resetRefusal(): string | null {
+        if (this.wearsEternalCollar()) {
+            return "You wear an eternal collar, so you cannot reset your BCS. It only ends if your owner releases you in the game.";
+        }
         if (this.strict?.ownerAbsent()) {
             return null;
-        }
-        if (this.wearsEternalCollar()) {
-            return "You wear an eternal collar, so you cannot reset your BCS.";
         }
         return this.hasOwnerLocks() ? "Your owner locked you in, so you cannot reset your BCS." : null;
     }

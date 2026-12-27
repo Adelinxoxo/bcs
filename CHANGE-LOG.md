@@ -1,5 +1,9 @@
 # BCS change log
 
+## 0.1.7
+
+- Eternal collar: the reset stays shut for as long as it is on, also when the owner has not been seen for 30 days, as with a welded collar in BC+. The warnings, the page and the help say that there is no time limit. Without the collar an owner who is gone for 30 days still cannot keep strict mode and the reset shut
+
 ## 0.1.6
 
 - Whoever controls someone is told when that person plays without BCS: a beep, a line in the chat and an entry in the log, after 1.5 to 2 minutes instead of 5, and also when they are in another room. Told once until BCS runs again or they go offline, and again when it is back

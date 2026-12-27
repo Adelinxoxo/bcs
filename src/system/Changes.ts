@@ -6,6 +6,12 @@ export interface VersionNotes {
 
 export const CHANGES: VersionNotes[] = [
     {
+        version: "0.1.7",
+        changes: [
+            "Eternal collar: there is no time limit any more. Before, you could reset your BCS once your owner had been gone for 30 days. Now it stays on until your owner releases you in the game, also for the ones that are on already",
+        ],
+    },
+    {
         version: "0.1.6",
         changes: [
             "Owners and key holders get a beep after about 2 minutes when someone they control plays without BCS, in the same room or in another one",

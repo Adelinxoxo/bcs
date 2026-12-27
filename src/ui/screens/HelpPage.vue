@@ -103,7 +103,7 @@ const TOPICS: { title: string; answers: Answer[] }[] = [
                 text: [
                     "Nobody can take it off, not you and not your owner. That is the point of it, and why you both had to type a word before it locked.",
                     "It only ends if your owner releases you in the game, so that they no longer own you.",
-                    "If your owner has been gone from the club for 30 days, you can reset your BCS.",
+                    "There is no time limit. You cannot reset your BCS while it is on, even if your owner has been gone for a long time.",
                 ],
             },
             {
