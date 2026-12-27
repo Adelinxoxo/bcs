@@ -6,6 +6,12 @@ export interface VersionNotes {
 
 export const CHANGES: VersionNotes[] = [
     {
+        version: "0.1.4",
+        changes: [
+            "The BCS button on a profile is now on the left, halfway down, so other add-ons no longer push it off the screen",
+        ],
+    },
+    {
         version: "0.1.3",
         changes: [
             "When something stops you, BCS says which rule, curse or bet it is, who put it on you and who can end it",

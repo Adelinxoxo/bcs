@@ -25,7 +25,7 @@ const TOPICS: { title: string; answers: Answer[] }[] = [
                 ask: "How do I put rules on someone else?",
                 text: [
                     "1. Click them in the room and open their profile.",
-                    "2. Click the BCS button there. Now you see their BCS, with their name on top.",
+                    "2. Click the BCS button, the heart lock on the left. Now you see their BCS, with their name on top.",
                     "3. On the Rules tab, pick a preset like Doll or switch single rules on.",
                     "If you can only look, they do not let you yet. They can change that in their own BCS under Permissions, or you ask for their keys at the top of their BCS.",
                 ],

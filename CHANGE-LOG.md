@@ -1,5 +1,9 @@
 # BCS change log
 
+## 0.1.4
+
+- The BCS button on a profile sits on the left edge, halfway down, instead of at the end of the column on the right. With many add-ons that column ran off the screen, and BCS could not be opened there
+
 ## 0.1.3
 
 - What stops the player explains itself: the first time a rule gets in the way (again after ten minutes) BCS says which rule, who put it on, whether it was lost in a bet, and who can switch it off. This includes missing buttons and options, which used to vanish without a word, and the greyed out buttons above the room, in the pose menu and on the profile

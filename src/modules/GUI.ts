@@ -304,14 +304,15 @@ export class GUI extends ModuleInstance {
     }
 
     /**
-     * Puts the BCS button into the menu column of the game's profile page,
-     * under whatever else is there, and keeps its tooltip and state current.
+     * Puts the BCS button on the left edge of the game's profile page, halfway down,
+     * and keeps its tooltip and state current. Not into the menu column on the
+     * right: with many add-ons that runs off the screen, and BCS with it.
      */
     private placeProfileButton(): void {
-        const menu = document.getElementById("information-sheet-screen-menu");
+        const page = document.getElementById("information-sheet-screen");
         const character = this.getInformationSheetCharacter();
         const existing = document.getElementById(PROFILE_BUTTON);
-        if (!menu || !character || character.BCSVersion === null) {
+        if (!page || !character || character.BCSVersion === null) {
             existing?.remove();
             return;
         }
@@ -327,17 +328,19 @@ export class GUI extends ModuleInstance {
         const button = ElementButton.Create(PROFILE_BUTTON, () => this.openFromProfile(), {
             image: appLogo,
             tooltip,
-            tooltipPosition: "left",
-            role: "menuitem",
+            tooltipPosition: "right",
         });
         button.dataset["state"] = state;
+        // As large as the buttons on the right, on every screen: the page is always 1900 by 870 of the game's units.
+        // The page itself lets clicks through to what lies below it: this one has to take its own
+        button.style.cssText = "position:absolute;left:1.3%;top:44.25%;width:4.74%;height:auto;aspect-ratio:1;z-index:1;pointer-events:auto;";
         button.setAttribute("aria-disabled", String(!open));
         if (!open) {
             // The game ignores clicks on a greyed out button; the tooltip alone never shows on a phone
             button.addEventListener("click", () => TellPlayer(character.isPlayer() ? this.whyClosed()
                 : `You cannot open ${character.Nickname}'s BCS: ${this.remoteViewBlockReason(character) ?? "please try again"}.`), true);
         }
-        menu.append(button);
+        page.append(button);
         this.placeCollarLine(character);
     }
 

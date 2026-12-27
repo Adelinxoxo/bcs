@@ -59,7 +59,7 @@ const tab = ref<Tab>("rules");
 const intro = computed(() => {
     const who = name.value;
     const own: Partial<Record<Tab, string>> = {
-        rules: "What you must do or cannot do. These rules are on you. To put rules on someone else, open their profile in the game and click BCS there.",
+        rules: "What you must do or cannot do. These rules are on you. To put rules on someone else, open their profile in the game and click the heart lock on the left.",
         curses: "A cursed place on your body keeps what belongs there: when it is taken off, it comes back.",
         bets: "Play for rules, restraints or time. What you won and what you lost is listed here too.",
         statistics: "How long you were tied, gagged and more, and which rules you broke.",

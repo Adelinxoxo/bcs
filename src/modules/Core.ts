@@ -657,7 +657,7 @@ export default class Core extends ModuleInstance {
             ? `tandem with BCX v${window.bcx?.version ?? "?"}`
             : "standalone";
         if (this.isFirstRun()) {
-            InfoBeep(`Welcome to ${BCS_APP_NAME}! Open your character profile and click the BCS button to get set up.`, 10_000);
+            InfoBeep(`Welcome to ${BCS_APP_NAME}! Open your character profile and click the heart lock on the left to get set up.`, 10_000);
         } else {
             InfoBeep(`${BCS_SHORT_NAME} is ready.${this.BCMode === "tandem" ? ` BCX runs too: ${this.bcsLeads() ? "BCS" : "BCX"} handles what both do.` : ""}`);
         }
