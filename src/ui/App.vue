@@ -146,6 +146,8 @@ const keys = computed(() => {
     version.value;
     return (character.value ? authority?.remoteKeyHolder(character.value) : authority?.KeyHolder) ?? null;
 });
+/** Dominant and without an owner: nobody controls them, so there are no keys to ask for. */
+const uncontrolled = computed(() => character.value?.BCSData?.["bets"]?.["dominant"] === true && !character.value.Character.Ownership);
 const holding = computed(() => character.value !== null && keys.value?.member === Player.MemberNumber);
 const ownerOnly = computed(() => {
     version.value;
@@ -301,7 +303,7 @@ const current = computed(() => nav.stack[nav.stack.length - 1]);
                         </label>
                         <button v-if="keys && (owned || holding)" class="underline underline-offset-2" @click="returnKeys()">{{ holding ? "Give the keys back" : `Take the keys from ${keys.name}` }}</button>
                         <button
-                            v-if="!owned && !keys && !ownerOnly"
+                            v-if="!owned && !keys && !ownerOnly && !uncontrolled"
                             class="underline underline-offset-2"
                             title="With their keys you control their BCS until you give them back. They get a yes or no question."
                             @click="authority?.askForKeys(character)"

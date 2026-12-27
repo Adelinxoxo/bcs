@@ -1,7 +1,7 @@
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig } from "@/system/module/ModuleTypes";
 import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
-import { BCSNotifyPlayer, SafeReasonSuffix, SendAction, SendBCSMessage } from "@/utils/Messaging";
+import { BCSNotifyPlayer, nameOf, SafeReasonSuffix, SendAction, SendBCSMessage } from "@/utils/Messaging";
 import { DAY, MINUTE } from "@/utils/Duration";
 import { clubTime } from "@/modules/Strict";
 import type { BCSCharacter } from "@/utils/BCSCharacter";
@@ -160,14 +160,14 @@ export default class Eternal extends ModuleInstance {
         }
         if (action === "off") {
             if (this.Collar) {
-                this.takeOff(`${sender.Name} took your eternal collar off. The rule that keeps you with your owner is still on, but can be changed again.`);
+                this.takeOff(`${nameOf(sender)} took your eternal collar off. The rule that keeps you with your owner is still on, but can be changed again.`);
             }
             return null;
         }
         // Asked twice: things may have changed while the player was thinking
         const no = this.refusal()
             ?? (Date.now() < this.wishUntil ? null : await this.main.askFirst(sender, member,
-                `${sender.Name} wants to lock their eternal collar around your neck.\n\n${Eternal.MEANING}\n\nDo you want to wear it?`))
+                `${nameOf(sender)} wants to lock their eternal collar around your neck.\n\n${Eternal.MEANING}\n\nDo you want to wear it?`))
             ?? (Player.Ownership?.MemberNumber === member ? this.refusal() : "only their owner can do that");
         if (no === null) {
             this.putOn();
@@ -181,7 +181,7 @@ export default class Eternal extends ModuleInstance {
             return "they are not fully collared by you";
         }
         const no = await this.main.askFirst(sender, member,
-            `${sender.Name} asks to wear your eternal collar.\n\n${Eternal.MEANING}\n\nDo you lock it around their neck?`);
+            `${nameOf(sender)} asks to wear your eternal collar.\n\n${Eternal.MEANING}\n\nDo you lock it around their neck?`);
         if (no === null) {
             this.send(member, "on");
         }
@@ -285,7 +285,7 @@ export default class Eternal extends ModuleInstance {
             }
         });
         this.addSyncListener("EternalNo", (sender, content) => {
-            BCSNotifyPlayer(`No eternal collar with ${sender.Name}${SafeReasonSuffix(content.reason)}`);
+            BCSNotifyPlayer(`No eternal collar with ${nameOf(sender)}${SafeReasonSuffix(content.reason)}`);
         });
         this.timer = setInterval(() => this.tick(), TICK_MS);
     }

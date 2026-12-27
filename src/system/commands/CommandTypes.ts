@@ -87,7 +87,7 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
         execute(argument) {
             const match = EMOTICONS.find((e) => e.toLocaleLowerCase() === argument.trim().toLocaleLowerCase());
             if (!match) {
-                return `Unknown emoticon "${argument}"`;
+                return `there is no emoticon "${argument}"`;
             }
             CharacterSetFacialExpression(Player, "Emoticon", match);
             return true;
@@ -101,10 +101,10 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
         execute(argument) {
             const text = sanitizeSpeech(argument);
             if (text.length === 0) {
-                return "Nothing to say";
+                return "there is nothing to say";
             }
             if (!ServerPlayerIsInChatRoom()) {
-                return "Not in a chat room";
+                return "they are not in a room";
             }
             sayAsRule(text);
             return true;
@@ -118,10 +118,10 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
         execute(argument, senderName) {
             const roomName = argument.trim();
             if (roomName.length === 0) {
-                return "No room name given";
+                return "there is no room name";
             }
             if (ServerPlayerIsInChatRoom() && ChatRoomData?.Name?.toLocaleLowerCase() === roomName.toLocaleLowerCase()) {
-                return "Already in that room";
+                return "they are in that room already";
             }
             BCSNotifyPlayer(`${senderName} sends you to the room "${roomName}".`);
             void MovePlayerToRoom(roomName);
@@ -137,7 +137,7 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
             const trimmed = argument.trim();
             if (/^(stop|clear|cancel)$/i.test(trimmed)) {
                 if (GetLineTask() === null) {
-                    return "No lines are assigned";
+                    return "they have no lines to write";
                 }
                 SetLineTask(null);
                 BCSNotifyPlayer(`${senderName} cancelled your lines.`);
@@ -146,11 +146,11 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
             const match = /^(\d+)\s+(\S[\s\S]*)$/.exec(trimmed);
             const count = match ? Number.parseInt(match[1]!, 10) : NaN;
             if (!match || !Number.isInteger(count) || count < 1 || count > 50) {
-                return "Format: <count 1-50> <sentence>, or stop";
+                return "write how often (1 to 50) and then the sentence, like \"10 I will behave\". \"stop\" ends the lines.";
             }
             const sentence = sanitizeSpeech(match[2]!).slice(0, 120);
             if (sentence.length === 0) {
-                return "No sentence given";
+                return "the sentence is missing";
             }
             SetLineTask({ sentence, remaining: count, total: count, assigner: senderName });
             BCSNotifyPlayer(`${senderName} assigned you lines: write "${sentence}" in chat ${count} time${count === 1 ? "" : "s"}.`);

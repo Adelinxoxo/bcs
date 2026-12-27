@@ -4,7 +4,7 @@ import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
 import { Role, RoleNames, roleFromName } from "@/system/Roles";
 import { AnySetting } from "@/system/gui/Settings";
 import { warn } from "@/system/Console";
-import { BCSNotifyPlayer, SafeReasonSuffix, SendBCSMessage } from "@/utils/Messaging";
+import { BCSNotifyPlayer, nameOf, SafeReasonSuffix, SendBCSMessage } from "@/utils/Messaging";
 import type Core from "@/modules/Core";
 import type Logging from "@/modules/Logging";
 import type Roles from "@/modules/Roles";
@@ -124,8 +124,8 @@ export default class Authority extends ModuleInstance {
         });
         this.addSyncListener("KeysAnswer", (sender, content) => {
             BCSNotifyPlayer(content.ok === true
-                ? `${sender.Name} gave you the keys of their BCS. Open it from their profile.`
-                : `${sender.Name} did not give you their keys${SafeReasonSuffix(content.reason)}`);
+                ? `${nameOf(sender)} gave you the keys of their BCS. Open it from their profile.`
+                : `${nameOf(sender)} did not give you their keys${SafeReasonSuffix(content.reason)}`);
         });
 
         // The owner is never shut out: they cannot be blacklisted or ghosted
@@ -182,7 +182,7 @@ export default class Authority extends ModuleInstance {
     private tell(sender: Character, notice: string): void {
         this.refreshWindow();
         BCSNotifyPlayer(notice);
-        this.ModuleManager.getModule<Logging>("logging")?.log("authority", `${notice} (${sender.Name}, #${sender.MemberNumber})`);
+        this.ModuleManager.getModule<Logging>("logging")?.log("authority", `${notice} (${nameOf(sender)}, #${sender.MemberNumber})`);
     }
 
     /** The switch that shuts everyone else out: the owner's, or that of whoever has the keys. */
@@ -199,8 +199,8 @@ export default class Authority extends ModuleInstance {
             return;
         }
         this.tell(sender, on
-            ? `${sender.Name} keeps you to themselves: only they control your BCS now.`
-            : `${sender.Name} opened your BCS again. Everyone you allow can use it as before.`);
+            ? `${nameOf(sender)} keeps you to themselves: only they control your BCS now.`
+            : `${nameOf(sender)} opened your BCS again. Everyone you allow can use it as before.`);
     }
 
     /** Why the keys cannot be handed over right now, or null. */
@@ -244,8 +244,8 @@ export default class Authority extends ModuleInstance {
             return;
         }
         const refusal = this.keysRefusal() ?? await core.askFirst(sender, senderNumber,
-            `${sender.Name} (#${senderNumber}) asks for the keys of your BCS.\n\n${this.keysQuestion()}\n\nDo you give them?`);
-        if (refusal !== null || !this.giveKeys(senderNumber, sender.Name)) {
+            `${nameOf(sender)} (#${senderNumber}) asks for the keys of your BCS.\n\n${this.keysQuestion()}\n\nDo you give them?`);
+        if (refusal !== null || !this.giveKeys(senderNumber, nameOf(sender))) {
             SendBCSMessage({ message: "KeysAnswer", ok: false, reason: refusal ?? this.keysRefusal() }, senderNumber);
         }
     }
@@ -258,8 +258,8 @@ export default class Authority extends ModuleInstance {
         }
         this.Data.keys = null;
         this.tell(sender, keys.member === senderNumber
-            ? `${sender.Name} gave you your keys back.`
-            : `${sender.Name} took your keys from ${keys.name}.`);
+            ? `${nameOf(sender)} gave you your keys back.`
+            : `${nameOf(sender)} took your keys from ${keys.name}.`);
     }
 
     /** Whether someone else's owner keeps them to themselves. */

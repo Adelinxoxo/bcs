@@ -1,4 +1,5 @@
 import { RuleContext, RuleDefinition, UNHEARD } from "@/system/rules/RuleTypes";
+import { blockWardrobeButton } from "@/rules/BondageRules";
 import { isRuleSend, spokenText } from "@/rules/speechUtils";
 
 /**
@@ -121,6 +122,7 @@ export const ForbidRoomButtons: RuleDefinition = {
                 for (let i = ChatRoomMenuButtons.length - 1; i >= 0; i--) {
                     if (!KEPT_BUTTONS.has(ChatRoomMenuButtons[i]!)) {
                         ChatRoomMenuButtons.splice(i, 1);
+                        ctx.hides(true);
                     }
                 }
             }
@@ -172,6 +174,7 @@ export const ForbidWardrobeRestrained: RuleDefinition = {
             const C = args[0] as Character;
             return C?.IsPlayer?.() && ctx.isEnforced() && wearsRestraints(Player) ? false : next(args);
         });
+        blockWardrobeButton(ctx, "Forbid wardrobe use while restrained", () => wearsRestraints(Player));
     },
 };
 
@@ -221,6 +224,13 @@ export const ForbidClubSlaveWork: RuleDefinition = {
     category: "Rooms",
     bcxEquivalent: "block_club_slave_work",
     load(ctx) {
-        ctx.hook("ManagementCanBeClubSlave", 5, (args, next) => (ctx.isEnforced() ? false : next(args)));
+        ctx.hook("ManagementCanBeClubSlave", 5, (args, next) => {
+            const possible = next(args);
+            if (possible && ctx.isEnforced()) {
+                ctx.hides();
+                return false;
+            }
+            return possible;
+        });
     },
 };

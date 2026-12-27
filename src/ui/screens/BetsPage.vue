@@ -46,7 +46,7 @@ function ask(member: number): void {
 const debts = computed<DebtInfo[]>(() => {
     version.value;
     now.value;
-    return character ? bets.remoteDebts(character) : local ? [...bets.Debts] : [];
+    return character ? bets.remoteDebts(character) : local ? bets.Debts.map((debt) => bets.info(debt)) : [];
 });
 function until(debt: DebtInfo): string {
     return debt.until === null ? "until they are let off" : `${timeText(debt.until - clubTime())} left`;
@@ -139,6 +139,7 @@ function flipAsk(): void {
             >
                 <div class="min-w-0 flex-1">
                     <p class="first-letter:uppercase">{{ debt.text }}</p>
+                    <p v-if="debt.left" class="text-sm">Still on: {{ debt.left }}</p>
                     <p class="text-sm text-fg-dim">From {{ from.Nickname }}, {{ until(debt) }}</p>
                 </div>
                 <button class="rounded-md bg-surface px-3 py-1 hover:bg-surface-hover" style="border: 1px solid var(--bcs-border);" @click="letOff(debt, from)">Let them off</button>
@@ -162,6 +163,7 @@ function flipAsk(): void {
             >
                 <div class="min-w-0 flex-1">
                     <p class="first-letter:uppercase">{{ debt.text }}</p>
+                    <p v-if="debt.left" class="text-sm">Still on: {{ debt.left }}</p>
                     <p class="text-sm text-fg-dim">To {{ debt.winner === me ? "you" : debt.winnerName }}, {{ until(debt) }}</p>
                 </div>
                 <button v-if="mayLetOff(debt)" class="rounded-md bg-surface px-3 py-1 hover:bg-surface-hover" style="border: 1px solid var(--bcs-border);" @click="letOff(debt)">Let them off</button>

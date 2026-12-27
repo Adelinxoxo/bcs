@@ -73,6 +73,15 @@ const TOPICS: { title: string; answers: Answer[] }[] = [
         title: "Being controlled",
         answers: [
             {
+                ask: "Something does not work or a button is gone. Is that a bug?",
+                text: [
+                    "Most of the time it is a rule. BCS says which one the first time it gets in your way, who put it on you and who can switch it off. Look in the chat.",
+                    "Rules lists everything that is on. \"/bcs rules\" in the chat shows the same list.",
+                    "If an item keeps coming back, it is a curse or something you lost in a bet. See Curses and Bets.",
+                ],
+                go: { label: "Open Rules", tab: "rules" },
+            },
+            {
                 ask: "Why does an item keep coming back?",
                 text: [
                     "Either you lost it in a bet, or that place on your body is cursed. Look under Bets and Curses. If it is in neither, another add-on like BCX may be doing it.",

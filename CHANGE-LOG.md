@@ -2,6 +2,17 @@
 
 ## 0.1.3
 
+- What stops the player explains itself: the first time a rule gets in the way (again after ten minutes) BCS says which rule, who put it on, whether it was lost in a bet, and who can switch it off. This includes missing buttons and options, which used to vanish without a word, and the greyed out buttons above the room, in the pose menu and on the profile
+- Outside a room and behind an open menu such messages come as a pop-up, because the chat is not in sight there
+- Curses say what came back, who cursed it and who can lift it; whoever else took the item off is told privately
+- Text that a rule stops stays in the chat box instead of being lost
+- Rules that change things quietly (stutter, replaced words, orgasm control, greeting, farewell, being away) say so once after login; a summons without a room attached says what is missing
+- Refused changes no longer read as if the other person had said no, and give a reason; messages use nicknames
+- Bets: when an invitation is taken back or the other person leaves, the question closes and says so; a yes just after that no longer leaves someone at an empty table
+- Bets: when some of the lost restraints came off early, the list says which are still on
+- Commands that cannot be done answer in plain words
+- "Ask for their keys" is not offered where nobody has control (Dominant without an owner), and giving your own keys away says why it is not possible
+- "Control nickname" no longer counts its own change as an attempt
 - Help page, reached from every page, with a search; each page starts with a line on what it is for, on the player's own BCS and on someone else's
 - Rule descriptions, setting rules, statistics, curses, roles, names and settings are worded more simply; a rule's own settings come before its switches
 - A rule that does nothing until something is filled in says so, and opens when it is switched on; such rules are not offered in bets

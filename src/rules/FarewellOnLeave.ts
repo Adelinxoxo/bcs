@@ -20,6 +20,8 @@ export const FarewellOnLeave: RuleDefinition = {
             const farewell = ctx.setting<string>("farewell").trim();
             if (ctx.isEnforced() && farewell.length > 0 && ServerPlayerIsInChatRoom()) {
                 sayAsRule(farewell);
+                // The chat of this room is about to be gone
+                ctx.timeout(() => ctx.explainOnce("A rule makes you say goodbye when you leave a room."), 2000);
             }
             return next(args);
         });

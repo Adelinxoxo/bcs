@@ -42,6 +42,11 @@ const kinds = computed(() => {
     return KINDS.filter((k) => bets.stakeRefusal({ kind: k.kind, who: props.who }) === null
         && !bets.Table?.stakes.some((stake) => stake.kind === k.kind && stake.who === props.who && ["time", "double", "freedom"].includes(k.kind)));
 });
+/** Why there are no rules to pick, which looks like something is missing otherwise. */
+const noRules = computed(() => {
+    version.value;
+    return bets.stakeRefusal({ kind: "rules", who: props.who }) !== null;
+});
 const minutes = ref(60);
 /** Time: what losing and winning do to it, and an end for what has none. */
 const lose = ref(1440);
@@ -146,6 +151,7 @@ function done(): void {
         </div>
 
         <p v-if="kind && NOTES[kind]" class="text-sm text-fg-dim">{{ NOTES[kind] }}</p>
+        <p v-if="noRules" class="text-sm text-fg-dim">There are no rules to pick, because rules never apply to {{ mine ? "you" : "them" }} with the Dominant setup.</p>
 
         <template v-if="kind === 'rule'">
             <div v-if="chosen.length > 0" class="flex flex-wrap gap-2">

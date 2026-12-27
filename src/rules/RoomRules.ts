@@ -1,4 +1,5 @@
 import { RuleDefinition, RuleContext } from "@/system/rules/RuleTypes";
+import { blockRoomButton } from "@/rules/roomButtons";
 import { stringListValue } from "@/system/gui/Settings";
 
 /**
@@ -76,13 +77,9 @@ export const ForbidRoomAdminUI: RuleDefinition = {
     category: "Rooms",
     bcxEquivalent: "block_room_admin_UI",
     load(ctx) {
-        // Silent blocker: BC renders the top-bar button in its Blocked state
-        ctx.hook("ChatRoomMenuButtonVisualState", 6, (args, next) => {
-            const result = next(args);
-            if (args[0] === "RoomAdmin" && ctx.isEnforced() && Player.IsBlind()) {
-                result.state = "Blocked";
-            }
-            return result;
+        blockRoomButton(ctx, "RoomAdmin", "Forbid room admin UI while blind", () => Player.IsBlind(), () => {
+            ctx.triggerAttempt();
+            ctx.notify("A rule keeps the room settings closed while you cannot see.");
         });
     },
 };

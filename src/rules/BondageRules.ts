@@ -1,4 +1,5 @@
 import { RuleDefinition, RuleContext } from "@/system/rules/RuleTypes";
+import { blockRoomButton } from "@/rules/roomButtons";
 
 /**
  * Rules controlling item use on bodies: tying, freeing and wardrobe access,
@@ -104,8 +105,7 @@ function focusedItemDifficulty(character: Character): number | null {
 }
 
 /**
- * Silent blocker in the LocksRules style: the freeing buttons simply never
- * appear. Swapping the worn item for another is not covered here - enable
+ * Works like LocksRules: the freeing buttons simply never appear. Swapping the worn item for another is not covered here - enable
  * "Forbid tying up self" to block that too.
  */
 function freeingRule(id: string, name: string, description: string, onSelf: boolean): RuleDefinition {
@@ -133,6 +133,7 @@ function freeingRule(id: string, name: string, description: string, onSelf: bool
                     for (let i = DialogMenuButton.length - 1; i >= 0; i--) {
                         if (FREEING_BUTTONS.has(DialogMenuButton[i]!)) {
                             DialogMenuButton.splice(i, 1);
+                            ctx.hides();
                         }
                     }
                 }
@@ -158,6 +159,14 @@ export const ForbidFreeingOthers = freeingRule(
     false,
 );
 
+/** The wardrobe button above the room: greyed out, with the reason. */
+export function blockWardrobeButton(ctx: RuleContext, name: string, blocked: () => boolean): void {
+    blockRoomButton(ctx, "Dress", name, blocked, () => {
+        ctx.triggerAttempt();
+        ctx.notify("A rule forbids you from changing your clothes.");
+    });
+}
+
 function wardrobeRule(id: string, name: string, description: string, onSelf: boolean): RuleDefinition {
     return {
         id,
@@ -171,11 +180,19 @@ function wardrobeRule(id: string, name: string, description: string, onSelf: boo
         load(ctx) {
             ctx.hook("Player.CanChangeClothesOn", 2, (args, next) => {
                 const target = args[0];
-                if (ctx.isEnforced() && (target.IsPlayer() === onSelf)) {
+                const allowed = next(args);
+                if (allowed && ctx.isEnforced() && (target.IsPlayer() === onSelf)) {
+                    // Asked about others only when their menu is open; about the player all the time
+                    if (!onSelf) {
+                        ctx.hides();
+                    }
                     return false;
                 }
-                return next(args);
+                return allowed;
             });
+            if (onSelf) {
+                blockWardrobeButton(ctx, name, () => true);
+            }
             // With enforcement on, BC never opens the appearance editor - so
             // reaching it while the rule is unenforced is a loggable violation
             ctx.hook("CharacterAppearanceLoadCharacter", 0, (args, next) => {

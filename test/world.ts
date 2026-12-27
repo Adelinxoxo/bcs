@@ -21,6 +21,8 @@ type Hook = (args: unknown[], next: (args: unknown[]) => unknown) => unknown;
 export const g = globalThis as Record<string, unknown>;
 let hooks: Record<string, Hook[]>;
 export let sent: { event: string; data: { Dictionary?: unknown } }[];
+/** Pop-ups, for when the chat is not in sight */
+export const beeps: string[] = [];
 export let modules: Record<string, ModuleInstance>;
 export let rules: Rules, authority: Authority, bets: Bets, core: Core, strict: Strict, watch: Watch, overlap: Overlap, eternal: Eternal;
 
@@ -70,6 +72,11 @@ export function runHook(name: string, args: unknown[], game: () => void = () => 
     return reached;
 }
 
+/** What the game gets for an answer when its own would be `answer`. */
+export function hookResult<T>(name: string, args: unknown[], answer: T): T {
+    return (hooks[name] ?? []).reduceRight<(a: unknown[]) => unknown>((next, hook) => (a) => hook(a, next), () => answer)(args) as T;
+}
+
 beforeEach(async () => {
     bcx.rule = null;
     bcx.own = null;
@@ -90,6 +97,11 @@ beforeEach(async () => {
     g.LZString = { compressToBase64: (s: string) => s, decompressFromBase64: (s: string) => s };
     g.ServerSend = (event: string, d: { Dictionary?: unknown }) => { sent.push({ event, data: d }); };
     g.ChatRoomSendLocal = () => {};
+    g.ServerShowBeep = (text: string) => { beeps.push(text); };
+    g.CurrentScreen = "ChatRoom";
+    g.CurrentCharacter = null;
+    beeps.length = 0;
+    g.document ??= { addEventListener: () => {}, removeEventListener: () => {}, getElementById: () => null };
     // The game hides data of its own behind a beep's text and has this to read it
     g.FriendListBeepParseMessage = (raw: string) => ({ text: raw.split("\n")[0], metadata: null });
     const parent = {

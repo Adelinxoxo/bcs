@@ -37,6 +37,7 @@ export const WordReplace: RuleDefinition = {
             if (replacements.length === 0) {
                 return next(args);
             }
+            const before = data.Content;
             data.Content = transformSpoken(data.Content, (text) => {
                 let result = text;
                 for (const [word, replacement] of replacements) {
@@ -46,6 +47,9 @@ export const WordReplace: RuleDefinition = {
                 }
                 return result;
             });
+            if (data.Content !== before) {
+                ctx.explainOnce("A rule swaps some of the words you say.");
+            }
             return next(args);
         });
     },

@@ -2,7 +2,7 @@ import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig, PermissionDefinition } from "@/system/module/ModuleTypes";
 import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
 import { Role, roleName } from "@/system/Roles";
-import { BCSNotifyPlayer, MemberNumberToName, SafeReasonSuffix, SendBCSMessage } from "@/utils/Messaging";
+import { BCSNotifyPlayer, MemberNumberToName, nameOf, NotifyRefused, SendBCSMessage } from "@/utils/Messaging";
 import type Authority from "@/modules/Authority";
 import type Logging from "@/modules/Logging";
 import type DataSync from "@/modules/DataSync";
@@ -294,16 +294,16 @@ export default class Roles extends ModuleInstance {
             const memberName = MemberNumberToName(member);
             const verb = action === "assign" ? "assigned" : "removed";
             const preposition = action === "assign" ? "to" : "from";
-            BCSNotifyPlayer(`${sender.Name} (#${senderNumber}) ${verb} ${memberName} (#${member}) ${preposition} your ${label} role.`);
+            BCSNotifyPlayer(`${nameOf(sender)} (#${senderNumber}) ${verb} ${memberName} (#${member}) ${preposition} your ${label} role.`);
             this.ModuleManager.getModule<Logging>("logging")
-                ?.log("role", `${sender.Name} (#${senderNumber}) ${verb} ${memberName} (#${member}) ${preposition} role "${label}"`);
+                ?.log("role", `${nameOf(sender)} (#${senderNumber}) ${verb} ${memberName} (#${member}) ${preposition} role "${label}"`);
             SendBCSMessage({ message: "RoleCommandResult", ok: true }, senderNumber);
             this.ModuleManager.getModule<DataSync>("data-sync")?.categorySync(this, senderNumber);
         });
 
         this.addSyncListener("RoleCommandResult", (sender, content) => {
             if (content.ok === false) {
-                BCSNotifyPlayer(`${sender.Name} rejected the role change${SafeReasonSuffix(content.reason)}`);
+                NotifyRefused(sender, "role change", content.reason);
             }
         });
     }

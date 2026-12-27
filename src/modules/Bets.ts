@@ -3,7 +3,9 @@ import { ModuleConfig, PermissionDefinition } from "@/system/module/ModuleTypes"
 import { Role } from "@/system/Roles";
 import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
 import { err, warn } from "@/system/Console";
-import { BCSMessageContent, BCSNotifyPlayer, FindCharacterInRoom, SafeReasonSuffix, SendAction, SendBCSMessage } from "@/utils/Messaging";
+import {
+    BCSMessageContent, BCSNotifyPlayer, FindCharacterInRoom, nameOf, SafeReasonSuffix, SendAction, SendBCSMessage,
+} from "@/utils/Messaging";
 import { getChatroomCharacter } from "@/utils/BCSCharacter";
 import { RemoteRuleAccess } from "@/system/rules/RuleAccess";
 import type { BCSCharacter } from "@/utils/BCSCharacter";
@@ -66,6 +68,8 @@ export interface Debt {
     cursed?: AssetGroupItemName;
     /** The cursed piece has brought the others along */
     sprung?: boolean;
+    /** Some of the items came off early */
+    fewer?: boolean;
 }
 
 /** What everybody may know about a debt. */
@@ -76,6 +80,8 @@ export interface DebtInfo {
     text: string;
     since: number;
     until: number | null;
+    /** What is still on, when some of it came off early */
+    left?: string;
 }
 
 export interface Player2 {
@@ -295,24 +301,37 @@ export default class Bets extends ModuleInstance {
         this.changed();
     }
 
+    /** The invitation the player is thinking about; whoever sent it can take it back. */
+    private invitation: { id: string; member: number; withdrawn: AbortController } | null = null;
+
     /** Someone asks the player to the table. */
     private async asked(sender: Character, member: number, content: BCSMessageContent): Promise<void> {
         const raw = content.table as Partial<Table> | undefined;
         if (typeof raw?.id !== "string" || raw.id.length > 40) {
             return;
         }
+        const invitation = { id: raw.id, member, withdrawn: new AbortController() };
+        // A second one while the first is open is turned down below and must not take its place
+        this.invitation ??= invitation;
         const no = this.refusalWith(member) ?? (this.Table ? "there is another bet going on" : null)
-            ?? await this.main.askFirst(sender, member, `${sender.Nickname || sender.Name} (#${member}) wants to bet with you.\n\n`
-                + "You both decide what is at stake, and nothing counts before you both agreed to all of it.\n\nDo you sit down with them?")
+            ?? await this.main.askFirst(sender, member, `${nameOf(sender)} (#${member}) wants to bet with you.\n\n`
+                + "You both decide what is at stake, and nothing counts before you both agreed to all of it.\n\nDo you sit down with them?", invitation.withdrawn.signal)
             // Things may have changed while the player was thinking
             ?? this.refusalWith(member) ?? (FindCharacterInRoom(member, { Name: false, Nickname: false }) ? null : "they left");
+        if (this.invitation === invitation) {
+            this.invitation = null;
+        }
+        if (invitation.withdrawn.signal.aborted) {
+            BCSNotifyPlayer(`No bet with ${nameOf(sender)}: they changed their mind or left.`);
+            return;
+        }
         if (no !== null) {
             SendBCSMessage({ message: "Bet", action: "leave", id: raw.id, reason: no }, member);
             return;
         }
         this.sit({
             id: raw.id, game: raw.game === "dice" ? "dice" : "coin", aloud: true, stakes: [], rev: 0,
-            seats: [{ member, name: sender.Nickname || sender.Name }, { member: this.me, name: this.myName }],
+            seats: [{ member, name: nameOf(sender) }, { member: this.me, name: this.myName }],
         }, "open");
         this.send("join");
         this.ModuleManager.getModule<GUI>("gui")?.openBets();
@@ -638,7 +657,7 @@ export default class Bets extends ModuleInstance {
             if (this.Preset === "Dominant") {
                 this.main.applySetup("Switch", setupById("Switch")!.plan);
             }
-            this.tellRoom(`${this.myName} gambled their freedom away and belongs to ${sender.Nickname || sender.Name} now.`);
+            this.tellRoom(`${this.myName} gambled their freedom away and belongs to ${nameOf(sender)} now.`);
             this.record(`You lost your freedom to ${lost.name} (#${member})`);
         }, 3000);
     }
@@ -655,6 +674,12 @@ export default class Bets extends ModuleInstance {
             .filter((debt) => debt.winner === this.me).map((debt) => ({ from, debt })));
     }
 
+    /** What others see of a debt. */
+    info({ id, winner, winnerName, text, since, until, fewer, items }: Debt): DebtInfo {
+        const left = fewer && items.length > 0 ? { left: items.map((item) => item.name).join(", ") } : {};
+        return { id, winner, winnerName, text, since, until, ...left };
+    }
+
     /** Debts of somebody else, as they show them. */
     remoteDebts(character: BCSCharacter): DebtInfo[] {
         const raw = character.BCSData?.["bets"]?.["debts"];
@@ -667,7 +692,7 @@ export default class Bets extends ModuleInstance {
             dominant: this.Preset === "Dominant",
             ask: this.Data.ask !== false,
             table: this.Table !== null ? this.Other?.name : undefined,
-            debts: this.Debts.map(({ id, winner, winnerName, text, since, until }): DebtInfo => ({ id, winner, winnerName, text, since, until })),
+            debts: this.Debts.map((debt) => this.info(debt)),
         };
     }
 
@@ -814,7 +839,7 @@ export default class Bets extends ModuleInstance {
         this.Data.debts = this.Debts.map((debt) => {
             const off = debt.items.filter((item) => items.includes(item));
             const broken = !debt.sprung && off.some((item) => item.group === debt.cursed);
-            return off.length === 0 ? debt : { ...debt, items: broken ? [] : debt.items.filter((item) => !off.includes(item)) };
+            return off.length === 0 ? debt : { ...debt, fewer: true, items: broken ? [] : debt.items.filter((item) => !off.includes(item)) };
         }).filter((debt) => debt.items.length > 0 || Object.keys(debt.rules).length > 0);
         BCSNotifyPlayer(text);
         this.record(text);
@@ -849,12 +874,10 @@ export default class Bets extends ModuleInstance {
         return `You can end it yourself under Bets in BCS${opens === null ? "" : ` in ${duration(opens - clubTime())}`}.`;
     }
 
-    /** A lost rule got in the player's way: say where it comes from, now and then. */
-    explainRule(id: string): void {
+    /** Where a lost rule comes from and how it ends; null for every other rule. */
+    reasonFor(id: string): string | null {
         const debt = this.Debts.find((d) => id in d.rules);
-        if (debt && this.explainNow(id)) {
-            BCSNotifyPlayer(`The rule "${this.rules.getDefinition(id)?.name ?? id}" is on because you lost a bet to ${debt.winnerName}. ${this.howItEnds(debt)}`);
-        }
+        return debt ? `you lost it in a bet to ${debt.winnerName}. ${this.howItEnds(debt)}` : null;
     }
 
     private reminded = false;
@@ -1046,7 +1069,9 @@ export default class Bets extends ModuleInstance {
             return !item.once && worn && worn.Asset.Name !== item.asset && !this.untouchable(worn);
         });
         if (replaced.length > 0) {
-            this.Data.debts = this.Debts.map((debt) => ({ ...debt, items: debt.items.filter((item) => !replaced.includes(item)) }))
+            this.Data.debts = this.Debts
+                .map((debt) => (debt.items.some((item) => replaced.includes(item))
+                    ? { ...debt, fewer: true, items: debt.items.filter((item) => !replaced.includes(item)) } : debt))
                 .filter((debt) => debt.items.length > 0 || Object.keys(debt.rules).length > 0);
             this.changed();
         }
@@ -1250,17 +1275,22 @@ export default class Bets extends ModuleInstance {
         } else if (content.action === "letOff") {
             const debt = this.Debts.find((d) => d.id === content.debt);
             if (debt && this.mayEnd(debt, member)) {
-                this.endDebt(debt.id, `${sender.Nickname || sender.Name} let you off: ${debt.text}.`);
+                this.endDebt(debt.id, `${nameOf(sender)} let you off: ${debt.text}.`);
             }
         } else if (content.action === "stopAll") {
             if (this.authority.isOwner(member)) {
-                const name = sender.Nickname || sender.Name;
+                const name = nameOf(sender);
                 this.leave(true, this.Table ? `${name} took you away from the table.` : undefined);
                 for (const debt of [...this.Debts]) {
                     this.endDebt(debt.id, `${name} let you off: ${debt.text}.`);
                 }
                 this.changed();
             }
+        } else if (content.action === "leave" && this.invitation?.member === member && this.invitation.id === content.id) {
+            this.invitation.withdrawn.abort();
+        } else if (content.action === "join" && typeof content.id === "string" && content.id !== this.Table?.id) {
+            // The yes came just after the player got up: nobody should wait at an empty table
+            SendBCSMessage({ message: "Bet", action: "leave", id: content.id.slice(0, 40), reason: "they changed their mind" }, member);
         } else if (this.Other?.member === member && content.id === this.Table?.id) {
             void this.inTurn(() => (this.Other?.member === member && content.id === this.Table?.id ? this.atTable(content) : undefined));
         }
@@ -1316,6 +1346,9 @@ export default class Bets extends ModuleInstance {
     private timer: ReturnType<typeof setInterval> | null = null;
 
     tick(): void {
+        if (this.invitation && !FindCharacterInRoom(this.invitation.member, { Name: false, Nickname: false })) {
+            this.invitation.withdrawn.abort();
+        }
         if (this.Table !== null && this.Other) {
             const waited = Date.now() - this.phaseSince;
             if (!FindCharacterInRoom(this.Other.member, { Name: false, Nickname: false })) {

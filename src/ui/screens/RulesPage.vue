@@ -315,7 +315,7 @@ function discard(): void {
         <div class="flex min-h-0 flex-1 gap-6">
             <div class="min-w-0 flex-1 overflow-y-auto pr-2" :class="{ 'hidden @3xl:block': opened }">
                 <p v-if="groups.length === 0" class="text-fg-dim">
-                    {{ search.trim() ? "No rule with that name." : "No rules are on. Pick a preset, or open All rules." }}
+                    {{ search.trim() ? "No rule with that name." : `No rules are on.${canEdit ? " Pick a preset, or open All rules." : ""}` }}
                 </p>
                 <p v-if="groups.length === 0 && !search.trim() && local" class="pt-2 text-fg-dim">
                     New here? The Help button at the top answers the most common questions.

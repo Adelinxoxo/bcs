@@ -1,4 +1,5 @@
 import { debug, err } from "@/system/Console";
+import { InfoBeep } from "@/utils/BCUtils";
 import { knownMember } from "@/utils/MemberCache";
 
 export interface BCSMessageContent {
@@ -85,6 +86,17 @@ export function SafeReasonSuffix(reason: unknown): string {
     return typeof reason === "string" ? `: ${reason.slice(0, 200)}` : ".";
 }
 
+/** What people in the club call this character. */
+export function nameOf(C: Character): string {
+    return C.Nickname || C.Name;
+}
+
+/** Someone's BCS did not take a change. That is about permissions: the person themselves said nothing. */
+export function NotifyRefused(from: Character, what: string, reason: unknown): void {
+    BCSNotifyPlayer(`${nameOf(from)}'s BCS did not accept your ${what}${SafeReasonSuffix(typeof reason === "string" && reason.startsWith("no permission")
+        ? "you are not allowed to do that there. They decide who may, under Permissions in their BCS." : reason)}`);
+}
+
 /** Displays text to the local player only, in BCS's muted purple style. */
 export function NotifyPlayer(content: string, timeout?: number): void {
     const darkTheme = Player.ChatSettings?.ColorTheme === "Dark" || Player.ChatSettings?.ColorTheme === "Dark2";
@@ -105,6 +117,18 @@ export function NotifyPlayer(content: string, timeout?: number): void {
  */
 export function BCSNotifyPlayer(content: string, timeout?: number): void {
     NotifyPlayer(`BCS: ${EscapeHtml(content)}`, timeout);
+}
+
+/**
+ * Something the player has to see right now, like what just stopped them. The
+ * chat is not in sight outside a room or behind an open menu, so there it also
+ * comes as a pop-up.
+ */
+export function TellPlayer(content: string): void {
+    BCSNotifyPlayer(content);
+    if (!ServerPlayerIsInChatRoom() || CurrentScreen !== "ChatRoom" || CurrentCharacter !== null) {
+        InfoBeep(`BCS: ${content}`, Math.min(15_000, 4000 + content.length * 50));
+    }
 }
 
 /**
@@ -152,15 +176,11 @@ export function FindCharacterInRoom(search: string | number, {
 
 export function MemberNumberToName(member: number, notFound: string = "Unknown"): string {
     if (member === Player.MemberNumber) {
-        return Player.Name;
-    }
-    const friend = Player.FriendNames?.get(member);
-    if (friend) {
-        return friend;
+        return nameOf(Player);
     }
     const inRoom = FindCharacterInRoom(member, { MemberNumber: true, Nickname: false, Name: false });
     // Offline and not a friend: fall back to the persistent member cache
-    return inRoom?.Name ?? knownMember(member)?.name ?? notFound;
+    return (inRoom && nameOf(inRoom)) ?? Player.FriendNames?.get(member) ?? knownMember(member)?.name ?? notFound;
 }
 
 export function ArrayToReadableString(arr: string[]): string {

@@ -1,4 +1,5 @@
 import { RuleContext, RuleDefinition } from "@/system/rules/RuleTypes";
+import { blockKneelButton } from "@/rules/roomButtons";
 import { stringListValue } from "@/system/gui/Settings";
 
 /** Every pose the self pose menu can offer, for validating configured names. */
@@ -37,6 +38,27 @@ function addPoseClickStatus(ctx: RuleContext, key: string, callback: PoseClickSt
     });
 }
 
+/** Greys out every button leading to a forbidden pose, in the pose menu and above the room; `tried` hears of clicks on them. */
+function greyOutPoses(ctx: RuleContext, id: string, name: string, forbidden: (poseName: string) => boolean, tried: () => void): void {
+    addPoseClickStatus(ctx, `BCS_${id}`, (C, pose) =>
+        ctx.isEnforced() && C.IsPlayer() && forbidden(pose.Name) ? `Blocked by BCS rule: "${name}"` : null);
+    ctx.hook("DialogSelfMenuMapping.Pose.eventListeners._ClickDisabledButton", 0, (args, next) => {
+        // Hooks do not forward `this` (the button), but the event's
+        // currentTarget is that same button
+        const menu = DialogSelfMenuMapping.Pose as unknown as {
+            C: Character | null;
+            _GetClickedObject(button: HTMLButtonElement): Pose | null;
+        };
+        const button = (args[0] as MouseEvent | undefined)?.currentTarget;
+        const pose = button instanceof HTMLButtonElement ? menu._GetClickedObject(button) : null;
+        if (ctx.isEnforced() && menu.C?.IsPlayer() && pose && forbidden(pose.Name)) {
+            tried();
+        }
+        return next(args);
+    });
+    blockKneelButton(ctx, name, forbidden, tried);
+}
+
 /** Case-insensitive match of a configured pose list against a pose name. */
 function poseListed(ctx: RuleContext, settingName: string, poseName: string): boolean {
     return stringListValue(ctx.setting<unknown>(settingName))
@@ -61,10 +83,10 @@ function poseBlockRule(
         announceViolation: "{Name} changed into a pose a rule forbids.",
         settings,
         load(ctx) {
-            addPoseClickStatus(ctx, `BCS_${id}`, (C, pose) =>
-                ctx.isEnforced() && C.IsPlayer() && applies(ctx, pose.Name)
-                    ? `Blocked by BCS rule: "${name}"`
-                    : null);
+            greyOutPoses(ctx, id, name, (pose) => applies(ctx, pose), () => {
+                ctx.triggerAttempt();
+                ctx.notify("A rule forbids you from changing your pose.");
+            });
             // The unaided-status clamp catches every non-menu path too (e.g.
             // chat commands and other mods going through the pose framework)
             ctx.hook("PoseCanChangeUnaidedStatus", 0, (args, next) => {
@@ -80,20 +102,6 @@ function poseBlockRule(
                 const pose = args[2] as Pose;
                 if (ctx.inEffect() && !ctx.isEnforced() && C.IsPlayer() && applies(ctx, pose.Name)) {
                     ctx.trigger();
-                }
-                return next(args);
-            });
-            ctx.hook("DialogSelfMenuMapping.Pose.eventListeners._ClickDisabledButton", 0, (args, next) => {
-                // Hooks do not forward `this` (the button), but the event's
-                // currentTarget is that same button
-                const menu = DialogSelfMenuMapping.Pose as unknown as {
-                    C: Character | null;
-                    _GetClickedObject(button: HTMLButtonElement): Pose | null;
-                };
-                const button = (args[0] as MouseEvent | undefined)?.currentTarget;
-                const pose = button instanceof HTMLButtonElement ? menu._GetClickedObject(button) : null;
-                if (ctx.isEnforced() && menu.C?.IsPlayer() && pose && applies(ctx, pose.Name)) {
-                    ctx.triggerAttempt();
                 }
                 return next(args);
             });
@@ -141,10 +149,10 @@ export const ForceKneeling: RuleDefinition = {
     load(ctx) {
         const standing = (poseName: string): boolean =>
             ["BaseLower", "LegsClosed", "Spread"].includes(poseName);
-        addPoseClickStatus(ctx, "BCS_body.forceKneel", (C, pose) =>
-            ctx.isEnforced() && C.IsPlayer() && standing(pose.Name)
-                ? 'Blocked by BCS rule: "Forced to kneel"'
-                : null);
+        greyOutPoses(ctx, "body.forceKneel", "Forced to kneel", standing, () => {
+            ctx.triggerAttempt();
+            ctx.notify("A rule keeps you on your knees.");
+        });
         ctx.hook("PoseCanChangeUnaidedStatus", 0, (args, next) => {
             const status = next(args) as PoseChangeStatus;
             const [C, poseName] = args as unknown as [Character, string];
@@ -300,10 +308,10 @@ export const ForcedPosition: RuleDefinition = {
             return pinned.some((t) => POSE_CATEGORY[t] === "BodyFull" || POSE_CATEGORY[t] === category);
         };
 
-        addPoseClickStatus(ctx, "BCS_body.forcedPosition", (C, pose) =>
-            ctx.isEnforced() && C.IsPlayer() && blocked(pose.Name)
-                ? 'Blocked by BCS rule: "Forced position"'
-                : null);
+        greyOutPoses(ctx, "body.forcedPosition", "Forced position", blocked, () => {
+            ctx.triggerAttempt();
+            ctx.notify("A rule keeps you in position.");
+        });
         ctx.hook("PoseCanChangeUnaidedStatus", 0, (args, next) => {
             const status = next(args) as PoseChangeStatus;
             const [C, poseName] = args as unknown as [Character, string];
@@ -403,6 +411,7 @@ export const ControlOrgasms: RuleDefinition = {
                 if (C.ArousalSettings) {
                     C.ArousalSettings.Progress = 95;
                 }
+                ctx.explainOnce("A rule keeps you on the edge.");
                 return;
             }
             if (mode === "Ruined") {
@@ -410,10 +419,12 @@ export const ControlOrgasms: RuleDefinition = {
                 Player.Effect = backup.concat("DenialMode", "RuinOrgasms");
                 const result = next(args);
                 Player.Effect = backup;
+                ctx.explainOnce("A rule ruins your orgasms.");
                 return result;
             }
             // Unresistable: the resist minigame becomes unwinnable
             ActivityOrgasmGameResistCount = 496.5;
+            ctx.explainOnce("A rule makes this one impossible to resist.");
             return next(args);
         });
     },

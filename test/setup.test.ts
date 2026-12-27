@@ -197,7 +197,7 @@ test("\"Keep as it is\" holds what the player had, and gives nothing they never 
     const player = (g as unknown as { Player: { AllowedInteractions?: number } }).Player;
     player.AllowedInteractions = 2;
     RULE_DEFINITIONS.find((d) => d.id === "settings.itemPermission")!.load({
-        cleanup: () => {}, interval: (f: () => void) => { tick = f; }, isEnforced: () => true, trigger: () => {},
+        cleanup: () => {}, interval: (f: () => void) => { tick = f; }, isEnforced: () => true, trigger: () => {}, notify: () => {},
         setting: (name: string) => (name === "value" ? "Keep as it is" : true),
         getInternal: (name: string) => kept[name], setInternal: (name: string, value: unknown) => { kept[name] = value; },
     } as never);

@@ -255,6 +255,28 @@ test("as a guest the player takes the list from the other one, but nothing impos
     assert.ok(bets.Result!.rolls);
 });
 
+test("an invitation that is taken back closes the question, and a late yes is answered", async () => {
+    core.askPlayer = (_text, withdrawn) => new Promise((resolve) => withdrawn!.addEventListener("abort", () => resolve(true)));
+    const thinking = (bets as unknown as { asked(s: Character, n: number, c: unknown): Promise<void> })
+        .asked(them, STRANGER, { message: "Bet", action: "ask", table: { id: "t7" } });
+    await receive({ action: "leave", id: "other" });
+    const before = said("leave").length;
+    await receive({ action: "leave", id: "t7" });
+    await thinking;
+    assert.equal(bets.Table, null, "nobody sits at an empty table");
+    assert.equal(said("leave").length, before);
+
+    await receive({ action: "join", id: "t8" });
+    assert.equal(last("leave").id, "t8");
+    assert.equal(last("leave").reason, "they changed their mind");
+
+    // Taken back does not count as a no: they can ask again right away
+    core.askPlayer = () => Promise.resolve(true);
+    await (bets as unknown as { asked(s: Character, n: number, c: unknown): Promise<void> })
+        .asked(them, STRANGER, { message: "Bet", action: "ask", table: { id: "t9" } });
+    assert.equal(bets.Phase, "open");
+});
+
 test("a no keeps the player away from the table", async () => {
     core.askPlayer = () => Promise.resolve(false);
     await (bets as unknown as { asked(s: Character, n: number, c: unknown): Promise<void> })
@@ -499,8 +521,10 @@ test("anyone but the player takes a lost item off for good; the player learns wh
     muchLater();
     assert.equal(worn.has("ItemMouth"), true);
     assert.match(chat().at(-1)!, /My gag.*lost it in a bet to M\d+.*Anyone else in the room can take it off you.*yourself under Bets in BCS in \d days/);
+    assert.equal(bets.info(bets.Debts[0]!).left, undefined);
     ownerChanges(77, () => worn.delete("ItemMouth"));
     assert.deepEqual(bets.Debts[0]!.items.map((item) => item.group), ["ItemArms"]);
+    assert.equal(bets.info(bets.Debts[0]!).left, "My rope");
     ownerChanges(OWNER, () => worn.delete("ItemArms"));
     assert.equal(bets.Debts.length, 0);
     muchLater();
@@ -530,12 +554,8 @@ test("what the owner or the one in sole control won, only they take off, and oth
 
 test("a lost rule says where it comes from, and the player is reminded once after login", async () => {
     await lost(rule(ME, 0));
-    bets.explainRule(TALK);
-    assert.match(chat().at(-1)!, /is on because you lost a bet to/);
-    const said = chat().length;
-    bets.explainRule(TALK);
-    bets.explainRule(SUMMON);
-    assert.equal(chat().length, said, "not with every try, and only for lost rules");
+    assert.match(rules.reasonFor(TALK), /you lost it in a bet to M9\. You can end it yourself/);
+    assert.doesNotMatch(rules.reasonFor(SUMMON), /bet/);
     (bets as unknown as { reminded: boolean }).reminded = false;
     bets.tick();
     bets.tick();

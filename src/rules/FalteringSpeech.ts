@@ -35,6 +35,7 @@ export const FalteringSpeech: RuleDefinition = {
                 return next(args);
             }
             data.Content = transformSpoken(data.Content, stutter);
+            ctx.explainOnce("A rule makes you stutter.");
             return next(args);
         });
     },

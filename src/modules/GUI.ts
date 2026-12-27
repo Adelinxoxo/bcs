@@ -4,7 +4,7 @@ import { Role } from "@/system/Roles";
 import { BCS_AUTHOR, BCS_SHORT_NAME, BCS_VERSION } from "@/system/Constants";
 import { UIWindow } from "@/ui/Shell";
 import { BCSCharacter, getChatroomCharacter } from "@/utils/BCSCharacter";
-import { BCSNotifyPlayer, MemberNumberToName } from "@/utils/Messaging";
+import { MemberNumberToName, TellPlayer } from "@/utils/Messaging";
 import { RemoteRuleAccess, discardPendingRuleEdits, pendingRuleEditCounts } from "@/system/rules/RuleAccess";
 import { modalChoice } from "@/gui/Modal";
 import type Rules from "@/modules/Rules";
@@ -132,6 +132,10 @@ export class GUI extends ModuleInstance {
         this.uiWindow?.applyTheme();
     }
 
+    private whyClosed(): string {
+        return this.ModuleManager.getModule<Core>("core")!.hardcoreExplanation();
+    }
+
     /** Hardcore option 1: the player's own BCS refuses to open while bound. */
     private hardcoreSelfBlocked(): boolean {
         return this.ModuleManager.getModule<Core>("core")?.hardcoreSelfBlocked() === true;
@@ -145,11 +149,11 @@ export class GUI extends ModuleInstance {
      */
     private remoteViewBlockReason(character: BCSCharacter): string | null {
         if (character.BCSData?.["hardcore"]?.["others"] === true && !Player.CanInteract()) {
-            return "your hands are bound";
+            return "your hands are bound, and they use hardcore mode";
         }
         const authority = this.ModuleManager.getModule<Authority>("authority");
         if (!(authority?.remoteHasPermission(character, "gui.view") ?? false)) {
-            return "no permission to view";
+            return "they did not allow you to look into it";
         }
         return null;
     }
@@ -178,7 +182,7 @@ export class GUI extends ModuleInstance {
         }
         if (reason !== null && !(own && this.betting)) {
             this.uiWindow.close();
-            BCSNotifyPlayer(`BCS closed - ${reason}.`);
+            TellPlayer(own ? this.whyClosed() : `The BCS window closed: ${reason}.`);
         }
     }
 
@@ -265,7 +269,7 @@ export class GUI extends ModuleInstance {
                     // Blocked storage - the spot just won't persist
                 }
             } else if (!this.openModalMenu()) {
-                BCSNotifyPlayer("BCS cannot open - your hands are bound.");
+                TellPlayer(this.whyClosed());
             }
         });
         window.addEventListener("resize", clamp);
@@ -314,7 +318,7 @@ export class GUI extends ModuleInstance {
         const open = this.canOpenMenuFor(character);
         const tooltip = character.isPlayer()
             ? `${BCS_SHORT_NAME}${open ? "" : " - your hands are bound"}`
-            : `${character.Nickname} uses ${BCS_SHORT_NAME}${open ? "" : ` - ${this.remoteViewBlockReason(character) ?? "no permission to view"}`}`;
+            : `${character.Nickname} uses ${BCS_SHORT_NAME}${open ? "" : ` - ${this.remoteViewBlockReason(character) ?? "please try again"}`}`;
         const state = `${character.MemberNumber}:${tooltip}`;
         if (existing?.dataset["state"] === state) {
             return;
@@ -328,6 +332,11 @@ export class GUI extends ModuleInstance {
         });
         button.dataset["state"] = state;
         button.setAttribute("aria-disabled", String(!open));
+        if (!open) {
+            // The game ignores clicks on a greyed out button; the tooltip alone never shows on a phone
+            button.addEventListener("click", () => TellPlayer(character.isPlayer() ? this.whyClosed()
+                : `You cannot open ${character.Nickname}'s BCS: ${this.remoteViewBlockReason(character) ?? "please try again"}.`), true);
+        }
         menu.append(button);
         this.placeCollarLine(character);
     }

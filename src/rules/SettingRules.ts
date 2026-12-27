@@ -126,6 +126,7 @@ function forcedSettingRule<T>(spec: ForcedSettingSpec<T>): RuleDefinition {
                     // Setting it the first time is the rule's doing, not the player's
                     if (held === wanted) {
                         ctx.trigger();
+                        ctx.notify(`A rule keeps the setting "${spec.setting}" as it is.`);
                     }
                 }
                 held = wanted;

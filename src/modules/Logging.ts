@@ -4,7 +4,7 @@ import { ModuleConfig, PermissionDefinition } from "@/system/module/ModuleTypes"
 import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
 import { Role } from "@/system/Roles";
 import { LOG_MAX_ENTRIES, LOG_REMOTE_LIMIT, LogCategory, LogEntry } from "@/system/logging/LogTypes";
-import { BCSNotifyPlayer, SafeReasonSuffix, SendBCSMessage } from "@/utils/Messaging";
+import { BCSNotifyPlayer, nameOf, NotifyRefused, SendBCSMessage } from "@/utils/Messaging";
 import { jsonClone } from "@/utils/BCUtils";
 import { AnySetting } from "@/system/gui/Settings";
 import { debug, warn } from "@/system/Console";
@@ -274,16 +274,16 @@ export default class Logging extends ModuleInstance {
                 return;
             }
             this.clear();
-            BCSNotifyPlayer(`${sender.Name} (#${senderNumber}) cleared your behavior log.`);
+            BCSNotifyPlayer(`${nameOf(sender)} (#${senderNumber}) cleared your behavior log.`);
             SendBCSMessage({ message: "LogClearResult", ok: true }, senderNumber);
         });
 
         this.addSyncListener("LogClearResult", (sender, content) => {
             const senderNumber = sender.MemberNumber;
             if (content.ok === false) {
-                BCSNotifyPlayer(`${sender.Name} rejected the clear${SafeReasonSuffix(content.reason)}`);
+                NotifyRefused(sender, "request to clear the log", content.reason);
             } else if (typeof senderNumber === "number") {
-                BCSNotifyPlayer(`${sender.Name}'s log has been cleared.`);
+                BCSNotifyPlayer(`${nameOf(sender)}'s log has been cleared.`);
                 this.requestLog(senderNumber);
             }
         });
@@ -316,8 +316,8 @@ export default class Logging extends ModuleInstance {
                     return;
                 }
                 const verb = kind === "praise" ? "praised" : "scolded";
-                this.log(kind, `${sender.Name} (#${senderNumber}) ${verb} you${text ? `: ${text}` : ""}`);
-                BCSNotifyPlayer(`${sender.Name} (#${senderNumber}) ${verb} you${text ? `: ${text}` : "."}`);
+                this.log(kind, `${nameOf(sender)} (#${senderNumber}) ${verb} you${text ? `: ${text}` : ""}`);
+                BCSNotifyPlayer(`${nameOf(sender)} (#${senderNumber}) ${verb} you${text ? `: ${text}` : "."}`);
             } else if (kind === "note") {
                 if (!authority?.hasPermission(senderNumber, "log.note")) {
                     reject("no permission");
@@ -327,8 +327,8 @@ export default class Logging extends ModuleInstance {
                     reject("empty note");
                     return;
                 }
-                this.log("note", `Note from ${sender.Name} (#${senderNumber}): ${text}`);
-                BCSNotifyPlayer(`${sender.Name} (#${senderNumber}) left a note in your log.`);
+                this.log("note", `Note from ${nameOf(sender)} (#${senderNumber}): ${text}`);
+                BCSNotifyPlayer(`${nameOf(sender)} (#${senderNumber}) left a note in your log.`);
             } else {
                 reject("invalid kind");
                 return;
@@ -339,7 +339,7 @@ export default class Logging extends ModuleInstance {
         this.addSyncListener("LogAddResult", (sender, content) => {
             const senderNumber = sender.MemberNumber;
             if (content.ok === false) {
-                BCSNotifyPlayer(`${sender.Name} rejected the log entry${SafeReasonSuffix(content.reason)}`);
+                NotifyRefused(sender, "log entry", content.reason);
             } else if (typeof senderNumber === "number") {
                 BCSNotifyPlayer("Delivered.");
                 // Refresh our view of their log

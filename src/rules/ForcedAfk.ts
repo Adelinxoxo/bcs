@@ -131,6 +131,9 @@ export const ForcedAfkBehavior: RuleDefinition = {
 
         const onActivity = (): void => {
             lastActivity = Date.now();
+            if (idle && (appliedEmoticon || appliedEyes || ctx.setting<boolean>("kneel"))) {
+                ctx.explainOnce("While you were away, a rule changed how you look.");
+            }
             wake();
         };
         for (const event of AFK_EVENTS) {

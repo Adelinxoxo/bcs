@@ -16,6 +16,8 @@ interface ModalOptions {
      * and without an answer it counts as the last button after this long.
      */
     unansweredAfter?: number;
+    /** Takes the question back; it then counts as the last button */
+    withdrawn?: AbortSignal;
     /** Style the affirmative button red for destructive actions */
     danger?: boolean;
 }
@@ -34,6 +36,11 @@ export function modalOpen(): boolean {
 }
 
 function buildModal(options: ModalOptions, resolve: (result: ModalResult) => void): void {
+    const cancel = options.buttons[options.buttons.length - 1]!;
+    if (options.withdrawn?.aborted) {
+        resolve({ button: cancel, value: "" });
+        return;
+    }
     const overlay = document.createElement("div");
     overlay.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.55);"
         + "z-index:100000;display:flex;align-items:center;justify-content:center;";
@@ -75,11 +82,15 @@ function buildModal(options: ModalOptions, resolve: (result: ModalResult) => voi
     let unanswered: ReturnType<typeof setTimeout> | undefined;
     const finish = (button: string): void => {
         clearTimeout(unanswered);
+        options.withdrawn?.removeEventListener("abort", takeBack);
         openModals--;
         document.removeEventListener("keydown", onKey, true);
         overlay.remove();
         resolve({ button, value: input?.value ?? "" });
     };
+
+    const takeBack = (): void => finish(cancel);
+    options.withdrawn?.addEventListener("abort", takeBack);
 
     options.buttons.forEach((label, i) => {
         const btn = document.createElement("button");
@@ -106,7 +117,7 @@ function buildModal(options: ModalOptions, resolve: (result: ModalResult) => voi
             finish(options.buttons[0]!);
         } else if (event.key === "Escape") {
             event.stopPropagation();
-            finish(options.buttons[options.buttons.length - 1]!);
+            finish(cancel);
         }
     };
     document.addEventListener("keydown", onKey, true);
@@ -115,7 +126,7 @@ function buildModal(options: ModalOptions, resolve: (result: ModalResult) => voi
     document.body.appendChild(overlay);
     openModals++;
     if (options.unansweredAfter !== undefined) {
-        unanswered = setTimeout(() => finish(options.buttons[options.buttons.length - 1]!), options.unansweredAfter);
+        unanswered = setTimeout(() => finish(cancel), options.unansweredAfter);
         return;
     }
     (input ?? card).focus();
@@ -139,8 +150,8 @@ export function modalConfirm(text: string, danger = false): Promise<boolean> {
 }
 
 /** A yes/no question on behalf of someone else; no answer within the time means no. */
-export function modalAsk(text: string, unansweredAfter: number): Promise<boolean> {
-    return showModal({ text, buttons: ["Yes", "No"], unansweredAfter }).then((r) => r.button === "Yes");
+export function modalAsk(text: string, unansweredAfter: number, withdrawn?: AbortSignal): Promise<boolean> {
+    return showModal({ text, buttons: ["Yes", "No"], unansweredAfter, withdrawn }).then((r) => r.button === "Yes");
 }
 
 /** prompt() replacement; null when cancelled. */

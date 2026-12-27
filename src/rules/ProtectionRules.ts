@@ -1,4 +1,4 @@
-import { RuleDefinition } from "@/system/rules/RuleTypes";
+import { RuleContext, RuleDefinition } from "@/system/rules/RuleTypes";
 import { RoleNames, roleFromName } from "@/system/Roles";
 
 /**
@@ -11,6 +11,15 @@ import { RoleNames, roleFromName } from "@/system/Roles";
  * any UI path the capability checks miss.
  */
 
+/** An option the rule takes out of the menu; says so when it would have been there. */
+function withheld(ctx: RuleContext, forbidden: boolean, available: boolean): boolean {
+    if (!available || !forbidden || !ctx.isEnforced()) {
+        return available;
+    }
+    ctx.hides();
+    return false;
+}
+
 export const ForbidOwnerChanges: RuleDefinition = {
     id: "protect.ownerChanges",
     name: "Forbid club owner changes",
@@ -20,10 +29,7 @@ export const ForbidOwnerChanges: RuleDefinition = {
     bcxEquivalent: "rc_club_owner",
     load(ctx) {
         ctx.hook("ChatRoomOwnershipOptionIs", 5, (args, next) => {
-            if (ctx.isEnforced() && args[0] === "CanStartTrial") {
-                return false;
-            }
-            return next(args);
+            return withheld(ctx, args[0] === "CanStartTrial", next(args));
         });
         for (const fn of [
             "ManagementCanBeReleasedOnline",
@@ -32,7 +38,7 @@ export const ForbidOwnerChanges: RuleDefinition = {
             "ManagementCanBeReleased",
             "ManagementCannotBeReleased",
         ] as const) {
-            ctx.hook(fn, 5, (args, next) => !ctx.isEnforced() && next(args));
+            ctx.hook(fn, 5, (args, next) => withheld(ctx, true, next(args)));
         }
         ctx.hook("ManagementCannotBeReleasedExtreme", 5, (args, next) => ctx.isEnforced() || next(args));
         // Every way out ends here. Being released by the owner arrives with push = false and goes through
@@ -66,10 +72,7 @@ export const ForbidNewLovers: RuleDefinition = {
     bcxEquivalent: "rc_lover_new",
     load(ctx) {
         ctx.hook("ChatRoomLovershipOptionIs", 5, (args, next) => {
-            if (ctx.isEnforced() && (args[0] === "CanOfferBeginDating" || args[0] === "CanBeginDating")) {
-                return false;
-            }
-            return next(args);
+            return withheld(ctx, args[0] === "CanOfferBeginDating" || args[0] === "CanBeginDating", next(args));
         });
         ctx.hook("ChatRoomSendLovershipRequest", 5, (args, next) => {
             if (ctx.isEnforced()
@@ -95,7 +98,7 @@ export const ForbidBreakingUp: RuleDefinition = {
             "ManagementCanBreakDatingLoverOnline",
             "ManagementCanBreakUpLoverOnline",
         ] as const) {
-            ctx.hook(fn, 5, (args, next) => !ctx.isEnforced() && next(args));
+            ctx.hook(fn, 5, (args, next) => withheld(ctx, true, next(args)));
         }
         // BC's chat-room breakup option ("Tell X you want to break up")
         // bypasses Management entirely; its IsLoverOfPlayer prerequisite
@@ -120,10 +123,7 @@ export const ForbidNewSubmissives: RuleDefinition = {
     bcxEquivalent: "rc_sub_new",
     load(ctx) {
         ctx.hook("ChatRoomOwnershipOptionIs", 5, (args, next) => {
-            if (ctx.isEnforced() && args[0] === "CanOfferStartTrial") {
-                return false;
-            }
-            return next(args);
+            return withheld(ctx, args[0] === "CanOfferStartTrial", next(args));
         });
         ctx.hook("ChatRoomSendOwnershipRequest", 5, (args, next) => {
             if (ctx.isEnforced() && args[0] === "Propose" && ChatRoomOwnershipOption === "CanOfferStartTrial") {
@@ -143,7 +143,7 @@ export const ForbidDisowning: RuleDefinition = {
     category: "Protection",
     bcxEquivalent: "rc_sub_leave",
     load(ctx) {
-        ctx.hook("ChatRoomIsOwnedByPlayer", 5, (args, next) => !ctx.isEnforced() && next(args));
+        ctx.hook("ChatRoomIsOwnedByPlayer", 5, (args, next) => withheld(ctx, true, next(args)));
         ctx.hook("ChatRoomSendOwnershipRequest", 5, (args, next) => {
             if (ctx.isEnforced() && args[0] === "Release") {
                 ctx.triggerAttempt(CurrentCharacter?.MemberNumber);

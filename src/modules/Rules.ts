@@ -5,7 +5,7 @@ import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
 import { Role } from "@/system/Roles";
 import { RuleContext, RuleDefinition, RuleStateData, UNHEARD, defaultRuleState } from "@/system/rules/RuleTypes";
 import { RULE_DEFINITIONS } from "@/rules/index";
-import { BCSMessageContent, BCSNotifyPlayer, EscapeHtml, SafeReasonSuffix, SendAction, SendBCSMessage } from "@/utils/Messaging";
+import { BCSMessageContent, BCSNotifyPlayer, nameOf, NotifyRefused, SendAction, SendBCSMessage, TellPlayer } from "@/utils/Messaging";
 import { decodeExport, encodeExport } from "@/utils/ExportImport";
 import { jsonClone } from "@/utils/BCUtils";
 import { ConditionData, conditionsExpired, conditionsMet, sanitizeConditions } from "@/system/conditions/Conditions";
@@ -40,6 +40,8 @@ const SAFEWORD = "settings.safeword";
 const SAFEWORD_OFF = "It turns the game's safeword off.";
 /** Switching on this many rules in one go is as big a step as a preset. */
 const MANY_RULES = 5;
+/** How long BCS waits before it says again which rule is in the way. */
+const EXPLAIN_AGAIN = 10 * 60_000;
 
 export default class Rules extends ModuleInstance {
 
@@ -660,6 +662,7 @@ export default class Rules extends ModuleInstance {
     }
 
     override Load(): void {
+        this.addHook("ChatRoomSendChat", 0, (args, next) => this.keepStoppedText(() => next(args)) as void);
         // One-time slim-down: stored records identical to the rule's defaults
         // carry no information - older builds mass-materialized all ~85 of
         // them, bloating every save and room-wide sync message
@@ -719,7 +722,7 @@ export default class Rules extends ModuleInstance {
         this.addSyncListener("RuleCommandBatch", (sender, content) => this.onRuleCommandBatch(sender, content));
         this.addSyncListener("RuleCommandResult", (sender, content) => {
             if (content.ok === false) {
-                BCSNotifyPlayer(`${sender.Name} rejected the rule change${SafeReasonSuffix(content.reason)}`);
+                NotifyRefused(sender, "rule change", content.reason);
                 // Our optimistic mirror is wrong - ask for a fresh sync
                 this.ModuleManager.getModule<DataSync>("data-sync")?.settingSync(true, sender.MemberNumber);
             }
@@ -728,8 +731,7 @@ export default class Rules extends ModuleInstance {
             const failures = Array.isArray(content.failures) ? content.failures : [];
             if (content.ok === false && failures.length > 0) {
                 const first = failures[0] as { reason?: string } | undefined;
-                BCSNotifyPlayer(`${sender.Name} rejected ${failures.length} of your rule change${failures.length === 1 ? "" : "s"}`
-                    + `${typeof first?.reason === "string" ? ` (${EscapeHtml(first.reason.slice(0, 200))})` : ""}.`);
+                NotifyRefused(sender, failures.length === 1 ? "rule change" : `${failures.length} rule changes`, first?.reason);
                 // Some optimistic mirror edits are wrong - ask for a fresh sync
                 this.ModuleManager.getModule<DataSync>("data-sync")?.settingSync(true, sender.MemberNumber);
             }
@@ -744,6 +746,8 @@ export default class Rules extends ModuleInstance {
         for (const id of [...this.installed]) {
             this.uninstallRule(id);
         }
+        clearTimeout(this.hiddenTimer);
+        this.hiddenTimer = undefined;
         super.Unload();
     }
 
@@ -830,7 +834,15 @@ export default class Rules extends ModuleInstance {
                 this.reportTrigger(definition.id, "triggerAttempt", target ?? null);
                 this.announceBreach(definition, "triggerAttempt");
             },
-            notify: (message: string) => BCSNotifyPlayer(message),
+            notify: (message: string) => {
+                TellPlayer(this.pendingWhy.has(definition.id) ? `${message} ${this.nameAndWhy(definition.id)}` : message);
+            },
+            hides: (rarely = false) => this.hidden(definition.id, rarely),
+            explainOnce: (message: string) => {
+                if (this.dueAgain(definition.id, true)) {
+                    TellPlayer(`${message} ${this.nameAndWhy(definition.id)}`);
+                }
+            },
             isOwner: (memberNumber: number) =>
                 this.ModuleManager.getModule<Authority>("authority")?.isOwner(memberNumber) === true,
             highestRoleOf: (memberNumber: number) => {
@@ -857,7 +869,95 @@ export default class Rules extends ModuleInstance {
     private reportTrigger(rule: string, type: "trigger" | "triggerAttempt", target: number | null): void {
         debug(`Rule ${type}: ${rule}`, target === null ? "" : `target #${target}`);
         this.Events.emit("ruleTriggered", { rule, type, target });
-        this.bets?.explainRule(rule);
+        this.speechStopped ||= type === "triggerAttempt" && this.registry.get(rule)?.category === "Speech";
+        if (this.peekRuleState(rule).enforce && !this.pendingWhy.has(rule) && this.dueAgain(rule)) {
+            // The rule's own message comes right after this and takes the reason along; if it has none, the reason comes alone
+            this.pendingWhy.add(rule);
+            queueMicrotask(() => {
+                if (this.pendingWhy.has(rule)) {
+                    TellPlayer(`The rule "${this.registry.get(rule)?.name ?? rule}" is on: ${this.takeWhy(rule)}`);
+                }
+            });
+        }
+    }
+
+    // --- Telling the player what stops them ---
+
+    /** Rules that just stopped the player and still have to say where they come from. */
+    private readonly pendingWhy = new Set<string>();
+    /** Rules that just took buttons away. */
+    private readonly pendingHidden = new Set<string>();
+    private hiddenTimer: ReturnType<typeof setTimeout> | undefined;
+    /** When each reason was last given, so it does not come with every try. */
+    private readonly explained = new Map<string, number>();
+
+    private dueAgain(id: string, rarely = false): boolean {
+        const last = this.explained.get(id);
+        return last === undefined || (!rarely && Date.now() - last >= EXPLAIN_AGAIN);
+    }
+
+    private takeWhy(id: string): string {
+        this.pendingWhy.delete(id);
+        this.explained.set(id, Date.now());
+        return this.reasonFor(id);
+    }
+
+    /** Behind a message that says already what the rule does. */
+    private nameAndWhy(id: string): string {
+        return `It is "${this.registry.get(id)?.name ?? id}": ${this.takeWhy(id)}`;
+    }
+
+    /** A rule stopped what the player was just saying. */
+    private speechStopped = false;
+    /** What a rule stopped goes back into the chat box, so nobody has to write a long line again because of one word. */
+    private keepStoppedText(send: () => unknown): unknown {
+        const input = document.getElementById("InputChat") as HTMLTextAreaElement | null;
+        const text = input?.value ?? "";
+        this.speechStopped = false;
+        const result = send();
+        if (this.speechStopped && input && input.value === "" && text !== "") {
+            input.value = text;
+            input.dispatchEvent(new InputEvent("input"));
+        }
+        return result;
+    }
+
+    /** Where a rule comes from and who can lift it, in one or two sentences. */
+    reasonFor(id: string): string {
+        const lost = this.bets?.reasonFor(id);
+        if (lost) {
+            return lost;
+        }
+        if (this.isRuleCollarLocked(id)) {
+            return "it belongs to your eternal collar. Only your owner can take that off.";
+        }
+        const by = this.peekRuleState(id).addedBy;
+        const own = !by || by.member === Player.MemberNumber;
+        const from = own ? "you put it on yourself." : `${by.name} put it on you.`;
+        const out = this.isRuleOwnerLocked(id) ? "Only your owner can switch it off."
+            : this.canEdit() ? "You can switch it off under Rules in your BCS."
+                : "Whoever controls your BCS can switch it off.";
+        return `${from} ${out}`;
+    }
+
+    /** Several rules take buttons from the same menu: one message for all of them. */
+    private hidden(id: string, rarely: boolean): void {
+        if (this.pendingHidden.has(id) || !this.dueAgain(id, rarely)) {
+            return;
+        }
+        this.pendingHidden.add(id);
+        this.hiddenTimer ??= setTimeout(() => {
+            this.hiddenTimer = undefined;
+            const ids = [...this.pendingHidden];
+            this.pendingHidden.clear();
+            ids.forEach((rule) => this.explained.set(rule, Date.now()));
+            const names = ids.map((rule) => `"${this.registry.get(rule)?.name ?? rule}"`);
+            const reasons = new Set(ids.map((rule) => this.reasonFor(rule)));
+            TellPlayer(ids.length === 1
+                ? `Some buttons or options are missing because of the rule ${names[0]}: ${[...reasons][0]}`
+                : `Some buttons or options are missing because of the rules ${names.slice(0, -1).join(", ")} and ${names.at(-1)}. `
+                    + "Your BCS shows under Rules where they come from and who can switch them off.");
+        }, 150);
     }
 
     /** So whoever is in charge can see what the player changed while they were away. */
@@ -914,7 +1014,7 @@ export default class Rules extends ModuleInstance {
                 return { ok: false, reason: "their Dominant setup does not accept rules" };
             }
             const before = this.ActivePreset?.name;
-            const skipped = this.applyRulePreset(value ?? null, { member: senderNumber, name: sender.Name });
+            const skipped = this.applyRulePreset(value ?? null, { member: senderNumber, name: nameOf(sender) });
             if (skipped === null) {
                 return { ok: false, reason: "they do not know this preset" };
             }
@@ -985,7 +1085,7 @@ export default class Rules extends ModuleInstance {
         let applied = false;
         let verb = "changed";
         if (action === "setActive" && typeof value === "boolean") {
-            this.setRuleActive(rule, value, { member: senderNumber, name: sender.Name });
+            this.setRuleActive(rule, value, { member: senderNumber, name: nameOf(sender) });
             verb = value ? "activated" : "deactivated";
             applied = true;
         } else if (action === "setEnforce" && typeof value === "boolean") {
@@ -1064,7 +1164,7 @@ export default class Rules extends ModuleInstance {
                 const preset = action === "applyPreset" ? resolvePreset(value, (id) => this.registry.has(id)) : null;
                 if (preset !== null) {
                     const about = preset.description || (SAFEWORD in preset.rules ? SAFEWORD_OFF : "");
-                    return `${sender.Name} (#${senderNumber}) wants to put you in the preset "${preset.name}" `
+                    return `${nameOf(sender)} (#${senderNumber}) wants to put you in the preset "${preset.name}" `
                         + `(${Object.keys(preset.rules).length} rules).\n\n${about ? `${about}\n\n` : ""}Do you let them?`;
                 }
             }
@@ -1081,7 +1181,7 @@ export default class Rules extends ModuleInstance {
         }
         const names = [...added];
         const more = names.length > 8 ? ` and ${names.length - 8} more` : "";
-        return `${sender.Name} (#${senderNumber}) wants to switch on ${names.length === 1 ? "a rule" : `${names.length} rules`} for you: `
+        return `${nameOf(sender)} (#${senderNumber}) wants to switch on ${names.length === 1 ? "a rule" : `${names.length} rules`} for you: `
             + `${names.slice(0, 8).join(", ")}${more}.\n\n${safeword ? `${SAFEWORD_OFF}\n\n` : ""}Do you let them?`;
     }
 
@@ -1098,9 +1198,9 @@ export default class Rules extends ModuleInstance {
 
     /** Tells the player what someone just did, and logs it. */
     private record(sender: Character, senderNumber: number, result: { notify: string; log: string }): void {
-        BCSNotifyPlayer(`${sender.Name} (#${senderNumber}) ${result.notify}.`);
+        BCSNotifyPlayer(`${nameOf(sender)} (#${senderNumber}) ${result.notify}.`);
         this.ModuleManager.getModule<Logging>("logging")
-            ?.log("rule", `${sender.Name} (#${senderNumber}) ${result.log}`);
+            ?.log("rule", `${nameOf(sender)} (#${senderNumber}) ${result.log}`);
     }
 
     /** Whether this person may put the player in presets. */
@@ -1201,9 +1301,9 @@ export default class Rules extends ModuleInstance {
             const first = commands[0]!;
             const done = failures.length === 0 && commands.every((c) => c.action === "setActive" && c.value === first.value)
                 ? `switched ${applied} rule${applied === 1 ? "" : "s"} ${first.value === true ? "on" : "off"}` : "changed rules";
-            BCSNotifyPlayer(`${sender.Name} (#${senderNumber}) ${done}: ${shown}${more}.`);
+            BCSNotifyPlayer(`${nameOf(sender)} (#${senderNumber}) ${done}: ${shown}${more}.`);
             this.ModuleManager.getModule<Logging>("logging")
-                ?.log("rule", `${sender.Name} (#${senderNumber}) ${done} (${shown}${more})`);
+                ?.log("rule", `${nameOf(sender)} (#${senderNumber}) ${done} (${shown}${more})`);
         }
         SendBCSMessage({ message: "RuleCommandBatchResult", ok: failures.length === 0, applied, failures }, senderNumber);
         if (applied > 0) {

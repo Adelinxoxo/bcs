@@ -1,10 +1,9 @@
 import { RuleDefinition, RuleContext } from "@/system/rules/RuleTypes";
 
 /**
- * Lock/key rules hide the relevant dialog buttons while enforced. Like the
- * protection pack these are silent blockers - DialogMenuButtonBuild runs every
- * frame, so the forbidden action's button simply never appears rather than
- * triggering repeatedly.
+ * Lock/key rules hide the relevant dialog buttons while enforced. There is no
+ * attempt to report: the forbidden action's button simply never appears. The
+ * player is told now and then which rule took it away.
  */
 
 type ButtonMatch = (button: string) => boolean;
@@ -31,7 +30,10 @@ function buttonBlockRule(
                 if (ctx.isEnforced() && ((character.ID === 0) === onSelf)) {
                     for (let i = DialogMenuButton.length - 1; i >= 0; i--) {
                         if (match(DialogMenuButton[i]!)) {
-                            DialogMenuButton.splice(i, 1);
+                            // What the game had greyed out anyway is not missed
+                            if (!DialogMenuButton.splice(i, 1)[0]!.includes("Disabled")) {
+                                ctx.hides();
+                            }
                         }
                     }
                 }

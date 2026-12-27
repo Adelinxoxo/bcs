@@ -352,7 +352,7 @@ export default class TextCommands extends ModuleInstance {
         }
         if (!TextCommands.HARDCORE_ALLOWED.includes(sub)
             && this.ModuleManager.getModule<Core>("core")?.hardcoreSelfBlocked() === true) {
-            this.reply("Your hands are bound - BCS commands are unavailable (hardcore).");
+            this.reply(this.ModuleManager.getModule<Core>("core")!.hardcoreExplanation());
             return;
         }
         command.handler(args.slice(1));

@@ -1,4 +1,5 @@
 import { RuleDefinition } from "@/system/rules/RuleTypes";
+import { blockRoomButton } from "@/rules/roomButtons";
 
 /** Prevents the player from leaving the current chat room. */
 export const ForbidLeaving: RuleDefinition = {
@@ -11,10 +12,14 @@ export const ForbidLeaving: RuleDefinition = {
     announceAttempt: "{Name} tried to leave the room, which a rule forbids.",
     announceViolation: "{Name} left despite a rule forbidding it.",
     load(ctx) {
+        const stopped = (): void => {
+            ctx.triggerAttempt();
+            ctx.notify("A rule forbids you from leaving the room.");
+        };
+        blockRoomButton(ctx, "Exit", "Forbid leaving the room", () => true, stopped);
         ctx.hook("ChatRoomAttemptLeave", 5, (args, next) => {
             if (ctx.isEnforced()) {
-                ctx.triggerAttempt();
-                ctx.notify("A rule forbids you from leaving the room.");
+                stopped();
                 return;
             }
             ctx.trigger();

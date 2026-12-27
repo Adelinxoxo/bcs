@@ -7,7 +7,9 @@ import {
     CURSE_LOCKS, CurseItemSpec, CurseSlotData, adoptRestoredState, captureItemSpec, itemMatchesSpec,
     lockApplicableFor, stripLockState,
 } from "@/system/curses/CurseTypes";
-import { BCSMessageContent, BCSNotifyPlayer, MemberNumberToName, SafeReasonSuffix, SendAction, SendBCSMessage } from "@/utils/Messaging";
+import {
+    BCSMessageContent, BCSNotifyPlayer, MemberNumberToName, nameOf, NotifyRefused, SendAction, SendBCSMessage, TellPlayer,
+} from "@/utils/Messaging";
 import { decodeExport, encodeExport } from "@/utils/ExportImport";
 import { jsonClone } from "@/utils/BCUtils";
 import { conditionsExpired, conditionsMet, sanitizeConditions } from "@/system/conditions/Conditions";
@@ -25,6 +27,8 @@ const TICK_MS = 1500;
 const RESTORE_COOLDOWN_MS = 1200;
 /** Minimum time between "reasserted" notifications per slot - restores may repeat, chat spam must not. */
 const NOTIFY_COOLDOWN_MS = 10_000;
+/** How long somebody else is not told the same thing again. */
+const EXPLAIN_AGAIN_MS = 10 * 60_000;
 /** Consecutive non-converging restores before a slot's enforcement pauses. */
 const MAX_CONSECUTIVE_RESTORES = 4;
 /** How long a non-converging slot's enforcement stays paused. */
@@ -329,7 +333,58 @@ export default class Curses extends ModuleInstance {
         return true;
     }
 
+    /** Who last touched a cursed place, so they can be told why it does not stay that way. */
+    private readonly touchedBy = new Map<string, number>();
+    /** When each of them was told, per place. */
+    private readonly told = new Map<string, number>();
+
+    private look(group: string): string {
+        const worn = InventoryGet(Player, group as AssetGroupName);
+        return `${worn?.Asset.Name} ${worn?.Property?.LockedBy}`;
+    }
+
+    /** Where the curse comes from and who can lift it. */
+    private reasonFor(slot: CurseSlotData): string {
+        const by = slot.addedBy;
+        return `${!by || by.member === Player.MemberNumber ? "You cursed it yourself." : `${by.name} cursed it.`} ${this.canEdit()
+            ? "You can lift it under Curses in your BCS." : "Whoever controls your BCS can lift it."}`;
+    }
+
+    /** Somebody else took a cursed item off in vain, or put something there. They may not have BCS. */
+    private tellToucher(slot: CurseSlotData): void {
+        const member = this.touchedBy.get(slot.group);
+        this.touchedBy.delete(slot.group);
+        const them = member === undefined ? undefined : ChatRoomCharacter.find((C) => C.MemberNumber === member);
+        const key = `${member}:${slot.group}`;
+        if (!them || Date.now() - (this.told.get(key) ?? -Infinity) < EXPLAIN_AGAIN_MS) {
+            return;
+        }
+        this.told.set(key, Date.now());
+        const name = Player.Nickname || Player.Name;
+        const may = this.ModuleManager.getModule<Authority>("authority")?.hasPermission(member!, "curses.edit", slot.group) === true;
+        SendAction(`There is a curse on ${name}'s ${placeName(slot.group).toLocaleLowerCase()}, so what you did does not last. `
+            + (may ? `You can lift the curse in ${name}'s BCS, under Curses.` : `Only the people who control ${name} can lift the curse.`), them);
+    }
+
     override Load(): void {
+        for (const name of ["ChatRoomSyncItem", "ChatRoomSyncSingle"] as const) {
+            this.addHook(name, 0, (args, next) => {
+                const data = args[0] as { Source?: number; SourceMemberNumber?: number } | undefined;
+                const from = data?.Source ?? data?.SourceMemberNumber;
+                const slots = Object.values(this.Slots).filter((slot) => slot.active);
+                if (typeof from !== "number" || from === Player.MemberNumber || slots.length === 0) {
+                    return next(args);
+                }
+                const before = slots.map((slot) => this.look(slot.group));
+                const result = next(args);
+                slots.forEach((slot, i) => {
+                    if (this.look(slot.group) !== before[i]) {
+                        this.touchedBy.set(slot.group, from);
+                    }
+                });
+                return result;
+            });
+        }
         this.migrateCapturedLocks();
         this.tickTimer = setInterval(() => this.check(), TICK_MS);
 
@@ -339,7 +394,7 @@ export default class Curses extends ModuleInstance {
         this.addSyncListener("CurseCommand", (sender, content) => this.onCurseCommand(sender, content));
         this.addSyncListener("CurseCommandResult", (sender, content) => {
             if (content.ok === false) {
-                BCSNotifyPlayer(`${sender.Name} rejected the curse change${SafeReasonSuffix(content.reason)}`);
+                NotifyRefused(sender, "curse change", content.reason);
             }
         });
     }
@@ -398,7 +453,7 @@ export default class Curses extends ModuleInstance {
         let applied = false;
         let verb = "changed the curse on";
         if (action === "addCurse" && this.curseableGroups().some((g) => g.Name === group)) {
-            this.addCurse(group as AssetGroupName, { member: senderNumber, name: sender.Name });
+            this.addCurse(group as AssetGroupName, { member: senderNumber, name: nameOf(sender) });
             verb = "cursed";
             applied = true;
         } else if (action === "removeCurse" && this.Slots[group]) {
@@ -438,9 +493,9 @@ export default class Curses extends ModuleInstance {
         }
 
         const label = placeName(group);
-        BCSNotifyPlayer(`${sender.Name} (#${senderNumber}) ${verb} your ${label}.`);
+        BCSNotifyPlayer(`${nameOf(sender)} (#${senderNumber}) ${verb} your ${label}.`);
         this.ModuleManager.getModule<Logging>("logging")
-            ?.log("curse", `${sender.Name} (#${senderNumber}) ${verb} ${label}`);
+            ?.log("curse", `${nameOf(sender)} (#${senderNumber}) ${verb} ${label}`);
         SendBCSMessage({ message: "CurseCommandResult", ok: true, group }, senderNumber);
     }
 
@@ -721,10 +776,11 @@ export default class Curses extends ModuleInstance {
         debug(`Curse relocked ${slot.group} with ${slot.lock}`);
         if (now - (this.lastNotify.get(slot.group) ?? 0) >= NOTIFY_COOLDOWN_MS) {
             this.lastNotify.set(slot.group, now);
-            const groupName = placeName(slot.group);
-            BCSNotifyPlayer(`The lock on your cursed ${groupName} snapped shut again.`);
+            const groupName = placeName(slot.group).toLocaleLowerCase();
+            TellPlayer(`The lock on your cursed ${groupName} snapped shut again. ${this.reasonFor(slot)}`);
             this.Events.emit("curseTriggered", { group: slot.group, action: "relock" });
         }
+        this.tellToucher(slot);
     }
 
     /**
@@ -829,9 +885,11 @@ export default class Curses extends ModuleInstance {
         const lastNotified = this.lastNotify.get(slot.group) ?? 0;
         if (now - lastNotified >= NOTIFY_COOLDOWN_MS) {
             this.lastNotify.set(slot.group, now);
-            const groupName = placeName(slot.group);
-            BCSNotifyPlayer(`The curse on your ${groupName} reasserted itself.`);
+            const groupName = placeName(slot.group).toLocaleLowerCase();
+            const what = spec === null ? "it has to stay empty" : action === "update" ? `"${spec.name}" has to stay exactly as it was` : `"${spec.name}" came back`;
+            TellPlayer(`There is a curse on your ${groupName}: ${what}. ${this.reasonFor(slot)}`);
             this.Events.emit("curseTriggered", { group: slot.group, action });
         }
+        this.tellToucher(slot);
     }
 }

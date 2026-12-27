@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { COLLAR_RULES, collarLine } from "@/modules/Eternal";
 import type { CollarCommand } from "@/modules/Eternal";
 import { DAY } from "@/utils/Duration";
-import { ME, OWNER, STRANGER, command, core, eternal, g, person, rules, runHook, sent } from "./world";
+import { ME, OWNER, STRANGER, command, core, eternal, g, person, rules, hookResult, runHook, sent } from "./world";
 
 const [RULE] = COLLAR_RULES as [string];
 const send = (member: number, action: CollarCommand, sender = person(member)): Promise<string | null> => (eternal as unknown as {
@@ -51,7 +51,7 @@ test("no way out in the game either, but the owner can let go", async () => {
     await send(OWNER, "on");
     assert.equal(leaves(), false);
     assert.equal(runHook("ChatRoomSendOwnershipRequest", ["Break"]), false);
-    assert.equal(runHook("ManagementCanBeReleasedOnline", []), false);
+    assert.equal(hookResult("ManagementCanBeReleasedOnline", [], true), false);
     assert.equal(leaves(false), true, "released by the owner");
     await send(OWNER, "off");
 });

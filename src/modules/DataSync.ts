@@ -3,13 +3,7 @@ import { ModuleConfig } from "@/system/module/ModuleTypes";
 import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
 import { debug } from "@/system/Console";
 import {
-    BCSMessageContent,
-    BCSNotifyPlayer,
-    DispatchBCSMessage,
-    FindCharacterInRoom,
-    GetBCSMessageFromChat,
-    SafeReasonSuffix,
-    SendBCSMessage,
+    BCSMessageContent, BCSNotifyPlayer, DispatchBCSMessage, FindCharacterInRoom, GetBCSMessageFromChat, nameOf, NotifyRefused, SendBCSMessage,
 } from "@/utils/Messaging";
 import type Authority from "@/modules/Authority";
 import type Logging from "@/modules/Logging";
@@ -139,7 +133,7 @@ export default class DataSync extends ModuleInstance {
         this.addSyncListener("SettingCommand", (sender, content) => this.onSettingCommand(sender, content));
         this.addSyncListener("SettingCommandResult", (sender, content) => {
             if (content.ok === false) {
-                BCSNotifyPlayer(`${sender.Name} rejected the settings change${SafeReasonSuffix(content.reason)}`);
+                NotifyRefused(sender, "change", content.reason);
             }
         });
         this.addSyncListener("SettingsRequest", (sender, content) => this.onSettingsRequest(sender, content));
@@ -299,9 +293,9 @@ export default class DataSync extends ModuleInstance {
         const change = `"${setting.label}" ${typeof sanitized === "boolean" ? `${sanitized ? "on" : "off"}`
             : typeof sanitized === "string" && sanitized !== "" ? `to ${sanitized}` : ""}`.trim();
         const verb = typeof sanitized === "boolean" ? "switched" : "changed";
-        BCSNotifyPlayer(`${sender.Name} (#${senderNumber}) ${verb} ${change} in your ${module.Config.MenuString || module.Config.Name}.`);
+        BCSNotifyPlayer(`${nameOf(sender)} (#${senderNumber}) ${verb} ${change} in your ${module.Config.MenuString || module.Config.Name}.`);
         this.ModuleManager.getModule<Logging>("logging")
-            ?.log("authority", `${sender.Name} (#${senderNumber}) ${verb} ${change} (${module.Config.MenuString || module.Config.Name})`);
+            ?.log("authority", `${nameOf(sender)} (#${senderNumber}) ${verb} ${change} (${module.Config.MenuString || module.Config.Name})`);
         SendBCSMessage({ message: "SettingCommandResult", ok: true }, senderNumber);
         // Public modules refresh mirrors via the change broadcast; private
         // ones push their fresh settings view to the editor directly

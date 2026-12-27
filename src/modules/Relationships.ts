@@ -2,7 +2,7 @@ import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig, PermissionDefinition } from "@/system/module/ModuleTypes";
 import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
 import { Role } from "@/system/Roles";
-import { BCSNotifyPlayer, MemberNumberToName, SafeReasonSuffix, SendBCSMessage } from "@/utils/Messaging";
+import { BCSNotifyPlayer, MemberNumberToName, nameOf, NotifyRefused, SendBCSMessage } from "@/utils/Messaging";
 import { containsWord, spokenPayload, spokenText } from "@/rules/speechUtils";
 import { decodeExport, encodeExport } from "@/utils/ExportImport";
 import { jsonClone } from "@/utils/BCUtils";
@@ -256,19 +256,19 @@ export default class Relationships extends ModuleInstance {
                     return;
                 }
                 this.setEntry(member, nickname, enforce === true);
-                BCSNotifyPlayer(`${sender.Name} (#${senderNumber}) set your name for ${memberName} (#${member}) `
+                BCSNotifyPlayer(`${nameOf(sender)} (#${senderNumber}) set your name for ${memberName} (#${member}) `
                     + `to "${nickname}"${enforce === true ? " - you must use it" : ""}.`);
                 this.ModuleManager.getModule<Logging>("logging")?.log("relationship",
-                    `${sender.Name} (#${senderNumber}) set the custom name for ${memberName} (#${member}) to "${nickname}"${enforce === true ? " (enforced)" : ""}`);
+                    `${nameOf(sender)} (#${senderNumber}) set the custom name for ${memberName} (#${member}) to "${nickname}"${enforce === true ? " (enforced)" : ""}`);
             } else {
                 if (this.Entries[member.toString()] === undefined) {
                     reject("no entry");
                     return;
                 }
                 this.removeEntry(member);
-                BCSNotifyPlayer(`${sender.Name} (#${senderNumber}) removed your custom name for ${memberName} (#${member}).`);
+                BCSNotifyPlayer(`${nameOf(sender)} (#${senderNumber}) removed your custom name for ${memberName} (#${member}).`);
                 this.ModuleManager.getModule<Logging>("logging")?.log("relationship",
-                    `${sender.Name} (#${senderNumber}) removed the custom name for ${memberName} (#${member})`);
+                    `${nameOf(sender)} (#${senderNumber}) removed the custom name for ${memberName} (#${member})`);
             }
             SendBCSMessage({ message: "RelationshipCommandResult", ok: true }, senderNumber);
             // Refresh the requester's view of the list
@@ -277,7 +277,7 @@ export default class Relationships extends ModuleInstance {
 
         this.addSyncListener("RelationshipCommandResult", (sender, content) => {
             if (content.ok === false) {
-                BCSNotifyPlayer(`${sender.Name} rejected the change${SafeReasonSuffix(content.reason)}`);
+                NotifyRefused(sender, "change", content.reason);
             }
         });
     }

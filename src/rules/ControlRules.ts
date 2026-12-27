@@ -110,6 +110,7 @@ export const ForbidActivities: RuleDefinition = {
                 const index = DialogMenuButton.indexOf("Activity");
                 if (index >= 0) {
                     DialogMenuButton.splice(index, 1);
+                    ctx.hides();
                 }
             }
             return result;
@@ -173,7 +174,7 @@ export const RestrictLeashing: RuleDefinition = {
             if (ServerPlayerIsInChatRoom()) {
                 const source = ChatRoomCharacter.find((ch) => ch.MemberNumber === sourceMemberNumber);
                 const sourceName = source ? (source.Nickname || source.Name) : `#${sourceMemberNumber}`;
-                SendAction(`${Player.Nickname || Player.Name}'s leash slips out of ${sourceName}'s hand.`);
+                SendAction(`${Player.Nickname || Player.Name}'s leash slips out of ${sourceName}'s hand: a rule decides who may hold it.`);
             }
             return false;
         });
@@ -201,6 +202,8 @@ export const ControlNickname: RuleDefinition = {
         // Captured fresh whenever the rule installs; an empty setting locks
         // whatever the nickname was at that moment
         const captured = Player.Nickname ?? "";
+        /** The name the player has already: giving it up is their doing, getting it is not */
+        let held: string | null = null;
         ctx.interval(() => {
             if (!ctx.isEnforced() || typeof Player === "undefined" || !Player.MemberNumber || !ServerIsConnected) {
                 return;
@@ -220,8 +223,12 @@ export const ControlNickname: RuleDefinition = {
                 }
                 // The server clears a nickname only for null, which the game's types leave out
                 ServerAccountUpdate.QueueData({ Nickname: (desired || null) as string }, true);
-                ctx.notify("A rule keeps your nickname in place.");
+                if (held === desired) {
+                    ctx.triggerAttempt();
+                }
+                ctx.notify(held === desired ? "A rule keeps your nickname in place." : "A rule changes your nickname.");
             }
+            held = desired;
         }, NICKNAME_CHECK_MS);
     },
 };

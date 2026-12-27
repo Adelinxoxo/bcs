@@ -7,7 +7,7 @@ import { InfoBeep } from "@/utils/BCUtils";
 import { BCSVersionCompare, parseBCSVersion } from "@/utils/Version";
 import { AnySetting } from "@/system/gui/Settings";
 
-import { BCSNotifyLines, BCSNotifyPlayer, EscapeHtml, SendAction, SendBCSMessage } from "@/utils/Messaging";
+import { BCSNotifyLines, BCSNotifyPlayer, EscapeHtml, nameOf, SendAction, SendBCSMessage } from "@/utils/Messaging";
 import { getChatroomCharacter } from "@/utils/BCSCharacter";
 import { KnownMember, bindMemberCache, rememberCharacter } from "@/utils/MemberCache";
 import { drawPetRings, ringEntriesFromMirror } from "@/system/pet/PetHud";
@@ -315,6 +315,14 @@ export default class Core extends ModuleInstance {
         return this.getSetting<boolean>("hardcoreSelf") === true && !Player.CanInteract();
     }
 
+    /** What to say when the player's own BCS stays closed: why, and until when. */
+    hardcoreExplanation(): string {
+        const rules = this.ModuleManager.getModule<Rules>("rules");
+        return "Your hands are bound, and in hardcore mode your BCS stays closed until they are free. "
+            + (this.hardcoreRuleForced() && rules ? `A rule does that: ${rules.reasonFor(HARDCORE_RULE)}`
+                : "You can switch that off in the Settings once your hands are free.");
+    }
+
     /**
      * Hardcore option 2: the reason a remote command from this sender must be
      * refused, or null when it may proceed. Commands travel as chat-room
@@ -334,7 +342,7 @@ export default class Core extends ModuleInstance {
     }
 
     /** Shows the question; replaceable, so the tests can answer. */
-    askPlayer: (text: string) => Promise<boolean> = (text) => modalAsk(text, ANSWER_TIME);
+    askPlayer: (text: string, withdrawn?: AbortSignal) => Promise<boolean> = (text, withdrawn) => modalAsk(text, ANSWER_TIME, withdrawn);
     private asking = false;
     private readonly saidNo = new Map<number, number>();
 
@@ -349,8 +357,9 @@ export default class Core extends ModuleInstance {
     /**
      * Asks the player on behalf of someone else, one question at a time.
      * Resolves to null for a yes, otherwise to the reason for the other side.
+     * With `withdrawn` the question can be taken back while it is on screen.
      */
-    async askFirst(sender: Character, senderNumber: number, question: string): Promise<string | null> {
+    async askFirst(sender: Character, senderNumber: number, question: string, withdrawn?: AbortSignal): Promise<string | null> {
         const refusal = this.askRefusal(senderNumber);
         if (refusal !== null) {
             return refusal;
@@ -358,9 +367,12 @@ export default class Core extends ModuleInstance {
         this.asking = true;
         SendBCSMessage({ message: "Asked" }, senderNumber);
         try {
-            const yes = await this.askPlayer(question);
+            const yes = await this.askPlayer(question, withdrawn);
+            if (withdrawn?.aborted) {
+                return "it was taken back";
+            }
             this.ModuleManager.getModule<Logging>("logging")
-                ?.log("authority", `You said ${yes ? "yes" : "no"} to ${sender.Name} (#${senderNumber}): ${question.split("\n")[0]}`);
+                ?.log("authority", `You said ${yes ? "yes" : "no"} to ${nameOf(sender)} (#${senderNumber}): ${question.split("\n")[0]}`);
             if (yes) {
                 return null;
             }
@@ -580,10 +592,10 @@ export default class Core extends ModuleInstance {
 
     override Load(): void {
         this.addSyncListener("Asked", (sender) => {
-            BCSNotifyPlayer(`${sender.Name} gets to choose first. You hear their answer here.`);
+            BCSNotifyPlayer(`${nameOf(sender)} gets to choose first. You hear their answer here.`);
         });
         this.addSyncListener("SaidYes", (sender) => {
-            BCSNotifyPlayer(`${sender.Name} said yes.`);
+            BCSNotifyPlayer(`${nameOf(sender)} said yes.`);
         });
         this.checkForUpdate();
         void this.fetchLatestVersion();

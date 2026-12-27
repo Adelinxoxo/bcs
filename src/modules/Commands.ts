@@ -9,7 +9,9 @@ import type { ActivePreset } from "@/system/rules/RulePresets";
 import { err } from "@/system/Console";
 import { meantText } from "@/rules/speechUtils";
 import { AnySetting } from "@/system/gui/Settings";
-import { BCSMessageContent, BCSNotifyPlayer, FindCharacterInRoom, SafeReasonSuffix, SendAction, SendBCSMessage } from "@/utils/Messaging";
+import {
+    BCSMessageContent, BCSNotifyPlayer, FindCharacterInRoom, nameOf, NotifyRefused, SendAction, SendBCSMessage,
+} from "@/utils/Messaging";
 import type { BCSCharacter } from "@/utils/BCSCharacter";
 import type Authority from "@/modules/Authority";
 import type Logging from "@/modules/Logging";
@@ -113,7 +115,7 @@ export default class Commands extends ModuleInstance {
         this.addSyncListener("CommandInvoke", (sender, content) => this.onCommandInvoke(sender, content));
         this.addSyncListener("CommandInvokeResult", (sender, content) => {
             if (content.ok === false) {
-                BCSNotifyPlayer(`${sender.Name} rejected the command${SafeReasonSuffix(content.reason)}`);
+                NotifyRefused(sender, "command", content.reason);
             }
         });
 
@@ -183,7 +185,7 @@ export default class Commands extends ModuleInstance {
             return;
         }
         const argument = typeof content.argument === "string" ? content.argument : "";
-        const result = this.executeValidated(senderNumber, sender.Name, definition, argument);
+        const result = this.executeValidated(senderNumber, nameOf(sender), definition, argument);
         if (result !== true) {
             reject(result);
             return;
@@ -265,7 +267,7 @@ export default class Commands extends ModuleInstance {
             reply(`Unknown command "!bcs ${commandId}" - whisper "!bcs help" for the list.`);
             return true;
         }
-        const result = this.executeValidated(senderNumber, sender.Name, definition, argument);
+        const result = this.executeValidated(senderNumber, nameOf(sender), definition, argument);
         reply(result === true ? `Command "${definition.name}" executed.` : `Command failed: ${result}`);
         return true;
     }

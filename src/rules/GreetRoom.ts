@@ -24,6 +24,7 @@ export const GreetRoom: RuleDefinition = {
                     const greeting = ctx.setting<string>("greeting").trim();
                     if (ctx.isEnforced() && greeting.length > 0) {
                         sayAsRule(greeting);
+                        ctx.explainOnce("A rule makes you greet every room.");
                     }
                 }, 1500);
             });

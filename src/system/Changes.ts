@@ -8,9 +8,13 @@ export const CHANGES: VersionNotes[] = [
     {
         version: "0.1.3",
         changes: [
+            "When something stops you, BCS says which rule, curse or bet it is, who put it on you and who can end it",
+            "Whoever takes a cursed item off you in vain is told about the curse and how to lift it",
+            "What a rule does not let you say stays in the chat box, so you can change it",
             "New Help button: how to control someone, how to end a bet, how to get out, and more",
             "Every page says what it is for, and all rules are explained in simpler words",
             "Rules that do nothing until you fill something in now tell you so",
+            "Bets: an invitation that is taken back closes by itself, and you see which lost restraints are still on",
             "Bets: you see at once why something cannot be bet, and a lost rule always counts in full",
             "\"Forbid tying up others\" now covers everyone unless you limit it to more dominant people",
         ],

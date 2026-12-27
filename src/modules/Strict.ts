@@ -2,7 +2,7 @@ import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig } from "@/system/module/ModuleTypes";
 import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
 import { modalConfirm } from "@/gui/Modal";
-import { BCSNotifyPlayer, SafeReasonSuffix, SendAction, SendBCSMessage } from "@/utils/Messaging";
+import { BCSNotifyPlayer, nameOf, SafeReasonSuffix, SendAction, SendBCSMessage } from "@/utils/Messaging";
 import { DAY, HOUR, duration } from "@/utils/Duration";
 import type { BCSCharacter } from "@/utils/BCSCharacter";
 import type { CurseSlotData } from "@/system/curses/CurseTypes";
@@ -216,7 +216,7 @@ export default class Strict extends ModuleInstance {
             }
             if (this.Data.resetAsked !== null) {
                 this.Data.resetAsked = null;
-                this.tell(`${sender.Name} refused your reset.`);
+                this.tell(`${nameOf(sender)} refused your reset.`);
             }
             return null;
         }
@@ -227,7 +227,7 @@ export default class Strict extends ModuleInstance {
             }
             if (state) {
                 this.Data.strict = null;
-                this.tell(`${sender.Name} switched your strict mode off.`);
+                this.tell(`${nameOf(sender)} switched your strict mode off.`);
             }
             return null;
         }
@@ -243,20 +243,20 @@ export default class Strict extends ModuleInstance {
             }
             return state && (!owner || this.authority.isOwner(state.by)) ? "it is on already" : this.startRefusal();
         };
-        const name = `${sender.Name} (#${member})`;
+        const name = `${nameOf(sender)} (#${member})`;
         const no = refusal() ?? (owner ? null : await this.main.askFirst(sender, member, action === "on"
-            ? `${name} wants to put you in strict mode.\n\n${this.question(sender.Name)}\n\nDo you accept?`
+            ? `${name} wants to put you in strict mode.\n\n${this.question(nameOf(sender))}\n\nDo you accept?`
             : `${name} wants to make your strict mode permanent.\n\nYou can never end it yourself then. Only your owner, `
                 + "whoever switched it on, or a full reset after 7 days can.\n\nDo you accept?")) ?? refusal();
         if (no !== null) {
             return no;
         }
         if (action === "on") {
-            this.set(member, sender.Name);
-            this.tell(`${sender.Name} put you in strict mode.`);
+            this.set(member, nameOf(sender));
+            this.tell(`${nameOf(sender)} put you in strict mode.`);
         } else {
             this.Data.strict = { ...this.State!, permanent: true };
-            this.tell(`${sender.Name} made your strict mode permanent.`);
+            this.tell(`${nameOf(sender)} made your strict mode permanent.`);
         }
         return null;
     }
@@ -397,8 +397,8 @@ export default class Strict extends ModuleInstance {
         });
         this.addSyncListener("StrictAnswer", (sender, content) => {
             BCSNotifyPlayer(content.ok === true
-                ? `${sender.Name}: ${DONE[content.action as StrictCommand] ?? "done"}.`
-                : `${sender.Name}: not possible${SafeReasonSuffix(content.reason)}`);
+                ? `${nameOf(sender)}: ${DONE[content.action as StrictCommand] ?? "done"}.`
+                : `${nameOf(sender)}: not possible${SafeReasonSuffix(content.reason)}`);
         });
         this.addHook("ServerAccountBeep", 0, (args, next) => {
             if (args[0]?.MemberNumber === Player.Ownership?.MemberNumber) {

@@ -40,7 +40,9 @@ async function giveKeys(): Promise<void> {
         return;
     }
     if (authority.keysRefusal() !== null) {
-        await modalInfo(authority.KeyHolder ? `${authority.KeyHolder.name} already has your keys.` : "You can't give your keys away right now.");
+        await modalInfo(authority.KeyHolder ? `${authority.KeyHolder.name} already has your keys.`
+            : authority.OwnerOnly ? "Your owner alone controls your BCS right now, so you have no keys to give."
+                : "With the Dominant setup nobody controls you, so your keys would do nothing. Pick another setup first, under Settings.");
         return;
     }
     const member = await picker.pickPerson({ title: "Who gets your keys?" });

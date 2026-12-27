@@ -68,6 +68,8 @@ export const ReadyToBeSummoned: RuleDefinition = {
                 // The server strips room info when the sender turned off
                 // "attach room" on the beep, or is not in a room
                 if (typeof data.ChatRoomName !== "string" || data.ChatRoomSpace == null) {
+                    ctx.notify(`${data.MemberName ?? `#${data.MemberNumber}`} tried to summon you, but the beep did not say where. `
+                        + "They have to be in a room and send the beep with the room attached.");
                     return disqualified("beep carries no room info (sender must be in a room with \"attach room\" on)");
                 }
                 if (!ChatSelectGendersAllowed(data.ChatRoomSpace, Player.GetGenders())) {

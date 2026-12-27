@@ -5,7 +5,7 @@ import { Role } from "@/system/Roles";
 import {
     ITEM_TIME_MAX_KEYS, REMOTE_MAP_CAPS, StatsSnapshot, sanitizeStatMap,
 } from "@/system/statistics/StatTypes";
-import { BCSNotifyPlayer, SafeReasonSuffix, SendBCSMessage } from "@/utils/Messaging";
+import { BCSNotifyPlayer, nameOf, NotifyRefused, SendBCSMessage } from "@/utils/Messaging";
 import { jsonClone } from "@/utils/BCUtils";
 import { debug } from "@/system/Console";
 import type Authority from "@/modules/Authority";
@@ -295,18 +295,18 @@ export default class Statistics extends ModuleInstance {
                 return;
             }
             this.resetStats();
-            BCSNotifyPlayer(`${sender.Name} (#${senderNumber}) reset your statistics.`);
+            BCSNotifyPlayer(`${nameOf(sender)} (#${senderNumber}) reset your statistics.`);
             this.ModuleManager.getModule<Logging>("logging")
-                ?.log("other", `${sender.Name} (#${senderNumber}) reset your statistics`);
+                ?.log("other", `${nameOf(sender)} (#${senderNumber}) reset your statistics`);
             SendBCSMessage({ message: "StatsResetResult", ok: true }, senderNumber);
             SendBCSMessage({ message: "StatsResponse", stats: this.snapshot() }, senderNumber);
         });
 
         this.addSyncListener("StatsResetResult", (sender, content) => {
             if (content.ok === false) {
-                BCSNotifyPlayer(`${sender.Name} rejected the reset${SafeReasonSuffix(content.reason)}`);
+                NotifyRefused(sender, "reset", content.reason);
             } else {
-                BCSNotifyPlayer(`${sender.Name}'s statistics have been reset.`);
+                BCSNotifyPlayer(`${nameOf(sender)}'s statistics have been reset.`);
             }
         });
     }
