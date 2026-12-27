@@ -11,6 +11,7 @@ import type Authority from "@/modules/Authority";
 import type Bets from "@/modules/Bets";
 import type { DebtInfo } from "@/modules/Bets";
 import type { BCSCharacter } from "@/utils/BCSCharacter";
+import SwitchBox from "@/ui/components/SwitchBox.vue";
 
 const props = defineProps<{ member?: number }>();
 const me = Player.MemberNumber;
@@ -123,7 +124,7 @@ function flipAsk(): void {
             <p v-else>Nobody else in this room has BCS.</p>
             <p v-if="note" style="color: var(--bcs-owner);">{{ note }}</p>
             <label class="flex cursor-pointer items-center gap-3">
-                <input type="checkbox" role="switch" :checked="asks" @change="flipAsk()">
+                <SwitchBox role="switch" :on="asks" @flip="flipAsk()" />
                 <span>Others may ask me for a bet</span>
             </label>
         </section>

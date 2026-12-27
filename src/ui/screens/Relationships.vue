@@ -7,6 +7,7 @@ import { MemberNumberToName } from "@/utils/Messaging";
 import { NICKNAME_MAX, isValidCustomName } from "@/modules/Relationships";
 import type Authority from "@/modules/Authority";
 import type Relationships from "@/modules/Relationships";
+import SwitchBox from "@/ui/components/SwitchBox.vue";
 
 const props = defineProps<{ member?: number }>();
 const picker = inject(PICKER_KEY)!;
@@ -166,11 +167,11 @@ function browse(): void {
                     @commit="commitName(row.member, $event)"
                 />
                 <span class="flex w-24 justify-center">
-                    <input
-                        type="checkbox" role="switch"
-                        :checked="row.entry.enforce" :disabled="!canEdit"
-                        @change="toggleEnforce(row.member)"
-                    >
+                    <SwitchBox
+                        role="switch"
+                        :on="row.entry.enforce" :disabled="!canEdit"
+                        @flip="toggleEnforce(row.member)"
+                    />
                 </span>
                 <button
                     v-if="canEdit"

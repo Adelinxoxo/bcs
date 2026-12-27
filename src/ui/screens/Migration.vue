@@ -7,6 +7,7 @@ import {
 import { describeConditions } from "@/system/conditions/Conditions";
 import type Curses from "@/modules/Curses";
 import type Rules from "@/modules/Rules";
+import SwitchBox from "@/ui/components/SwitchBox.vue";
 
 const { version, touch, core } = useBcsVersion();
 const now = useNow();
@@ -180,11 +181,10 @@ function migrate(): void {
                         class="flex cursor-pointer items-start gap-3 rounded-lg px-3 py-1.5 hover:bg-surface"
                         :class="{ 'opacity-50': item.locked || !canEdit }"
                     >
-                        <input
-                            type="checkbox" role="switch" class="mt-0.5"
-                            :checked="selected.has(key(item))" :disabled="item.locked || !canEdit"
-                            @change="toggle(item)"
-                        >
+                        <SwitchBox role="switch" class="mt-0.5"
+                            :on="selected.has(key(item))" :disabled="item.locked || !canEdit"
+                            @flip="toggle(item)"
+                        />
                         <span class="min-w-0">
                             <span class="block">{{ item.name }}</span>
                             <span class="block text-sm" :style="{ color: item.locked ? '#e05252' : 'var(--bcs-text-dim)' }">{{ detail(item) }}</span>
@@ -199,11 +199,10 @@ function migrate(): void {
                         class="flex cursor-pointer items-start gap-3 rounded-lg px-3 py-1.5 hover:bg-surface"
                         :class="{ 'opacity-50': !canEdit }"
                     >
-                        <input
-                            type="checkbox" role="switch" class="mt-0.5"
-                            :checked="selected.has(key(item))" :disabled="!canEdit"
-                            @change="toggle(item)"
-                        >
+                        <SwitchBox role="switch" class="mt-0.5"
+                            :on="selected.has(key(item))" :disabled="!canEdit"
+                            @flip="toggle(item)"
+                        />
                         <span class="min-w-0">
                             <span class="block">{{ item.label }}</span>
                             <span class="block text-sm text-fg-dim">{{ detail(item) }}</span>

@@ -1,5 +1,6 @@
 <script lang="ts">
 import { ref as moduleRef } from "vue";
+import SwitchBox from "@/ui/components/SwitchBox.vue";
 
 // Kept outside the component, so coming back from a sub page finds the list as it was
 const openRule = moduleRef<string | null>(null);
@@ -348,14 +349,13 @@ function discard(): void {
                             >{{ definition.name }}</button>
                             <small v-if="noteFor(definition.id)" class="shrink-0 text-accent" :style="`font-size: 12px;${noteFor(definition.id) === 'Owner only' ? ' color: var(--bcs-owner);' : ''}`">{{ noteFor(definition.id) }}</small>
                             <small v-if="limited(definition.id)" class="shrink-0 text-fg-dim" title="Has conditions or a timer. Click the rule to see them.">&#9201;</small>
-                            <input
-                                type="checkbox"
+                            <SwitchBox
                                 role="switch"
                                 :aria-label="definition.name"
-                                :checked="isOn(definition.id)"
+                                :on="isOn(definition.id)"
                                 :disabled="fixed(definition.id)"
-                                @change="flip(definition)"
-                            >
+                                @flip="flip(definition)"
+                            />
                         </div>
                     </section>
                 </div>

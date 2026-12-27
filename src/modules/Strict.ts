@@ -4,6 +4,7 @@ import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
 import { modalConfirm, modalInfo } from "@/gui/Modal";
 import { BCSNotifyPlayer, nameOf, SafeReasonSuffix, SendAction, SendBCSMessage } from "@/utils/Messaging";
 import { DAY, HOUR, duration } from "@/utils/Duration";
+import { getChatroomCharacter } from "@/utils/BCSCharacter";
 import type { BCSCharacter } from "@/utils/BCSCharacter";
 import type { CurseSlotData } from "@/system/curses/CurseTypes";
 import type { RuleStateData } from "@/system/rules/RuleTypes";
@@ -404,11 +405,19 @@ export default class Strict extends ModuleInstance {
             if (typeof member === "number" && COMMANDS.includes(action)) {
                 void this.onCommand(sender, member, action).then((reason) => {
                     this.tick();
-                    SendBCSMessage({ message: "StrictAnswer", ok: reason === null, reason, action }, member);
+                    // With how things are now: their data only follows once it is saved, and until then the switch would look dead
+                    SendBCSMessage({ message: "StrictAnswer", ok: reason === null, reason, action, strict: this.State, resetAsked: this.Data.resetAsked }, member);
                 });
             }
         });
         this.addSyncListener("StrictAnswer", (sender, content) => {
+            const character = getChatroomCharacter(sender.MemberNumber ?? -1);
+            // BCS before 0.2.0 does not say
+            if (character && content.strict !== undefined) {
+                const { strict, resetAsked } = content;
+                (character.BCSData ??= {})["strict"] = { ...character.BCSData["strict"], strict, resetAsked };
+                this.Events.emit("characterSyncReceived", { memberNumber: character.MemberNumber });
+            }
             BCSNotifyPlayer(content.ok === true
                 ? `${nameOf(sender)}: ${DONE[content.action as StrictCommand] ?? "done"}.`
                 : `${nameOf(sender)}: not possible${SafeReasonSuffix(content.reason)}`);

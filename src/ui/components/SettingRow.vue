@@ -3,6 +3,7 @@ import { computed, ref } from "vue";
 import CommitInput from "@/ui/components/CommitInput.vue";
 import { stringListValue, membersValue } from "@/system/gui/Settings";
 import type { AnySetting, StringListSetting } from "@/system/gui/Settings";
+import SwitchBox from "@/ui/components/SwitchBox.vue";
 
 const props = defineProps<{
     setting: AnySetting;
@@ -63,17 +64,16 @@ const memberCount = computed(() =>
         </div>
 
         <!-- Checkbox -->
-        <input
+        <SwitchBox
             v-if="setting.type === 'checkbox'"
-            type="checkbox"
             role="switch"
             :aria-label="setting.label"
             class="h-5 w-5 shrink-0"
             style="accent-color: var(--bcs-accent);"
-            :checked="value === true"
+            :on="value === true"
             :disabled="disabled"
-            @change="emit('update', value !== true)"
-        >
+            @flip="emit('update', value !== true)"
+        />
 
         <!-- Option with icons: one image button per choice -->
         <div v-else-if="setting.type === 'option' && setting.icons" class="flex flex-wrap gap-1.5">

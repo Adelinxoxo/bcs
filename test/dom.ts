@@ -80,6 +80,8 @@ const { createApp } = createRenderer<FakeNode, FakeNode>({
         if (key === "value") {
             node["_value"] = value;
             node.value = String(value ?? "");
+        } else if (key === "checked") {
+            node["checked"] = value === true;
         }
     },
     insertStaticContent: (text, parent, before) => {
@@ -137,6 +139,30 @@ export function dice(seed: number): (sides: number) => number {
     };
 }
 
+/**
+ * A click on a switch as a browser does it: it flips first, and goes back to how it was when the click is refused,
+ * whatever the page has changed on it in between.
+ */
+export async function tick(node: FakeNode): Promise<void> {
+    const before = node["checked"] === true;
+    let refused = false;
+    node["checked"] = !before;
+    node.fire("click", { preventDefault: () => { refused = true; } });
+    await nextTick();
+    if (refused) {
+        node["checked"] = before;
+        return;
+    }
+    node.fire("input");
+    node.fire("change");
+}
+
+/** Switches that do not show what the page thinks they show. */
+export function lyingSwitches(page: FakeNode): string[] {
+    return page.all().filter((node) => node.tag === "input" && "checked" in node.props && (node["checked"] === true) !== (node.props["checked"] === true))
+        .map((node) => `${String(node.props["aria-label"] ?? node.parent?.textContent.trim().slice(0, 60))}: shows ${String(node["checked"])}`);
+}
+
 /** Uses something on the page that can be used; says what it was. */
 export function useSomething(page: FakeNode, roll: (sides: number) => number): string | null {
     const usable = page.all().filter((node) => node.props["disabled"] !== true && node.props["disabled"] !== ""
@@ -152,8 +178,9 @@ export function useSomething(page: FakeNode, roll: (sides: number) => number): s
         options.forEach((other) => { other["selected"] = other === option; });
         node.value = option?.value ?? "";
         node.fire("change");
+    } else if (node.tag === "input" && node.props["type"] === "checkbox") {
+        void tick(node);
     } else if (node.tag === "input" || node.tag === "textarea") {
-        node["checked"] = node["checked"] !== true;
         node.value = ["", "a", "3", "Rope"][roll(4)]!;
         for (const type of ["click", "input", "change"]) {
             node.fire(type);

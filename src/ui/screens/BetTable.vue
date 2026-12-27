@@ -8,6 +8,7 @@ import { SHOW_MS } from "@/modules/Bets";
 import { GAMES, stakeText } from "@/system/bets/BetTypes";
 import type { Game } from "@/system/bets/BetTypes";
 import type Bets from "@/modules/Bets";
+import SwitchBox from "@/ui/components/SwitchBox.vue";
 
 /** The bet itself: what each of the two pays when they lose, and the toss. */
 const { version, touch, core } = useBcsVersion();
@@ -154,7 +155,7 @@ const FILL = "background: var(--bcs-fill); color: var(--bcs-on-accent);";
                     >{{ game.label }}</button>
                 </span>
                 <label class="flex cursor-pointer items-center gap-3" title="The room is told what was at stake and who lost">
-                    <input type="checkbox" role="switch" :checked="table.aloud" @change="bets.edit({ aloud: !table.aloud }); touch()">
+                    <SwitchBox role="switch" :on="table.aloud" @flip="bets.edit({ aloud: !table.aloud }); touch()" />
                     <span>Tell the room what was at stake and who lost</span>
                 </label>
             </div>

@@ -4,6 +4,7 @@ import BcsModal from "@/ui/components/BcsModal.vue";
 import { collectMemberCandidates } from "@/utils/MemberSelect";
 import { MemberNumberToName } from "@/utils/Messaging";
 import type { PickerRequest } from "@/ui/picker";
+import SwitchBox from "@/ui/components/SwitchBox.vue";
 
 const props = defineProps<{ request: PickerRequest }>();
 
@@ -69,11 +70,10 @@ function chooseManual(): void {
                         :key="candidate.memberNumber"
                         class="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-1.5 hover:bg-surface"
                     >
-                        <input
-                            type="checkbox" class="h-5 w-5" style="accent-color: var(--bcs-accent);"
-                            :checked="selected.includes(candidate.memberNumber)"
-                            @change="choose(candidate.memberNumber)"
-                        >
+                        <SwitchBox class="h-5 w-5" style="accent-color: var(--bcs-accent);"
+                            :on="selected.includes(candidate.memberNumber)"
+                            @flip="choose(candidate.memberNumber)"
+                        />
                         <span class="min-w-0 flex-1 truncate">{{ candidate.name }} (#{{ candidate.memberNumber }})</span>
                         <span class="shrink-0 text-sm text-fg-dim">{{ candidate.note }}</span>
                     </label>

@@ -14,6 +14,7 @@ import { describeConditions, formatDuration } from "@/system/conditions/Conditio
 import { membersValue } from "@/system/gui/Settings";
 import type { AnySetting } from "@/system/gui/Settings";
 import type Rules from "@/modules/Rules";
+import SwitchBox from "@/ui/components/SwitchBox.vue";
 
 const props = defineProps<{
     ruleId: string;
@@ -310,13 +311,12 @@ function pickMembers(setting: AnySetting): void {
             >
                 <span class="flex items-center justify-between gap-2">
                     <span class="font-semibold">{{ toggle.label }}</span>
-                    <input
-                        type="checkbox"
+                    <SwitchBox
                         role="switch"
-                        :checked="toggle.value"
+                        :on="toggle.value"
                         :disabled="!canEdit || (toggle.lockable && locked)"
-                        @change="flip(toggle)"
-                    >
+                        @flip="flip(toggle)"
+                    />
                 </span>
                 <small class="text-fg-dim" style="font-size: 13px; line-height: 1.35;">{{ toggle.note }}</small>
             </label>
@@ -326,7 +326,7 @@ function pickMembers(setting: AnySetting): void {
                 <span class="block font-semibold" style="color: var(--bcs-owner);">Owner only</span>
                 <small class="block text-fg-dim" style="font-size: 13px;">Nobody but you can change this rule</small>
             </span>
-            <input type="checkbox" role="switch" :checked="ownerLocked" @change="flipOwnerLock()">
+            <SwitchBox role="switch" :on="ownerLocked" @flip="flipOwnerLock()" />
         </label>
         <p v-if="state.active && state.addedBy" class="-mt-2 px-1 text-sm text-fg-dim">
             Set by {{ state.addedBy.name }} (#{{ state.addedBy.member }})
@@ -366,13 +366,12 @@ function pickMembers(setting: AnySetting): void {
                     <span class="block">Use global conditions</span>
                     <small class="block text-fg-dim" style="font-size: 13px;">One set of conditions for all rules. Off, this rule has its own.</small>
                 </span>
-                <input
-                    type="checkbox"
+                <SwitchBox
                     role="switch"
-                    :checked="usesGlobal"
+                    :on="usesGlobal"
                     :disabled="!canEdit || locked"
-                    @change="toggleUseGlobal()"
-                >
+                    @flip="toggleUseGlobal()"
+                />
             </label>
             <div class="flex items-center gap-3 px-1">
                 <span class="min-w-0 flex-1 text-sm text-fg-dim">{{ conditionsSummary }}</span>

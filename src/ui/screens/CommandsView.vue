@@ -3,6 +3,7 @@ import { computed, ref } from "vue";
 import { bcsCharacter, useBcsVersion } from "@/ui/composables";
 import type Authority from "@/modules/Authority";
 import type Commands from "@/modules/Commands";
+import SwitchBox from "@/ui/components/SwitchBox.vue";
 
 const props = defineProps<{ member?: number }>();
 const { version, touch, core } = useBcsVersion();
@@ -51,11 +52,11 @@ function toggleWhisper(): void {
     <p v-if="dead" class="text-fg-dim">They are no longer in this room.</p>
     <div v-else class="flex h-full flex-col gap-3">
         <label v-if="local" class="flex cursor-pointer items-center gap-2 self-end" title="Works for people without BCS too, if you allow them to command you">
-            <input
-                type="checkbox" role="switch"
-                :checked="whisperOn"
-                @change="toggleWhisper()"
-            >
+            <SwitchBox
+                role="switch"
+                :on="whisperOn"
+                @flip="toggleWhisper()"
+            />
             <span>Others may also whisper these to me, like "!bcs kneel". That works without BCS too.</span>
         </label>
         <p v-if="!canUse" class="px-2 text-fg-dim">You may not use commands here.</p>

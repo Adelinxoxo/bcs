@@ -3,6 +3,7 @@ import { computed } from "vue";
 import { useBcsVersion } from "@/ui/composables";
 import type Authority from "@/modules/Authority";
 import type Roles from "@/modules/Roles";
+import SwitchBox from "@/ui/components/SwitchBox.vue";
 
 const props = defineProps<{
     roleId: string;
@@ -53,11 +54,11 @@ function toggleScoped(itemId: string): void {
             class="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 font-semibold hover:bg-surface"
             :class="{ 'opacity-60': !canEdit }"
         >
-            <input
-                type="checkbox" role="switch"
-                :checked="full" :disabled="!canEdit"
-                @change="toggleFull()"
-            >
+            <SwitchBox
+                role="switch"
+                :on="full" :disabled="!canEdit"
+                @flip="toggleFull()"
+            />
             <span>Grant for everything</span>
         </label>
         <div class="border-t" style="border-color: var(--bcs-border);"></div>
@@ -68,11 +69,11 @@ function toggleScoped(itemId: string): void {
                 class="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-1.5 hover:bg-surface"
                 :class="{ 'opacity-60': full || !canEdit }"
             >
-                <input
-                    type="checkbox" role="switch"
-                    :checked="full || scoped(item.id)" :disabled="full || !canEdit"
-                    @change="toggleScoped(item.id)"
-                >
+                <SwitchBox
+                    role="switch"
+                    :on="full || scoped(item.id)" :disabled="full || !canEdit"
+                    @flip="toggleScoped(item.id)"
+                />
                 <span class="min-w-0 flex-1 truncate">{{ item.label }}</span>
             </label>
         </div>

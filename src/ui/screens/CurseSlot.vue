@@ -12,6 +12,7 @@ import { bcsCharacter } from "@/ui/composables";
 import { isBodyGroup } from "@/modules/Curses";
 import type Authority from "@/modules/Authority";
 import type Curses from "@/modules/Curses";
+import SwitchBox from "@/ui/components/SwitchBox.vue";
 
 const props = defineProps<{ group: string; member?: number }>();
 const nav = inject(NAV_KEY)!;
@@ -104,19 +105,19 @@ function removeCurse(): void {
     <div v-else-if="slot" class="flex max-w-3xl flex-col gap-4">
         <section class="flex flex-col gap-1">
             <label class="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 hover:bg-surface" :class="{ 'opacity-50': !canEdit }">
-                <input
-                    type="checkbox" role="switch"
-                    :checked="slot.active" :disabled="!canEdit"
-                    @change="set(() => access.setActive(props.group, !slot!.active))"
-                >
+                <SwitchBox
+                    role="switch"
+                    :on="slot.active" :disabled="!canEdit"
+                    @flip="set(() => access.setActive(props.group, !slot!.active))"
+                />
                 <span>The curse is on</span>
             </label>
             <label v-if="mayBeEmpty" class="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 hover:bg-surface" :class="{ 'opacity-50': !canEdit }">
-                <input
-                    type="checkbox" role="switch"
-                    :checked="slot.allowEmpty" :disabled="!canEdit"
-                    @change="set(() => access.setAllowEmpty(props.group, !slot!.allowEmpty))"
-                >
+                <SwitchBox
+                    role="switch"
+                    :on="slot.allowEmpty" :disabled="!canEdit"
+                    @flip="set(() => access.setAllowEmpty(props.group, !slot!.allowEmpty))"
+                />
                 <span>May also be empty</span>
             </label>
             <div v-if="!isBody" class="flex items-center gap-3 rounded-lg px-3 py-2">
@@ -156,11 +157,11 @@ function removeCurse(): void {
             >
                 <span class="min-w-0 flex-1 truncate">{{ spec.name }}</span>
                 <label class="flex cursor-pointer items-center gap-2 text-sm" :class="{ 'opacity-50': !canEdit }">
-                    <input
-                        type="checkbox" role="switch"
-                        :checked="spec.strict" :disabled="!canEdit"
-                        @change="set(() => access.setStrict(props.group, index, !spec.strict))"
-                    >
+                    <SwitchBox
+                        role="switch"
+                        :on="spec.strict" :disabled="!canEdit"
+                        @flip="set(() => access.setStrict(props.group, index, !spec.strict))"
+                    />
                     <span title="Color and settings have to stay exactly the same too">Only in this color and setting</span>
                 </label>
                 <button

@@ -4,6 +4,7 @@ import { bcsCharacter, useBcsVersion } from "@/ui/composables";
 import { RoleNames } from "@/system/Roles";
 import { SendBCSMessage } from "@/utils/Messaging";
 import type Authority from "@/modules/Authority";
+import SwitchBox from "@/ui/components/SwitchBox.vue";
 
 const props = defineProps<{ member?: number }>();
 const { version, touch, core } = useBcsVersion();
@@ -111,11 +112,10 @@ function toggleSelf(id: string): void {
                         <option v-for="name in RoleNames" :key="name" :value="name">{{ name }}</option>
                     </select>
                     <span class="flex w-12 justify-center">
-                        <input
-                            type="checkbox" role="switch" :aria-label="`${labelOf(def.label)}, ${remote ? 'themselves' : 'myself'}`"
-                            :checked="selfOf(def.id)" :disabled="!canEdit"
-                            @change="toggleSelf(def.id)"
-                        >
+                        <SwitchBox role="switch" :aria-label="`${labelOf(def.label)}, ${remote ? 'themselves' : 'myself'}`"
+                            :on="selfOf(def.id)" :disabled="!canEdit"
+                            @flip="toggleSelf(def.id)"
+                        />
                     </span>
                 </div>
             </section>

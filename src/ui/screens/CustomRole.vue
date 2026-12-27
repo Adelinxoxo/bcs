@@ -9,6 +9,7 @@ import type Commands from "@/modules/Commands";
 import type Curses from "@/modules/Curses";
 import type Roles from "@/modules/Roles";
 import type Rules from "@/modules/Rules";
+import SwitchBox from "@/ui/components/SwitchBox.vue";
 
 const props = defineProps<{ roleId: string }>();
 const nav = inject(NAV_KEY)!;
@@ -120,11 +121,11 @@ function deleteRole(): void {
                     class="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 hover:bg-surface"
                     :class="{ 'opacity-60': !canEditGrants }"
                 >
-                    <input
-                        type="checkbox" role="switch"
-                        :checked="role.grants.includes(def.id)" :disabled="!canEditGrants"
-                        @change="toggleGrant(def.id)"
-                    >
+                    <SwitchBox
+                        role="switch"
+                        :on="role.grants.includes(def.id)" :disabled="!canEditGrants"
+                        @flip="toggleGrant(def.id)"
+                    />
                     <span>{{ def.label }}</span>
                 </label>
             </template>

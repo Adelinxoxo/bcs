@@ -7,6 +7,7 @@ import { MemberNumberToName } from "@/utils/Messaging";
 import { STOPPED } from "@/modules/Eternal";
 import type Eternal from "@/modules/Eternal";
 import { clubTime } from "@/modules/Strict";
+import SwitchBox from "@/ui/components/SwitchBox.vue";
 
 const props = defineProps<{ member?: number }>();
 const { version, touch, core } = useBcsVersion();
@@ -143,11 +144,11 @@ const FILL = "background: var(--bcs-fill); color: var(--bcs-on-accent);";
 
         <div v-if="local && collar" class="flex flex-col gap-3">
             <label class="flex cursor-pointer items-center gap-3">
-                <input type="checkbox" role="switch" :checked="isOn('onProfile')" @change="flip('onProfile')">
+                <SwitchBox role="switch" :on="isOn('onProfile')" @flip="flip('onProfile')" />
                 <span>Show it on my profile</span>
             </label>
             <label class="flex cursor-pointer items-center gap-3">
-                <input type="checkbox" role="switch" :checked="isOn('tellYears')" @change="flip('tellYears')">
+                <SwitchBox role="switch" :on="isOn('tellYears')" @flip="flip('tellYears')" />
                 <span>Tell the room about every full year</span>
             </label>
         </div>

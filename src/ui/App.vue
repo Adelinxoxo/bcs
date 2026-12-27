@@ -26,6 +26,7 @@ import type Core from "@/modules/Core";
 import { RemoteRuleAccess } from "@/system/rules/RuleAccess";
 import type Rules from "@/modules/Rules";
 import type Strict from "@/modules/Strict";
+import SwitchBox from "@/ui/components/SwitchBox.vue";
 
 /**
  * The window frame: whose BCS this is, and its pages as tabs. Sub pages open on top of a tab and carry a back button.
@@ -373,7 +374,7 @@ const current = computed(() => nav.stack[nav.stack.length - 1]);
                             class="mb-1 flex basis-full cursor-pointer items-start gap-2.5"
                             title="Everyone else can still look. Their own permissions stay as they are and count again when you switch this off."
                         >
-                            <input type="checkbox" role="switch" :checked="onlyMe" @change="flipOnlyMe()">
+                            <SwitchBox role="switch" :on="onlyMe" @flip="flipOnlyMe()" />
                             <span>
                                 <span :class="onlyMe ? 'font-semibold' : ''" :style="onlyMe ? 'color: var(--bcs-owner);' : ''">At your mercy</span>
                                 <span class="block text-sm text-fg-dim">{{ mercyNote }}</span>
@@ -385,7 +386,7 @@ const current = computed(() => nav.stack[nav.stack.length - 1]);
                             :title="owned ? 'They cannot change anything themselves, and a reset takes them 7 days. It lasts until you switch it off.'
                                 : 'You cannot change anything in your BCS yourself, and a reset takes 7 days. It lasts at least 7 days. You are asked before it goes on.'"
                         >
-                            <input type="checkbox" role="switch" :checked="strictOn" @click.prevent="flipStrict()">
+                            <SwitchBox role="switch" :on="strictOn" @flip="flipStrict()" />
                             <span>Strict mode <span class="hidden text-sm text-fg-dim @2xl:inline">{{ strictNote }}</span></span>
                         </label>
                         <label
@@ -394,7 +395,7 @@ const current = computed(() => nav.stack[nav.stack.length - 1]);
                             :title="character ? 'While their hands are bound, they cannot open their own BCS. People whose own hands are bound cannot change anything in it either, except their owner.'
                                 : 'While your hands are bound, you cannot open your BCS. People whose own hands are bound cannot change anything in it either, except your owner.'"
                         >
-                            <input type="checkbox" role="switch" :checked="hardcoreOn" @click.prevent="flipHardcore()">
+                            <SwitchBox role="switch" :on="hardcoreOn" @flip="flipHardcore()" />
                             <span>Hardcore mode <span class="hidden text-sm text-fg-dim @2xl:inline">no BCS while {{ character ? "they are" : "your hands are" }} bound</span></span>
                         </label>
                         <button v-if="ownerLeftOut" class="underline underline-offset-2" @click="giveControl()">Give your owner control</button>

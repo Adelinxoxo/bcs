@@ -14,6 +14,7 @@ import type { ModuleInstance } from "@/system/module/ModuleInstance";
 import { EventBus } from "@/system/EventBus";
 import { BCS_KEY, NAV_KEY, Navigator, WINDOW_KEY } from "@/ui/nav";
 import { PICKER_KEY } from "@/ui/picker";
+import WindowFrame from "@/ui/App.vue";
 import AboutPage from "@/ui/screens/AboutPage.vue";
 import AddStake from "@/ui/screens/AddStake.vue";
 import AssetPicker from "@/ui/screens/AssetPicker.vue";
@@ -45,9 +46,9 @@ import Setup from "@/ui/screens/Setup.vue";
 import SlotGrid from "@/ui/screens/SlotGrid.vue";
 import StatsView from "@/ui/screens/StatsView.vue";
 import StrictView from "@/ui/screens/StrictView.vue";
-import { answeringDocument, dice, mount, settle, useSomething } from "./dom";
+import { answeringDocument, dice, lyingSwitches, mount, settle, tick, useSomething } from "./dom";
 import type { FakeNode } from "./dom";
-import { ME, STRANGER, authority, bets, core, eternal, g, modules, openToAll, parent } from "./world";
+import { ME, OWNER, STRANGER, authority, bets, core, eternal, g, modules, openToAll, parent, sent, strict } from "./world";
 import { getChatroomCharacter } from "@/utils/BCSCharacter";
 import { modalTyped } from "@/gui/Modal";
 import type { SetItem, Stake } from "@/system/bets/BetTypes";
@@ -104,8 +105,12 @@ let nav: Navigator;
 /** Opens a screen, and whatever it opens on top of itself. */
 function open(component: Component, props: Record<string, unknown>): { page: FakeNode; close: () => void } {
     nav = new Navigator();
-    nav.push({ component, title: "Test", props });
-    const Window = { setup: () => () => { const top = nav.stack.at(-1); return top ? h(top.component, { key: nav.stack.length, ...top.props }) : null; } };
+    // The frame brings its own pages, and hears from the window whose BCS it shows
+    const frame = component === WindowFrame;
+    if (!frame) {
+        nav.push({ component, title: "Test", props });
+    }
+    const Window = frame ? WindowFrame : { setup: () => () => { const top = nav.stack.at(-1); return top ? h(top.component, { key: nav.stack.length, ...top.props }) : null; } };
     const { page, app } = mount(Window, (app) => {
         app.config.errorHandler = (error) => { broken.push(String((error as Error).stack ?? error).split("\n").slice(0, 4).join("\n")); };
         app.config.warnHandler = () => {};
@@ -113,8 +118,9 @@ function open(component: Component, props: Record<string, unknown>): { page: Fak
         app.provide(NAV_KEY, nav);
         app.provide(PICKER_KEY, { pickPerson: () => Promise.resolve(STRANGER), pickMembers: () => Promise.resolve([STRANGER]) } as never);
         app.provide(WINDOW_KEY, {
-            light: { value: false }, betsOnly: { value: false }, minimized: { value: false }, maximized: { value: false }, Viewing: null,
-            goTo: () => {}, close: () => {}, applyTheme: () => {}, view: () => {}, closeGuard: null,
+            light: { value: false }, betsOnly: { value: false }, minimized: { value: false }, maximized: { value: false }, Viewing: frame ? props["member"] ?? null : null,
+            goTo: () => {}, close: () => {}, applyTheme: () => {}, view: () => {}, closeGuard: null, open: () => {}, startDrag: () => {},
+            toggleMinimize: () => {}, toggleMaximize: () => {}, requestClose: () => {},
         } as never);
     });
     return { page, close: () => app.unmount() };
@@ -133,6 +139,7 @@ async function useAll(name: string, component: Component, props: Record<string, 
         await settle();
         done.push(what ?? "nothing");
         assert.deepEqual(broken, [], `${name} breaks after: ${done.slice(-4).join(", ")}`);
+        assert.deepEqual(lyingSwitches(page), [], `${name}: a switch shows something else than what is so, after: ${done.slice(-4).join(", ")}`);
         if (what === null || i % 25 === 24) {
             close();
             ({ page, close } = open(component, props));
@@ -146,7 +153,7 @@ beforeEach(async () => {
     const player = g.Player as Record<string, unknown>;
     Object.assign(player, {
         AssetFamily: "Female3DCG", Appearance: [{ Asset: ASSETS[0], Color: "Default" }], Crafting: [{ Item: "Gag", Name: "My gag", Property: "Normal", Color: "" }],
-        IsPlayer: () => true, ID: 0, ItemPermission: 2, OnlineSettings: {}, ExtensionSettings: {},
+        IsPlayer: () => true, GetBlindLevel: () => 0, ID: 0, ItemPermission: 2, OnlineSettings: {}, ExtensionSettings: {},
     });
     const them = {
         MemberNumber: STRANGER, Name: "Stranger", Nickname: "", ID: 7, IsPlayer: () => false, CanInteract: () => true, Appearance: [], AssetFamily: "Female3DCG",
@@ -198,6 +205,71 @@ test("RuleConfig opens for every rule", async () => {
     for (const { id } of (modules.rules as unknown as { Definitions: { id: string }[] }).Definitions) {
         await useAll(id, RuleConfig, { ruleId: id }, 12);
     }
+});
+
+const ownStranger = (): void => { (g.ChatRoomCharacter as Record<string, unknown>[])[1]!["Ownership"] = { MemberNumber: ME, Name: "Sub", Stage: 1 }; };
+
+test("the window itself can be used by somebody who clicks on everything", async () => {
+    core.Data.firstRun = false;
+    await useAll("The window", WindowFrame, {}, 200);
+    await useAll("The window", WindowFrame, { member: STRANGER }, 200);
+    ownStranger();
+    await useAll("The window", WindowFrame, { member: STRANGER }, 200);
+});
+
+test("the switches at the top show what they did", async () => {
+    core.Data.firstRun = false;
+    const top = (page: FakeNode, text: string): FakeNode => {
+        const box = page.all().find((node) => node.tag === "label" && node.textContent.includes(text))?.all().find((node) => node.tag === "input");
+        assert.ok(box, `there is no switch "${text}"`);
+        return box;
+    };
+    // The player's own, which asks before it goes on
+    const { page, close } = open(WindowFrame, {});
+    await settle();
+    for (const on of [true, false, true]) {
+        await tick(top(page, "Hardcore mode"));
+        await settle();
+        assert.deepEqual([core.Hardcore, top(page, "Hardcore mode")["checked"]], [on, on]);
+    }
+    close();
+    // Somebody the player owns: there it is a rule, sent to them at once
+    ownStranger();
+    const theirs = open(WindowFrame, { member: STRANGER });
+    await settle();
+    for (const on of [true, false, true, false]) {
+        await tick(top(theirs.page, "Hardcore mode"));
+        await settle();
+        assert.equal(top(theirs.page, "Hardcore mode")["checked"], on);
+    }
+    for (const on of [true, false]) {
+        await tick(top(theirs.page, "At your mercy"));
+        await settle();
+        assert.equal(top(theirs.page, "At your mercy")["checked"], on);
+    }
+    // This one waits for the answer of the other BCS, does not pretend in the meantime, and then follows at once
+    const heard: Record<string, (sender: unknown, content: object) => void> = {};
+    Object.assign(strict, { addSyncListener: (message: string, action: () => void) => { heard[message] = action; } });
+    strict.Load();
+    const them = (g.ChatRoomCharacter as unknown[])[1];
+    const state = { since: 5, by: ME, name: "Sub", permanent: false };
+    for (const [answer, on] of [[{ ok: true, action: "on", strict: state }, true], [{ ok: false, action: "on", reason: "x" }, true], [{ ok: true, action: "off", strict: null }, false]] as const) {
+        await tick(top(theirs.page, "Strict mode"));
+        await settle();
+        assert.equal(top(theirs.page, "Strict mode")["checked"], answer.ok ? !on : on);
+        heard["StrictAnswer"]!(them, answer);
+        await settle();
+        assert.equal(top(theirs.page, "Strict mode")["checked"], on);
+    }
+    // And that is what the other BCS sends
+    g.ServerPlayerIsInChatRoom = () => true;
+    const before = sent.length;
+    heard["Strict"]!({ MemberNumber: OWNER, Name: "Owner" }, { action: "on" });
+    await settle();
+    assert.match(JSON.stringify(sent.slice(before)), /StrictAnswer.*"by":\d+/);
+    strict.Unload();
+    theirs.close();
+    assert.deepEqual(broken, []);
 });
 
 test("what cannot be undone needs the word, not just a click", async () => {

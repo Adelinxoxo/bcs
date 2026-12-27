@@ -10,6 +10,7 @@ import { CURSE_LOCKS } from "@/system/curses/CurseTypes";
 import { bcsCharacter } from "@/ui/composables";
 import type Authority from "@/modules/Authority";
 import type Curses from "@/modules/Curses";
+import SwitchBox from "@/ui/components/SwitchBox.vue";
 
 const props = defineProps<{ member?: number }>();
 const nav = inject(NAV_KEY)!;
@@ -106,14 +107,13 @@ function toggleAnnounce(): void {
                 @click="addCurse()"
             >Curse a body part</button>
             <label v-if="local" class="flex cursor-pointer items-center gap-2" :class="{ 'opacity-50': !canEdit }">
-                <input
-                    type="checkbox"
+                <SwitchBox
                     class="h-5 w-5"
                     style="accent-color: var(--bcs-accent);"
-                    :checked="announce"
+                    :on="announce"
                     :disabled="!canEdit"
-                    @change="toggleAnnounce()"
-                >
+                    @flip="toggleAnnounce()"
+                />
                 <span>Tell the room when a curse puts something back</span>
             </label>
             <span v-if="!canEdit" class="text-sm text-fg-dim">You can look, but not change anything here.</span>
