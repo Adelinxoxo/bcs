@@ -153,4 +153,4 @@ export function openToAll(): void {
 }
 
 // Rules that are on keep timers running, which would keep the test program alive
-afterEach(() => rules.Unload());
+afterEach(() => { rules.Unload(); authority.Unload(); });

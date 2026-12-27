@@ -8,6 +8,7 @@ import type { BCSCharacter } from "@/utils/BCSCharacter";
 import { BCSVersionCompare, parseBCSVersion } from "@/utils/Version";
 import { MINUTE, fullYears, lasted } from "@/utils/Duration";
 import { clubTime } from "@/modules/Strict";
+import type Authority from "@/modules/Authority";
 import type Core from "@/modules/Core";
 import type Logging from "@/modules/Logging";
 import type Rules from "@/modules/Rules";
@@ -171,6 +172,12 @@ export default class Eternal extends ModuleInstance {
     confirm: (text: string) => Promise<boolean> = (text) => modalConfirm(text, true);
     typeWord: (text: string, word: string, yes: string) => Promise<boolean> = (text, word, yes) => modalTyped(text, word, yes, ANSWER_TIME);
 
+    /** Somebody Dominant whose owner has no control yet: the collar gives it to them. */
+    private controlNote(): string {
+        return this.ModuleManager.getModule<Authority>("authority")?.OwnerLeftOut
+            ? `\n\nYou use the Dominant setup, so ${Player.Ownership!.Name} does not control your BCS yet. With the eternal collar they do, in everything.` : "";
+    }
+
     /** Both warnings for whoever starts it. */
     private async sure(wearer: string, owner: string, witness: number | null, more = ""): Promise<boolean> {
         return await this.confirm(`${Eternal.meaning(wearer, owner, witness === null ? null : MemberNumberToName(witness))}${more}\n\nDo you want to go on?`)
@@ -263,7 +270,7 @@ export default class Eternal extends ModuleInstance {
         const refusal = (): string | null => this.refusal() ?? this.witnessRefusal(witness)
             ?? (knowsForever(getChatroomCharacter(Player.Ownership!.MemberNumber!)) ? null : TOO_OLD);
         const no = refusal() ?? (await this.sure(this.me, Player.Ownership!.Name, witness,
-            `\n\nAsking is your yes: if ${Player.Ownership!.Name} agrees within ${WISH_MINUTES} minutes, you are not asked again.`) ? refusal() : STOPPED);
+            `${this.controlNote()}\n\nAsking is your yes: if ${Player.Ownership!.Name} agrees within ${WISH_MINUTES} minutes, you are not asked again.`) ? refusal() : STOPPED);
         if (no === null) {
             this.wishUntil = Date.now() + WISH_MINUTES * MINUTE;
             this.wishWitness = witness;
@@ -314,7 +321,7 @@ export default class Eternal extends ModuleInstance {
             const mine = refusal() ?? this.witnessRefusal(witness)
                 // An older one warned its owner of nothing
                 ?? (knowsForever(getChatroomCharacter(member)) ? null : "your BCS is too old for it. Reload the club to get the new one")
-                ?? (wished ? null : await this.agreed(sender, member, `${nameOf(sender)} wants to lock their eternal collar around your neck.`, this.me, nameOf(sender), witness));
+                ?? (wished ? null : await this.agreed(sender, member, `${nameOf(sender)} wants to lock their eternal collar around your neck.${this.controlNote()}`, this.me, nameOf(sender), witness));
             if (mine !== null) {
                 return mine;
             }
@@ -382,6 +389,7 @@ export default class Eternal extends ModuleInstance {
     private putOn(wished: boolean, witness: string | null): void {
         const { MemberNumber: owner, Name: ownerName } = Player.Ownership!;
         this.missed = 0;
+        this.ModuleManager.getModule<Authority>("authority")?.giveControl();
         this.Data.collar = { owner: owner!, ownerName: ownerName!, since: clubTime(), witness } satisfies EternalCollar;
         this.Data.years = 0;
         this.holdRules();

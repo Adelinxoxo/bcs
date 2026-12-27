@@ -11,6 +11,8 @@ export const CHANGES: VersionNotes[] = [
             "New first page: everything in boxes, with what is on you right now at the top",
             "Strict mode and hardcore mode are switches at the top of the window, on every page",
             "The owner's switch \"Only me\" is called \"At your mercy\" now, and says what it means: you own them and their BCS, and nobody else can change anything, not even the submissive",
+            "Dominant means nobody controls you, not even your owner, like in BC+ and BCX. You can give your owner control, and then only they can give it back. If your owner already has something on you, nothing changes",
+            "As long as your owner has control, a full reset takes 24 hours, also when nothing is on you",
             "Bets: when the other one is ready, you are asked to start with everything that is at stake, wherever you are in the club. If you are not ready yet or change something, they hear about it",
             "Every rule says in plain words what Active, Enforced, Logged and Announced do",
             "Two new presets: Good manners, for those who should stay polite, and Pet, on all fours with animal sounds only",

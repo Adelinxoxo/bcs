@@ -83,7 +83,10 @@ test("without permission nobody even gets to ask", async () => {
 
 test("a reset has to wait 24 hours, 7 days in strict mode, and closes again", async () => {
     answer(true);
+    const { Ownership } = g.Player as { Ownership: unknown };
+    (g.Player as { Ownership: unknown }).Ownership = null;
     assert.equal(strict.resetStatus().kind, "free", "nothing is on, nobody holds them");
+    (g.Player as { Ownership: unknown }).Ownership = Ownership;
     command(OWNER, "setActive", TALK, true);
     assert.equal(strict.resetStatus().kind, "ask");
     await strict.reset();

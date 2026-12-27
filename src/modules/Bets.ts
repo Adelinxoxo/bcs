@@ -19,7 +19,6 @@ import { LONGEST, MAX_STAKES, cleanItems, cleanStake, howLong, stakeText, timeTe
 import type { Game, Outcome, RestraintSet, SetItem, Stake } from "@/system/bets/BetTypes";
 import { coverOf, coverOfPick, hiddenUnder, isCovered, listed } from "@/system/bets/Cover";
 import { captureItemSpec, wearSpec } from "@/system/curses/CurseTypes";
-import { setupById } from "@/system/setup/Setups";
 import { clubTime } from "@/modules/Strict";
 import type Authority from "@/modules/Authority";
 import type Core from "@/modules/Core";
@@ -769,10 +768,8 @@ export default class Bets extends ModuleInstance {
                 BCSNotifyPlayer(`You lost your freedom to ${lost.name}, but the game did not start the trial. They can still offer it on your profile.`);
                 return;
             }
-            // Somebody who belongs to someone is not Dominant any more
-            if (this.Preset === "Dominant") {
-                this.main.applySetup("Switch", setupById("Switch")!.plan);
-            }
+            // That was at stake, so it counts for a Dominant too
+            this.authority.giveControl();
             this.tellRoom(`${this.myName} gambled their freedom away and belongs to ${nameOf(sender)} now.`);
             this.record(`You lost your freedom to ${lost.name} (#${member})`);
         }, 3000);
@@ -1266,7 +1263,7 @@ export default class Bets extends ModuleInstance {
             return;
         }
         const by = covering.filter(({ cover }) => hidden.some((item) => isCovered(item.Asset.Group.Name, [cover]))).map(({ piece }) => `"${piece.name}"`);
-        const owner = typeof Player.Ownership?.MemberNumber === "number" ? " Only your owner still gets to it, with BCS." : "";
+        const owner = this.authority.OwnerControls ? " Only your owner still gets to it, with BCS." : "";
         BCSNotifyPlayer(`${listed(by)} ${by.length === 1 ? "covers" : "cover"} what you wear underneath: ${listed(hidden.map((item) => item.Craft?.Name || item.Asset.Description))}. `
             + `That was not part of the bet, but it stays on until ${by.length === 1 ? "this comes" : "these come"} off.${owner}`);
     }

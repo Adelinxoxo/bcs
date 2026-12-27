@@ -489,6 +489,9 @@ export default class Core extends ModuleInstance {
         if (holder?.only) {
             return `You are at ${holder.name}'s mercy: they have your keys, and only they control your BCS.`;
         }
+        if (id === "Dominant" && holder && this.ModuleManager.getModule<Authority>("authority")?.OwnerControls !== true) {
+            return `You cannot become Dominant while ${holder.name} has your keys.`;
+        }
         if (this.strict?.State) {
             return "You cannot change this in strict mode.";
         }
@@ -505,6 +508,7 @@ export default class Core extends ModuleInstance {
         if (!authority || this.setupRefusal(id) !== null) {
             return false;
         }
+        authority.setupChosen(id === "Dominant", !this.isFirstRun() && authority.OwnerControls);
         for (const [permission, value] of Object.entries(planPermissions(plan, authority.PermissionDefs))) {
             authority.setSetting(`${permission}.role`, RoleNames[value.role]!);
             authority.setSetting(`${permission}.self`, value.self);

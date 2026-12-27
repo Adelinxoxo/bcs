@@ -6,8 +6,8 @@ import type { PermissionDefinition } from "@/system/module/ModuleTypes";
  * (and whether rules apply at all), so everything stays adjustable under
  * Authority - by whoever still holds that permission. Pure data and logic.
  *
- * Whatever a setup says, the BC Owner always passes: that is decided in
- * Authority, not here.
+ * Whatever a setup says, the BC Owner always passes, except in the Dominant
+ * one until the player gives them control: that is decided in Authority, not here.
  */
 
 export interface SetupPlan {
@@ -35,7 +35,7 @@ export const SETUPS: readonly Setup[] = [
     {
         id: "Dominant",
         name: "Dominant",
-        blurb: "You control others, nobody controls you. Rules and curses never apply to you.",
+        blurb: "You control others, and nobody controls you, not even your owner. Rules and curses never apply to you.",
         plan: { who: Role.BCOwner, scope: "everything", self: true, see: Role.BCOwner },
     },
     {
@@ -123,9 +123,20 @@ export function asksFirst(plan: SetupPlan): boolean {
     return plan.self || plan.who !== Role.Public;
 }
 
+/** The player's owner in the game: "in control" of their BCS before the setup is chosen, "left out" by a Dominant one, or "new" to it. */
+export type OwnerStand = "none" | "new" | "in control" | "left out";
+
 /** What a plan means, in plain sentences for the last page before it is applied. */
-export function describePlan(plan: SetupPlan, dominant: boolean, hasOwner: boolean): string[] {
-    const lines = [`${WHO[plan.who]} can control you.`];
+export function describePlan(plan: SetupPlan, dominant: boolean, owner: OwnerStand): string[] {
+    const hasOwner = owner !== "none";
+    const kept = dominant && owner === "in control";
+    const lines = !dominant ? [`${WHO[plan.who]} can control you.`]
+        : kept ? ["Nobody can control you, except your owner. They have control now and keep it, until they give it back to you."]
+            : hasOwner ? ["Nobody can control you, not even your owner. You can give them control at any time."]
+                : ["Nobody can control you. If someone collars you in the game, BCS asks you whether they may."];
+    if (!dominant && owner === "left out") {
+        lines.push("Your owner gets full control, and keeps it if you go back to Dominant. Then only they can give it back.");
+    }
     if (plan.who !== Role.BCOwner) {
         lines.push(plan.scope === "everything"
             ? "They can change your rules and curses, and give you commands."
@@ -138,9 +149,7 @@ export function describePlan(plan: SetupPlan, dominant: boolean, hasOwner: boole
         ? "Everyone can see your BCS settings."
         : `Your BCS settings can be seen by: ${RoleNames[Math.max(plan.who, plan.see)]} and higher.`);
     if (dominant) {
-        lines.push(hasOwner
-            ? "You have an owner, so their rules still apply to you."
-            : "Rules and curses never apply to you.");
+        lines.push(kept ? "Their rules and curses still apply to you." : "Rules and curses never apply to you.");
     }
     if (plan.self) {
         lines.push("You can change everything yourself, and pick another setup at any time.");

@@ -31,7 +31,7 @@ test("every setup does what it says, for a stranger, a lover and yourself", () =
             assert.equal(authority.hasPermission(STRANGER, permission), want.stranger, `${id} stranger ${permission}`);
             assert.equal(authority.hasPermission(ME, permission), want.self, `${id} self ${permission}`);
         }
-        assert.equal(authority.hasPermission(OWNER, "rules.edit"), true);
+        assert.equal(authority.hasPermission(OWNER, "rules.edit"), id !== "Dominant", id);
         // Handing out control itself never opens to strangers
         for (const permission of ["authority.edit", "roles.assign", "roles.revoke", "core.modules"]) {
             assert.equal(authority.hasPermission(STRANGER, permission), false, `${id} ${permission}`);

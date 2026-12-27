@@ -70,7 +70,8 @@ async function giveKeys(): Promise<void> {
     if (authority.keysRefusal() !== null) {
         await modalInfo(authority.KeyHolder ? `${authority.KeyHolder.name} already has your keys.`
             : authority.OwnerOnly ? "You are completely at your owner's mercy, so you have no keys to give."
-                : "With the Dominant setup nobody controls you, so your keys would do nothing. Pick another setup first.");
+                : `With the Dominant setup nobody controls you, so your keys would do nothing. Pick another setup first.${
+                    authority.OwnerLeftOut ? "\n\nYour owner doesn't need your keys: you can give them control at the top of your BCS." : ""}`);
         return;
     }
     const member = await picker.pickPerson({ title: "Who gets your keys?" });

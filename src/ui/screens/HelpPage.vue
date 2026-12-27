@@ -119,6 +119,15 @@ const TOPICS: { title: string; answers: Answer[] }[] = [
                 go: { label: "Open Rules", tab: "rules" },
             },
             {
+                ask: "I have an owner but I am Dominant. Who controls me?",
+                text: [
+                    "Nobody, not even your owner. In the Dominant setup, rules and curses do not apply to you.",
+                    "If you want your owner to have control, click \"Give your owner control\" at the top of your BCS, or let them ask for it. Everyone else stays out.",
+                    "Once your owner has control, only they can give it back, also if you had another setup before. Otherwise Dominant would be an easy way out.",
+                    "In every other setup, your owner always has full control.",
+                ],
+            },
+            {
                 ask: "What does \"At your mercy\" do?",
                 text: [
                     "It is a switch at the top of somebody's BCS, for their owner and for whoever has their keys. While it is on, nobody else can change anything in it, not even the person themselves. Everyone else can only look.",

@@ -87,7 +87,7 @@ test("shared conditions cannot be used to switch a locked rule off", () => {
     assert.equal(command(OWNER, "setGlobalConditions", "", {}).ok, true);
 });
 
-test("the Dominant preset and bound hands do not stop the owner", () => {
+test("the Dominant preset and bound hands do not stop an owner in control", () => {
     core.setSetting("setup", "Dominant");
     assert.equal(command(OWNER, "setActive", TALK, true).ok, true);
     assert.equal(rules.peekRuleState(TALK).active, true);

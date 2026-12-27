@@ -524,6 +524,10 @@ export default class Rules extends ModuleInstance {
 
     /** Whether the rule currently applies (active + conditions met). */
     ruleInEffect(id: string): boolean {
+        // Also when nobody controls them only since a moment ago, because their owner let go
+        if (this.Preset === "Dominant") {
+            return false;
+        }
         // What was lost in a bet counts always: no conditions; BCX only where it would clash
         const deferred = this.ruleDeferredToBCX(id);
         if (this.isRuleBetHeld(id)) {

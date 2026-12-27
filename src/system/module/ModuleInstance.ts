@@ -144,14 +144,15 @@ export abstract class ModuleInstance {
 
     /**
      * The player's setup (Dominant, Switch, Slave, ...) as it applies
-     * right now. Dominant refuses every rule - which must not shut out an owner,
-     * so for an owned player it counts as Switch: its permissions already keep
-     * everyone but the BC Owner out.
+     * right now. Dominant refuses every rule - which must not shut out an owner
+     * who was given control, so then it counts as Switch: its permissions already
+     * keep everyone but the BC Owner out.
      */
     get Preset(): string {
         const core = this.core.ModuleManager.getModule("core") as { getPreset?: () => string } | undefined;
         const preset = core?.getPreset?.() ?? "Switch";
-        return preset === "Dominant" && Player.Ownership ? "Switch" : preset;
+        const authority = this.core.ModuleManager.getModule("authority") as { OwnerControls?: boolean } | undefined;
+        return preset === "Dominant" && authority?.OwnerControls === true ? "Switch" : preset;
     }
 
     /** Hook a BC function; the hook is owned by this module and removed on Unload. */

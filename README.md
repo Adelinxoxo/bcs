@@ -41,7 +41,7 @@ The pet part is switched off for now (`PET_PART` in `src/system/Constants.ts`). 
 
 ## Principles
 
-- **The owner is always in control.** The player's owner in the game passes every permission, is never blocked by a setting, bet or other person, and can lock single rules so nobody else can change them.
+- **The owner is always in control.** The player's owner in the game passes every permission, is never blocked by a setting, bet or other person, and can lock single rules so nobody else can change them. The one exception is the Dominant setup, as in BC+ and BCX: there nobody has control until the player gives it to their owner, and after that only the owner can give it back (`OwnerControls` in `src/modules/Authority.ts`).
 - **Setups** decide who controls the player (`src/system/setup/Setups.ts`).
 - **Rule presets** switch a set of rules on in one click (`src/system/rules/RulePresets.ts`). Every rule stays adjustable.
 - **Strict mode** takes the player's own say away for at least 7 days (`src/modules/Strict.ts`). Whoever is under control waits 24 hours for a full reset, 7 days in strict mode.

@@ -3,7 +3,7 @@ import { computed, inject, ref } from "vue";
 import { BCS_KEY, NAV_KEY } from "@/ui/nav";
 import { SETUPS, asksFirst, describePlan } from "@/system/setup/Setups";
 import { Role } from "@/system/Roles";
-import type { SetupId, SetupPlan } from "@/system/setup/Setups";
+import type { OwnerStand, SetupId, SetupPlan } from "@/system/setup/Setups";
 import type Authority from "@/modules/Authority";
 import { LEADERS } from "@/modules/Core";
 import type Core from "@/modules/Core";
@@ -16,8 +16,10 @@ const coreModule = core.ModuleManager.getModule<Core>("core")!;
 const firstRun = coreModule.isFirstRun();
 const current = coreModule.getPreset();
 const lockedOut = coreModule.isLockedOut();
-const sole = (core.ModuleManager.getModule<Authority>("authority")?.SoleControl ?? null) !== null;
+const authority = core.ModuleManager.getModule<Authority>("authority");
+const sole = (authority?.SoleControl ?? null) !== null;
 const hasOwner = Boolean(Player.Ownership);
+const ownerStand: OwnerStand = !hasOwner ? "none" : firstRun ? "new" : authority?.OwnerControls ? "in control" : "left out";
 const canBringOver = firstRun && core.Storage.findBCPlusSave() !== null;
 
 /** A question of the guide; `set` writes the answer into the plan. */
@@ -29,7 +31,11 @@ interface Question {
 const WHO: Question = {
     ask: "Do you want anyone else to be able to control you?",
     answers: [
-        { label: "No, nobody", note: "Only you put rules on yourself.", set: (p) => { p.who = Role.BCOwner; } },
+        {
+            label: hasOwner ? "Only my owner" : "No, nobody",
+            note: hasOwner ? "In every setup except Dominant, they can." : "Only you put rules on yourself. If someone collars you in the game, they can too.",
+            set: (p) => { p.who = Role.BCOwner; },
+        },
         { label: "Only my owners and lovers", set: (p) => { p.who = Role.Lover; } },
         { label: "My mistresses too", set: (p) => { p.who = Role.Mistress; } },
         { label: "Everyone on my whitelist too", set: (p) => { p.who = Role.Whitelist; } },
@@ -71,8 +77,8 @@ const LEADER_NOTES: Record<Leader, string> = {
     "BCX leads": "Not sure? Take this one. While a rule or curse is on in BCX, the same one in BCS waits.",
     "BCS leads": "While a rule or curse is on in BCS, the same one in BCX is switched off. It comes back on afterwards.",
 };
-/** In the Dominant setup no rule applies, so there is nothing to share out. */
-const asksLeader = computed(() => hasBCX && (chosen.value?.id !== "Dominant" || hasOwner));
+/** In the Dominant setup no rule applies unless the owner has control, so there is nothing to share out. */
+const asksLeader = computed(() => hasBCX && (chosen.value?.id !== "Dominant" || ownerStand === "in control"));
 
 /** The questions that still make sense after the answers so far. */
 function questionsFor(plan: SetupPlan): Question[] {
@@ -117,7 +123,7 @@ function startGuide(): void {
 }
 
 const lines = computed(() => (chosen.value
-    ? describePlan(chosen.value.plan, chosen.value.id === "Dominant", hasOwner)
+    ? describePlan(chosen.value.plan, chosen.value.id === "Dominant", ownerStand)
     : []));
 
 function confirm(): void {
@@ -157,7 +163,7 @@ const SECONDARY = "rounded-lg bg-surface px-4 py-2 hover:bg-surface-hover";
                 BCS lets others put rules and curses on you, and lets you do the same to them.
                 First decide who gets to control you.
             </p>
-            <p class="text-fg-dim">Whatever you choose, your owner in the game always has full control.</p>
+            <p class="text-fg-dim">Your owner in the game always has full control, unless you choose Dominant.</p>
             <div class="flex flex-wrap gap-3">
                 <button :class="PRIMARY" style="background: var(--bcs-fill); color: var(--bcs-on-accent);" @click="page = 'choose'">Get started</button>
                 <button

@@ -18,7 +18,8 @@ import { PICKER_KEY, PickerService } from "@/ui/picker";
 import { getChatroomCharacter } from "@/utils/BCSCharacter";
 import { MemberNumberToName } from "@/utils/Messaging";
 import type { Component } from "vue";
-import type Authority from "@/modules/Authority";
+import { modalConfirm } from "@/gui/Modal";
+import Authority from "@/modules/Authority";
 import type Bets from "@/modules/Bets";
 import { HARDCORE_RULE } from "@/modules/Core";
 import type Core from "@/modules/Core";
@@ -149,8 +150,36 @@ const keys = computed(() => {
     version.value;
     return (character.value ? authority?.remoteKeyHolder(character.value) : authority?.KeyHolder) ?? null;
 });
-/** Dominant and without an owner: nobody controls them, so there are no keys to ask for. */
-const uncontrolled = computed(() => character.value?.BCSData?.["bets"]?.["dominant"] === true && !character.value.Character.Ownership);
+/** Dominant, and no owner has control: nobody controls them, so there are no keys to ask for. */
+const uncontrolled = computed(() => character.value?.BCSData?.["bets"]?.["dominant"] === true);
+/** The viewer owns them in the game, but they are Dominant and did not give them control. */
+const leftOut = computed(() => {
+    version.value;
+    return character.value !== null && authority?.leftOutBy(character.value) === true;
+});
+/** The player is that Dominant themselves. */
+const ownerLeftOut = computed(() => {
+    version.value;
+    return member.value === null && !welcome.value && !win.betsOnly.value && authority?.OwnerLeftOut === true;
+});
+async function giveControl(): Promise<void> {
+    const owner = Player.Ownership?.Name ?? "your owner";
+    if (await modalConfirm(`Give ${owner} control of your BCS?\n\n${Authority.CONTROL_MEANS}`, true)) {
+        authority?.giveControl();
+        touch();
+    }
+}
+/** They are Dominant and gave the viewer, their owner, control. An eternal collar keeps it that way. */
+const mayLetGo = computed(() => {
+    version.value;
+    return character.value !== null && authority?.gaveControl(character.value) === true && !character.value.BCSData?.["eternal"]?.["collar"];
+});
+async function letGo(): Promise<void> {
+    if (character.value && await modalConfirm(`Give ${name.value} the control of their BCS back?\n\nThey use the Dominant setup, so then nobody controls it. `
+        + "What you put on them stops. You only get control again if they give it to you.")) {
+        authority?.returnControl(character.value);
+    }
+}
 const holding = computed(() => character.value !== null && keys.value?.member === Player.MemberNumber);
 const ownerOnly = computed(() => {
     version.value;
@@ -196,6 +225,10 @@ const status = computed(() => {
             return `${keys.value.only ? `You are at ${keys.value.name}'s mercy: they have your keys, and you can look, but not change anything.` : `${keys.value.name} has your keys.`}`;
         }
         const setup = coreModule?.getPreset() ?? "Switch";
+        if (setup === "Dominant" && Player.Ownership) {
+            return ownerLeftOut.value ? `Owned by ${Player.Ownership.Name}. Your setup: Dominant. Nobody controls you, not even your owner.`
+                : `Owned by ${Player.Ownership.Name}, who controls your BCS. Your setup: Dominant, so nobody else does.`;
+        }
         return `${Player.Ownership ? `Owned by ${Player.Ownership.Name}. ` : ""}`
             + `Your setup: ${setup === "Custom" ? "your own" : setup}. `
             + (coreModule?.isLockedOut() ? "You can look, but not change anything." : "You can change things yourself.");
@@ -205,6 +238,9 @@ const status = computed(() => {
     }
     if (owned.value) {
         return `You own them. You can change anything.${keys.value ? ` ${keys.value.name} has their keys.` : ""}`;
+    }
+    if (leftOut.value) {
+        return "You own them, but they are Dominant and have not given you control of their BCS. You can look.";
     }
     if (ownerOnly.value) {
         return "They are completely at their owner's mercy. You can look, but not change anything.";
@@ -331,7 +367,7 @@ const current = computed(() => nav.stack[nav.stack.length - 1]);
                 </header>
 
                 <template v-if="!win.minimized.value">
-                    <div v-if="character || ownSwitches" class="mx-6 mb-1.5 flex flex-wrap items-center gap-x-6 gap-y-1">
+                    <div v-if="character || ownSwitches || ownerLeftOut" class="mx-6 mb-1.5 flex flex-wrap items-center gap-x-6 gap-y-1">
                         <label
                             v-if="character && (owned || (holding && !ownerOnly))"
                             class="mb-1 flex basis-full cursor-pointer items-start gap-2.5"
@@ -361,6 +397,14 @@ const current = computed(() => nav.stack[nav.stack.length - 1]);
                             <input type="checkbox" role="switch" :checked="hardcoreOn" @click.prevent="flipHardcore()">
                             <span>Hardcore mode <span class="hidden text-sm text-fg-dim @2xl:inline">no BCS while {{ character ? "they are" : "your hands are" }} bound</span></span>
                         </label>
+                        <button v-if="ownerLeftOut" class="underline underline-offset-2" @click="giveControl()">Give your owner control</button>
+                        <button
+                            v-if="leftOut"
+                            class="underline underline-offset-2"
+                            title="With control you can change everything in their BCS, as an owner usually can. They get a yes or no question."
+                            @click="character && authority?.askForControl(character)"
+                        >Ask for control</button>
+                        <button v-if="mayLetGo" class="underline underline-offset-2" @click="letGo()">Give control back</button>
                         <button v-if="keys && (owned || holding)" class="underline underline-offset-2" @click="returnKeys()">{{ holding ? "Give the keys back" : `Take the keys from ${keys.name}` }}</button>
                         <button
                             v-if="character && !owned && !keys && !ownerOnly && !uncontrolled"

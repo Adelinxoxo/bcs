@@ -296,7 +296,8 @@ export default class Strict extends ModuleInstance {
         if (reason !== null) {
             return { kind: "blocked", reason };
         }
-        if (!this.underControl()) {
+        // Starting over must not be the quick way out of an owner's control either, even with nothing on right now
+        if (!this.underControl() && (this.main.isFirstRun() || !this.authority.OwnerControls || this.ownerAbsent())) {
             return { kind: "free" };
         }
         const asked = this.Data.resetAsked;

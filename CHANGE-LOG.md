@@ -5,6 +5,11 @@
 - Home is the first tab: boxes for everything, in three groups (on you right now, who is in control, more). What is on is lit, the eternal collar in gold. The tabs Settings and About are gone, both are boxes now
 - Strict mode and hardcore mode are switches at the top of the window. Strict mode asks before it goes on, and says why it does not go off yet. A Dominant setup only sees them while they are on. On somebody else's BCS hardcore mode is there for their owner and for whoever holds the keys
 - The switch "Only me" is called "At your mercy". Its line says what it does, also in a small window: nobody else can change anything, not even the person themselves. It shows in gold while it is on, and the one it is about reads it in gold at the top of their own BCS
+- Dominant setup: the owner in the game no longer has control by themselves, as in BC+ and BCX. They could change everything, although the setup says that nobody controls you. The player can give them control: with a button at the top of their BCS, when they get an owner (BCS asks once), or when the owner asks for it. An eternal collar and a lost bet about freedom give it too
+- Dominant setup: whoever had an owner in control before keeps them in control, so it is no way out. Only the owner can give it back, unless there is an eternal collar or a bet to pay for. For players who are Dominant with an owner already, nothing changes if the owner has put anything on them. Otherwise they are asked once
+- Dominant setup: when the owner releases the player in the game, rules that were on stop at once. Before, they went on until the club was reloaded
+- Dominant setup: not possible while somebody has your keys
+- Reset: as long as the owner has control it takes 24 hours, also when nothing is on. The owner can refuse it, as before
 - Bets: whoever agrees first asks the other one: a question with everything that is at stake pops up, also while their BCS window is closed, with "Start the bet" and "Not yet". It goes away by itself when the list changes or the yes is taken back. Betting the own freedom is asked in red. "Not yet" is told to the one who waits
 - Bets: whoever agreed is told when the other one changes the list, because both have to agree again. Before, the agreement was gone without a word
 - Bets: both see the toss, whatever page they are on

@@ -5,10 +5,15 @@ import { Role, RoleNames, roleFromName } from "@/system/Roles";
 import { AnySetting } from "@/system/gui/Settings";
 import { warn } from "@/system/Console";
 import { BCSNotifyPlayer, nameOf, SafeReasonSuffix, SendBCSMessage } from "@/utils/Messaging";
+import { modalAsk } from "@/gui/Modal";
+import type Bets from "@/modules/Bets";
 import type Core from "@/modules/Core";
+import type Eternal from "@/modules/Eternal";
 import type Logging from "@/modules/Logging";
 import type Roles from "@/modules/Roles";
+import type Rules from "@/modules/Rules";
 import type Strict from "@/modules/Strict";
+import type { ModuleInstance as AnyModule } from "@/system/module/ModuleInstance";
 import type { BCSCharacter } from "@/utils/BCSCharacter";
 
 /**
@@ -50,6 +55,10 @@ function readKeys(raw: unknown): KeyHolder | null {
         : null;
 }
 
+/** How often a new owner is looked for, and how long the question about them stays open. */
+const TICK_MS = 5000;
+const ASK_LASTS = 5 * 60_000;
+
 /** Looking stays as it was while one person keeps someone to themselves; everything else is theirs. */
 const isLooking = (permissionId: string): boolean => permissionId.endsWith(".view");
 
@@ -70,8 +79,8 @@ export default class Authority extends ModuleInstance {
         Active: true,
         HoverText: "Each entry controls one BCS permission: the lowest role allowed to use it on you, "
             + "and whether you may use it on yourself. Roles are ordered BC Owner > Co-Owner > Lover > "
-            + "Mistress > Whitelist > Friend > Public. Your BC Owner may always do everything; ghosted and "
-            + "blacklisted members are always denied.",
+            + "Mistress > Whitelist > Friend > Public. Your BC Owner may always do everything, unless you use the "
+            + "Dominant setup and have not given them control; ghosted and blacklisted members are always denied.",
         PublicData: true,
         Reference: "authority",
         MenuString: "Permissions",
@@ -128,7 +137,25 @@ export default class Authority extends ModuleInstance {
                 : `${nameOf(sender)} did not give you their keys${SafeReasonSuffix(content.reason)}`);
         });
 
-        // The owner is never shut out: they cannot be blacklisted or ghosted
+        this.addSyncListener("ControlAsk", (sender) => {
+            if (typeof sender.MemberNumber === "number") {
+                void this.onControlAsk(sender, sender.MemberNumber);
+            }
+        });
+        this.addSyncListener("ControlBack", (sender) => {
+            if (typeof sender.MemberNumber === "number") {
+                this.onControlBack(sender, sender.MemberNumber);
+            }
+        });
+        this.addSyncListener("ControlAnswer", (sender, content) => {
+            const name = nameOf(sender);
+            const no = SafeReasonSuffix(content.reason);
+            BCSNotifyPlayer(content.ok === true ? `${name} gave you control of their BCS. You can change everything in it now.`
+                : content.back === true ? `You still control ${name}'s BCS${no}` : `${name} did not give you control of their BCS${no}`);
+        });
+        this.timer = setInterval(() => this.tick(), TICK_MS);
+
+        // An owner in control is never shut out: they cannot be blacklisted or ghosted
         // while the ownership lasts (ending it in the club lifts this)
         this.addHook("ChatRoomListUpdate", 10, (args, next) => {
             const [list, adding, memberNumber] = args;
@@ -147,9 +174,178 @@ export default class Authority extends ModuleInstance {
         });
     }
 
-    /** Whether the member is the player's BC Owner (trial or full collar) - read from the game, never from settings. */
+    private timer: ReturnType<typeof setInterval> | null = null;
+
+    override Unload(): void {
+        if (this.timer !== null) {
+            clearInterval(this.timer);
+            this.timer = null;
+        }
+        super.Unload();
+    }
+
+    // --- The owner ---
+
+    private get gameOwner(): number | null {
+        const owner = Player.Ownership?.MemberNumber;
+        return typeof owner === "number" && owner !== Player.MemberNumber ? owner : null;
+    }
+
+    /**
+     * Whether the player's owner in the game controls their BCS. They always do,
+     * except in the Dominant setup: there nobody does, until the player gives it to
+     * them. After that only the owner can give it back, so it is no way out.
+     */
+    get OwnerControls(): boolean {
+        const owner = this.gameOwner;
+        if (owner === null) {
+            return false;
+        }
+        const given = this.Data.ownerControl;
+        return this.ModuleManager.getModule<Core>("core")?.getPreset() !== "Dominant"
+            // Before 0.2.0 the owner always had it: tick() finds out whether that has to stay
+            || given === undefined || given === owner
+            || this.ModuleManager.getModule<Eternal>("eternal")?.Collar?.owner === owner;
+    }
+
+    /**
+     * Whether the member is the player's BC Owner (trial or full collar), read from the
+     * game, and controls their BCS. Everything the owner may do depends on this.
+     */
     isOwner(memberNumber: number): boolean {
-        return memberNumber !== Player.MemberNumber && Player.Ownership?.MemberNumber === memberNumber;
+        return this.gameOwner === memberNumber && this.OwnerControls;
+    }
+
+    /** Another setup was chosen. In the Dominant one, an owner who had control keeps it; everywhere else they have it anyway. */
+    setupChosen(dominant: boolean, had: boolean): void {
+        this.Data.ownerControl = dominant && had ? this.gameOwner : null;
+        // They just read what it means for their owner, so no question about it right after
+        this.Data.ownerAsked = this.gameOwner;
+    }
+
+    /** Whether there is an owner who does not control the player's BCS. */
+    get OwnerLeftOut(): boolean {
+        return this.gameOwner !== null && !this.OwnerControls;
+    }
+
+    /** What it means to give the owner control, for the question before it. */
+    static readonly CONTROL_MEANS = "They can then change your rules, your curses and everything else in your BCS without asking you. "
+        + "Everyone else stays out, because you use the Dominant setup. Only they can give you the control back.";
+
+    /** A Dominant player puts their owner in charge. */
+    giveControl(): void {
+        const owner = this.gameOwner;
+        if (owner === null || this.ModuleManager.getModule<Core>("core")?.getPreset() !== "Dominant") {
+            return;
+        }
+        const had = this.OwnerControls;
+        this.Data.ownerControl = this.Data.ownerAsked = owner;
+        this.question?.abort();
+        if (had) {
+            return;
+        }
+        const name = Player.Ownership?.Name ?? "Your owner";
+        this.ModuleManager.getModule<Rules>("rules")?.applyPreset();
+        this.refreshWindow();
+        BCSNotifyPlayer(`${name} controls your BCS now.`);
+        this.ModuleManager.getModule<Logging>("logging")?.log("authority", `You gave your owner ${name} (#${owner}) control of your BCS`);
+        SendBCSMessage({ message: "ControlAnswer", ok: true }, owner);
+    }
+
+    private async onControlAsk(sender: Character, senderNumber: number): Promise<void> {
+        const core = this.ModuleManager.getModule<Core>("core");
+        if (!core || core.isFirstRun() || senderNumber !== this.gameOwner || this.OwnerControls) {
+            return;
+        }
+        const refusal = await core.askFirst(sender, senderNumber,
+            `${nameOf(sender)} (#${senderNumber}) owns you in the game and asks for control of your BCS.\n\n${Authority.CONTROL_MEANS}\n\nDo you give it to them?`);
+        if (refusal === null && senderNumber === this.gameOwner) {
+            this.giveControl();
+        } else {
+            SendBCSMessage({ message: "ControlAnswer", ok: false, reason: refusal ?? "you do not own them any more" }, senderNumber);
+        }
+    }
+
+    /** The owner lets go of a Dominant player: from then on nobody controls them. */
+    private onControlBack(sender: Character, senderNumber: number): void {
+        const core = this.ModuleManager.getModule<Core>("core");
+        if (!core || !this.isOwner(senderNumber) || core.getPreset() !== "Dominant") {
+            return;
+        }
+        const refusal = this.ModuleManager.getModule<Eternal>("eternal")?.Collar ? "they wear your eternal collar"
+            : (this.ModuleManager.getModule<Bets>("bets")?.Debts.length ?? 0) > 0 ? "they still have to pay for a lost bet" : null;
+        if (refusal !== null) {
+            SendBCSMessage({ message: "ControlAnswer", ok: false, back: true, reason: refusal }, senderNumber);
+            return;
+        }
+        // Nothing that only the owner can end may stay behind
+        this.Data.ownerControl = this.Data.ownerOnly = this.Data.keys = null;
+        const rules = this.ModuleManager.getModule<Rules>("rules");
+        const strict = this.ModuleManager.getModule<Strict>("strict");
+        if (strict) {
+            strict.Data.strict = null;
+        }
+        if (rules) {
+            rules.Data.ownerLocks = [];
+            rules.applyPreset();
+        }
+        this.tell(sender, `${nameOf(sender)} gave you control of your BCS back. You use the Dominant setup, so nobody controls you now.`);
+    }
+
+    /** Shows the question about a new owner; replaceable, so the tests can answer. */
+    askAboutOwner: (text: string, withdrawn: AbortSignal) => Promise<boolean> =
+        (text, withdrawn) => modalAsk(text, ASK_LASTS, withdrawn, false, ["Give them control", "No"]);
+    private question: AbortController | null = null;
+
+    tick(): void {
+        const core = this.ModuleManager.getModule<Core>("core");
+        const owner = this.gameOwner;
+        if (this.question && (owner === null || this.OwnerControls)) {
+            this.question.abort();
+        }
+        if (!core || core.isFirstRun() || core.getPreset() !== "Dominant" || owner === null) {
+            return;
+        }
+        if (this.Data.ownerControl === undefined) {
+            this.Data.ownerControl = this.heldBy(owner) ? owner : null;
+            this.ModuleManager.getModule<Rules>("rules")?.applyPreset();
+            this.refreshWindow();
+        }
+        if (!this.OwnerControls && this.Data.ownerAsked !== owner && !this.question) {
+            void this.askAbout(owner);
+        }
+    }
+
+    /** Somebody Dominant got an owner. Asked once for each of them. */
+    private async askAbout(owner: number): Promise<void> {
+        this.question = new AbortController();
+        const { signal } = this.question;
+        const name = Player.Ownership?.Name ?? "Somebody";
+        try {
+            const yes = await this.askAboutOwner(`${name} (#${owner}) owns you in the game. You use the Dominant setup, so nobody controls your BCS, not even they.\n\n`
+                + `Do you want to give them control?\n\n${Authority.CONTROL_MEANS}\n\nIf you say no, you can still do it later, at the top of your BCS.`, signal);
+            if (signal.aborted || owner !== this.gameOwner) {
+                return;
+            }
+            this.Data.ownerAsked = owner;
+            if (yes) {
+                this.giveControl();
+            }
+        } finally {
+            this.question = null;
+        }
+    }
+
+    /** Whether anything on the player comes from their owner: in 0.1.7 and before, a Dominant player's owner had control. */
+    private heldBy(owner: number): boolean {
+        const by = (value: unknown): boolean => (value as { addedBy?: { member?: unknown } } | undefined)?.addedBy?.member === owner;
+        const active = (module: AnyModule | undefined, key: string): boolean =>
+            Object.values((module?.Data[key] ?? {}) as Record<string, { active?: boolean }>).some((state) => state.active === true && by(state));
+        const rules = this.ModuleManager.getModule<Rules>("rules");
+        return this.Data.ownerOnly === owner || (rules?.OwnerLocks.length ?? 0) > 0
+            || this.ModuleManager.getModule<Strict>("strict")?.State?.by === owner
+            || this.ModuleManager.getModule<Eternal>("eternal")?.Collar?.owner === owner
+            || active(rules, "rules") || active(this.ModuleManager.getModule("curses"), "slots");
     }
 
     /**
@@ -160,7 +356,7 @@ export default class Authority extends ModuleInstance {
      */
     get OwnerOnly(): boolean {
         const owner = Player.Ownership?.MemberNumber;
-        return typeof owner === "number" && this.Data.ownerOnly === owner;
+        return typeof owner === "number" && this.Data.ownerOnly === owner && this.isOwner(owner);
     }
 
     /** Who was handed the keys, or null. The owner stands above them in everything. */
@@ -203,7 +399,7 @@ export default class Authority extends ModuleInstance {
             ? `${name} loosens their grip: your BCS is as open as before again.`
             : this.isOwner(senderNumber)
                 ? `You are completely at ${name}'s mercy now. They own you and your BCS: nobody else can change anything, not even you.`
-                : `You are at ${name}'s mercy now. They have your keys, and nobody else can change anything, not even you.${Player.Ownership ? " Only your owner stands above them." : ""}`);
+                : `You are at ${name}'s mercy now. They have your keys, and nobody else can change anything, not even you.${this.OwnerControls ? " Only your owner stands above them." : ""}`);
     }
 
     /** Why the keys cannot be handed over right now, or null. */
@@ -214,7 +410,7 @@ export default class Authority extends ModuleInstance {
         if (this.KeyHolder) {
             return "someone else has their keys";
         }
-        return this.ModuleManager.getModule<Core>("core")?.getPreset() === "Dominant" && !Player.Ownership
+        return this.Preset === "Dominant"
             ? "nobody controls them in their Dominant setup"
             : null;
     }
@@ -235,7 +431,7 @@ export default class Authority extends ModuleInstance {
     /** What handing over the keys means, for the question before it. */
     keysQuestion(): string {
         return "With your keys they can change your rules and curses, and lock everyone else out, also you. "
-            + (Player.Ownership
+            + (this.OwnerControls
                 ? "They keep them until they or your owner end it."
                 : "They keep them until they give them back.");
     }
@@ -297,9 +493,29 @@ export default class Authority extends ModuleInstance {
         (character.BCSData["authority"] ??= {})["keys"] = null;
     }
 
-    /** Whether the PLAYER is the BC Owner of another character. */
+    /** Whether the PLAYER is the BC Owner of another character and controls their BCS. */
     isOwnerOf(character: BCSCharacter): boolean {
-        return character.Character.Ownership?.MemberNumber === Player.MemberNumber;
+        return character.Character.Ownership?.MemberNumber === Player.MemberNumber
+            // How they tell that nobody controls them; before 0.2.0 only those without an owner did
+            && character.BCSData?.["bets"]?.["dominant"] !== true;
+    }
+
+    /** Whether the PLAYER owns them in the game, but was not given control of their BCS. */
+    leftOutBy(character: BCSCharacter): boolean {
+        return character.Character.Ownership?.MemberNumber === Player.MemberNumber && !this.isOwnerOf(character);
+    }
+
+    /** Whether they are Dominant and gave the PLAYER, their owner, control. */
+    gaveControl(character: BCSCharacter): boolean {
+        return this.isOwnerOf(character) && character.BCSData?.["authority"]?.["ownerControl"] === Player.MemberNumber;
+    }
+
+    askForControl(character: BCSCharacter): void {
+        SendBCSMessage({ message: "ControlAsk" }, character.MemberNumber);
+    }
+
+    returnControl(character: BCSCharacter): void {
+        SendBCSMessage({ message: "ControlBack" }, character.MemberNumber);
     }
 
     /** @internal Called by the ModuleManager with every module's permission definitions. */
@@ -337,8 +553,8 @@ export default class Authority extends ModuleInstance {
 
     /**
      * Whether the given member may use the given permission on the player.
-     * Unknown permissions are always denied. The BC Owner always passes, before
-     * any setting or list is looked at; other ghosted/blacklisted members never do.
+     * Unknown permissions are always denied. The BC Owner always passes while in control,
+     * before any setting or list is looked at; other ghosted/blacklisted members never do.
      * @param scope - The specific object being touched (rule id, curse slot);
      *   scoped custom-role grants (`perm:scope`) only pass for their scope.
      *   Without a scope, any grant for the permission counts as access.
@@ -372,7 +588,8 @@ export default class Authority extends ModuleInstance {
         }
         const storedRole = roleFromName(this.getSetting<string>(`${permissionId}.role`));
         const minRole = storedRole ?? def.defaultRole;
-        if (roles.highestRole(memberNumber) <= minRole) {
+        // "Nobody but the owner" is nobody at all while the owner has no control. They may still look
+        if (roles.highestRole(memberNumber) <= minRole && (minRole !== Role.BCOwner || isLooking(permissionId))) {
             return true;
         }
         // Custom roles grant additively on top of the hierarchy
@@ -408,7 +625,8 @@ export default class Authority extends ModuleInstance {
         const storedName = authorityData?.[`${permissionId}.role`];
         const stored = typeof storedName === "string" ? roleFromName(storedName) : null;
         const minRole = stored ?? def.defaultRole;
-        if (this.viewerRoleToward(character) <= minRole) {
+        if (this.viewerRoleToward(character) <= minRole
+            && (minRole !== Role.BCOwner || isLooking(permissionId) || this.isOwnerOf(character))) {
             return true;
         }
         // Custom-role grants from the target's synced data
