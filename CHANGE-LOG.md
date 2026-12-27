@@ -11,6 +11,10 @@
 - Presets go from mild to harsh and say in a few words what they are
 - Restrained speech: several allowed sentences in a row and stretched letters are fine ("Woof woof", "Meooow")
 - Bets: the table, the chat and the list of what is lost name the restraints and rules instead of "Rope Armbinder and more". What is meant to be a mystery stays one
+- Bets: nothing goes where somebody wears something already or has a curse (BCS or BCX), whoever put it there. The list shows such places as taken, and BCS checks again before the toss. Before, only owner and lover items and somebody else's padlock were safe, and an unlocked collar was replaced
+- Bets: something of your own of the same kind as a lost item is told apart by its craft, so it is not taken off when the bet ends
+- Bets: a craft with an LSCG curse cannot be bet while the loser wears a collar or a crafted item without an owner, lover or family lock, because LSCG could replace it
+- Bets: what others curse, or make for you and put on you, stays also when a lost item is due in that place
 - Bets: a crafted item goes on without the lock of its craft. A password or owner lock kept everyone from taking it off by hand
 - A preset gives back what was there before: rules that were on before it are on again with their own settings when it ends or another one takes over. They were switched off
 - Changes to somebody's rules that were not sent yet are kept when a preset is picked, unless the preset has the same rule. They were lost

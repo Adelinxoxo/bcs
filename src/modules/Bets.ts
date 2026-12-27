@@ -12,6 +12,7 @@ import type { BCSCharacter } from "@/utils/BCSCharacter";
 import { jsonClone } from "@/utils/BCUtils";
 import { hex, sha256 } from "@/utils/Crypto";
 import { DAY, MINUTE, duration } from "@/utils/Duration";
+import { placeName } from "@/utils/Places";
 import { curseSleeps, hasOwnCurse, looksCursed } from "@/system/bets/Lscg";
 import { LONGEST, MAX_STAKES, cleanItems, cleanStake, howLong, stakeText, timeText, timeWon, toss } from "@/system/bets/BetTypes";
 import type { Game, Outcome, RestraintSet, SetItem, Stake } from "@/system/bets/BetTypes";
@@ -115,6 +116,8 @@ interface Agreement {
 
 export type Phase = "asking" | "open" | "rolling" | "done";
 
+/** Whether this is the lost item itself, and not something of the player's own of the same kind. */
+const isPiece = (worn: Item, piece: SetItem): boolean => worn.Asset.Name === piece.asset && (worn.Craft?.Name ?? "") === (piece.craft?.Name ?? "");
 const randomText = (): string => hex(crypto.getRandomValues(new Uint8Array(16)));
 const newId = (): string => randomText().slice(0, 12);
 
@@ -459,7 +462,8 @@ export default class Bets extends ModuleInstance {
                     : "rules" in stake && Object.keys(stake.rules ?? {}).every((id) => this.fixedRule(id))
                         ? `${name}'s owner has locked these rules` : null;
             case "set":
-                return "items" in stake && stake.items!.every((item) => this.blocked(item)) ? `${name} blocked these items` : null;
+                return "items" in stake ? this.takenRefusal(name, this.me, stake.items!)
+                    ?? (stake.items!.every((item) => this.blocked(item)) ? `${name} blocked these items` : null) : null;
             case "time":
                 return this.timed(other.member).length > 0 || (("start" in stake ? stake.start! : 1) > 0 && this.endless(other.member).length > 0)
                     ? null : `there is no time on ${name} to play for`;
@@ -491,9 +495,49 @@ export default class Bets extends ModuleInstance {
                 return them.Character.Ownership || them.Character.Owner ? `${other.name} has an owner already`
                     : Player.Ownership?.MemberNumber === other.member ? `${other.name} owns you`
                         : this.rules.ruleInEffect("protect.newSubs") ? "a rule forbids you to take new submissives" : null;
-            default:
-                return null;
+            case "set":
+                return "items" in stake ? this.takenRefusal(other.name, other.member, stake.items!) : null;
         }
+    }
+
+    /**
+     * What is in this place already, or null when it is free. What somebody wears or has cursed is never
+     * part of a bet: it can be a present or their owner's, and nobody could give it back afterwards.
+     * Only something lost in an earlier bet may make room.
+     */
+    takenBy(member: number, group: AssetGroupItemName): string | null {
+        const mine = member === this.me;
+        const C = mine ? Player : FindCharacterInRoom(member, { Name: false, Nickname: false });
+        const them = mine ? null : getChatroomCharacter(member);
+        const worn = C && InventoryGet(C, group);
+        if (worn) {
+            const lost = mine ? this.isLost(worn, group)
+                : them !== null && this.remoteDebts(them).some((debt) => Array.isArray(debt.pieces) && debt.pieces.includes(`${group}:${worn.Asset.Name}`));
+            return lost ? null : worn.Craft?.Name || worn.Asset.Description;
+        }
+        const curses = this.ModuleManager.getModule<Curses>("curses");
+        const cursed = mine ? curses?.activeGroups().includes(group) || curses?.bcxCurses(group)
+            : (them?.BCSData?.["curses"]?.["slots"] as Record<string, { active?: boolean }> | undefined)?.[group]?.active === true;
+        return cursed ? `a curse (${placeName(group)})` : null;
+    }
+
+    private takenRefusal(name: string, member: number, items: readonly SetItem[]): string | null {
+        const there = items.flatMap((item) => this.takenBy(member, item.group) ?? []);
+        if (there.length > 0) {
+            return `${name} has something on there already: ${listed(there)}. What somebody wears is never part of a bet`;
+        }
+        const personal = items.some((item) => item.once) ? this.replaceable(member) : [];
+        return personal.length === 0 ? null : `${name} wears ${listed(personal)}, and an LSCG curse could replace that. `
+            + "Only an owner, lover or family lock keeps it safe";
+    }
+
+    /** Collars and crafted items an LSCG curse may take off: it spares only what its maker cannot unlock. */
+    private replaceable(member: number): string[] {
+        const C = member === this.me ? Player : FindCharacterInRoom(member, { Name: false, Nickname: false });
+        return (C?.Appearance ?? []).filter((item) => item.Asset.Group.Category === "Item" && (item.Craft || item.Asset.Group.Name === "ItemNeck")
+            && this.takenBy(member, item.Asset.Group.Name as AssetGroupItemName) !== null
+            && !InventoryOwnerOnlyItem(item) && !InventoryLoverOnlyItem(item) && !InventoryFamilyOnlyItem(item))
+            .map((item) => item.Craft?.Name || item.Asset.Description);
     }
 
     // --- The toss ---
@@ -740,7 +784,7 @@ export default class Bets extends ModuleInstance {
             since: now + SHOW_MS, until: stake.minutes === 0 ? null : now + SHOW_MS + stake.minutes * MINUTE, rules: {}, items: [],
         };
         if (stake.kind === "set") {
-            debt.items = stake.items.filter((item) => !this.blocked(item));
+            debt.items = stake.items.filter((item) => !this.blocked(item) && this.takenBy(this.me, item.group) === null);
             if (stake.cursed && debt.items.some((item) => item.group === stake.cursed)) {
                 debt.cursed = stake.cursed;
             }
@@ -790,7 +834,7 @@ export default class Bets extends ModuleInstance {
         });
         for (const item of debt.items) {
             const worn = InventoryGet(Player, item.group);
-            if (worn?.Asset.Name === item.asset && !this.pieceFor(item.group) && !this.untouchable(worn)) {
+            if (worn && isPiece(worn, item) && !this.pieceFor(item.group) && !this.untouchable(worn)) {
                 InventoryRemove(Player, item.group, false);
                 this.dirty = true;
             }
@@ -813,8 +857,15 @@ export default class Bets extends ModuleInstance {
 
     /** The lost items the player is wearing right now. */
     private heldNow(): SetItem[] {
-        return this.Debts.flatMap((debt) => debt.items)
-            .filter((item) => this.pieceFor(item.group) === item && InventoryGet(Player, item.group)?.Asset.Name === item.asset);
+        return this.Debts.flatMap((debt) => debt.items).filter((item) => {
+            const worn = InventoryGet(Player, item.group);
+            return worn !== null && this.pieceFor(item.group) === item && isPiece(worn, item);
+        });
+    }
+
+    /** Whether the player wears this because of a bet. */
+    private isLost(worn: Item, group: string): boolean {
+        return this.Debts.some((debt) => debt.items.some((item) => item.group === group && isPiece(worn, item)));
     }
 
     /** Whether this person may end the debt: the owner always, its winner unless somebody else alone controls the player. */
@@ -1051,6 +1102,12 @@ export default class Bets extends ModuleInstance {
             || (lockedBy !== undefined && lockedBy !== this.me);
     }
 
+    /** Somebody else made it for the player, and it did not come from a bet. */
+    private isPresent(worn: Item, group: string): boolean {
+        const maker = worn.Craft?.MemberNumber;
+        return typeof maker === "number" && maker !== this.me && !this.isLost(worn, group);
+    }
+
     /** What a lost bet wants in this place right now: the latest one counts. */
     private pieceFor(group: string): SetItem | null {
         const now = clubTime();
@@ -1161,16 +1218,17 @@ export default class Bets extends ModuleInstance {
                 continue;
             }
             const slot = curses?.getSlot(group);
-            if (slot?.active && slot.addedBy && this.authority.isOwner(slot.addedBy.member)) {
+            // What others cursed stays as they want it; a curse of the player's own is no way out
+            if (slot?.active && slot.addedBy && slot.addedBy.member !== this.me) {
                 continue;
             }
             const worn = InventoryGet(Player, group);
-            if (worn?.Asset.Name === piece.asset && !piece.once) {
+            if (worn && isPiece(worn, piece) && !piece.once) {
                 this.putOnBefore.add(piece);
                 state.row = 0;
                 continue;
             }
-            if ((worn && this.untouchable(worn)) || now - state.at < RESTORE_COOLDOWN) {
+            if ((worn && (this.untouchable(worn) || this.isPresent(worn, group) || curses?.bcxCurses(group))) || now - state.at < RESTORE_COOLDOWN) {
                 continue;
             }
             if (slot?.active) {
@@ -1211,6 +1269,10 @@ export default class Bets extends ModuleInstance {
         if (!item) {
             warn(`The lost item ${piece.asset} cannot be worn on ${piece.group}`);
             return false;
+        }
+        if (!isPiece(item, piece)) {
+            // The game did not take the craft as it is: what it made of it is the lost item from now on
+            piece.craft = item.Craft ? jsonClone(item.Craft) : undefined;
         }
         if (piece.property !== undefined) {
             item.Property = jsonClone(piece.property);

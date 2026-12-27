@@ -14,6 +14,7 @@ export const CHANGES: VersionNotes[] = [
             "Two new presets: Good manners, for those who should stay polite, and Pet, on all fours with animal sounds only",
             "When a preset ends, rules that were on before are back the way they were",
             "Curses and bets: an item no longer gets harder to escape every time it comes back",
+            "Bets: what somebody already wears is safe. Nothing can be bet for a place where they have a collar, a present or a curse",
             "Bets: you see by name what is at stake, instead of \"and more\". A mystery stays a mystery",
             "Bets: a crafted item goes on without the lock of its craft, so others can always take it off",
         ],

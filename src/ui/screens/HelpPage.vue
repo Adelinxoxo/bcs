@@ -71,6 +71,7 @@ const TOPICS: { title: string; answers: Answer[] }[] = [
                 text: [
                     "Bets shows what you lost and how long it lasts.",
                     "Restraints: anyone else can take them off you, and then they stay off. Only what your owner won, or the one person who controls you, is theirs to take off.",
+                    "What you were wearing already is never part of a bet. Nothing goes where you have a collar, a present or a curse.",
                     "Rules: they end when the time is up, or when the winner or your owner lets you off.",
                     "If it was \"until the winner lets go\", you can end it yourself after 7 days.",
                 ],

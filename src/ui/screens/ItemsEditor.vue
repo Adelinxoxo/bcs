@@ -6,7 +6,12 @@ import type Bets from "@/modules/Bets";
 import type { SetItem } from "@/system/bets/BetTypes";
 
 /** A few items, picked one by one from the player's own things: one per body part. */
-const props = defineProps<{ items: SetItem[]; cursed?: SetItem["group"] }>();
+const props = defineProps<{
+    items: SetItem[];
+    cursed?: SetItem["group"];
+    /** What is in a place already, or null when something can go there */
+    taken?: (group: SetItem["group"]) => string | null;
+}>();
 const emit = defineEmits<{ change: [items: SetItem[], cursed: SetItem["group"] | undefined] }>();
 const { core } = useBcsVersion();
 const bets = core.ModuleManager.getModule<Bets>("bets")!;
@@ -25,7 +30,8 @@ const fits = (item: SetItem): boolean => (place.value === "" || item.group === p
 /** Nothing before there is something to go by: the whole inventory is thousands of items. */
 const found = computed(() => {
     const all = place.value === "" && search.value.trim() === "";
-    return [...crafts.filter(fits).map((item) => ({ item, crafted: true })), ...(all ? [] : own.filter(fits)).map((item) => ({ item, crafted: false }))].slice(0, 80);
+    return [...crafts.filter(fits).map((item) => ({ item, crafted: true })), ...(all ? [] : own.filter(fits)).map((item) => ({ item, crafted: false }))].slice(0, 80)
+        .map((entry) => ({ ...entry, there: props.taken?.(entry.item.group) ?? null }));
 });
 
 function change(items: SetItem[], cursed = props.cursed): void {
@@ -64,9 +70,16 @@ function curse(event: Event): void {
         </div>
         <p v-if="!place && !search" class="text-sm text-fg-dim">Pick a body part or type a name to see everything you own.{{ crafts.length > 0 ? " Your crafted items are listed already." : "" }}</p>
         <div v-if="found.length > 0" class="flex max-h-52 flex-col overflow-y-auto">
-            <button v-for="{ item, crafted } in found" :key="`${crafted}${item.group}${item.asset}${item.name}`" class="flex items-baseline gap-3 rounded px-2 py-1 text-left hover:bg-surface-hover" @click="add(item)">
+            <button
+                v-for="{ item, crafted, there } in found"
+                :key="`${crafted}${item.group}${item.asset}${item.name}`"
+                class="flex items-baseline gap-3 rounded px-2 py-1 text-left enabled:hover:bg-surface-hover disabled:opacity-50"
+                :disabled="there !== null"
+                :title="there === null ? undefined : `Not possible: ${there} is there already`"
+                @click="add(item)"
+            >
                 <span class="min-w-0 flex-1 truncate">{{ item.name }}</span>
-                <span class="text-sm text-fg-dim">{{ item.once ? "LSCG curse, " : crafted ? "Crafted, " : "" }}{{ placeName(item.group) }}</span>
+                <span class="text-sm text-fg-dim">{{ there !== null ? "Taken, " : item.once ? "LSCG curse, " : crafted ? "Crafted, " : "" }}{{ placeName(item.group) }}</span>
             </button>
         </div>
         <p v-else-if="place || search" class="text-fg-dim">You own nothing like that.</p>

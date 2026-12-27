@@ -5,6 +5,7 @@ import { LENGTHS, lengthText, pickedName } from "@/system/bets/BetTypes";
 import type { SetItem, StakeKind } from "@/system/bets/BetTypes";
 import { RULE_PRESETS } from "@/system/rules/RulePresets";
 import { describeRule } from "@/system/rules/RuleTypes";
+import { listed } from "@/system/bets/Cover";
 import { MemberNumberToName } from "@/utils/Messaging";
 import { unfinished } from "@/system/rules/Unfinished";
 import ItemsEditor from "@/ui/screens/ItemsEditor.vue";
@@ -85,7 +86,7 @@ const sets = computed(() => {
 });
 /** Which set; -1 = picked right here. */
 const set = ref(bets.Sets.length > 0 ? 0 : -1);
-const picked = ref<{ items: SetItem[]; cursed?: SetItem["group"] }>({ items: [] });
+const picked = shallowRef<{ items: SetItem[]; cursed?: SetItem["group"] }>({ items: [] });
 const hidden = ref(false);
 
 /** The player's crafts, the ones with an LSCG curse first. */
@@ -94,7 +95,18 @@ const craftSearch = ref("");
 const foundCrafts = computed(() => crafts.filter((item) => item.name.toLocaleLowerCase().includes(craftSearch.value.trim().toLocaleLowerCase())));
 const craft = shallowRef<SetItem | null>(null);
 
-const items = computed(() => (kind.value === "craft" ? craft.value ? [craft.value] : [] : kind.value === "set" ? (sets.value[set.value] ?? picked.value).items : []));
+const wanted = computed(() => (kind.value === "craft" ? craft.value ? [craft.value] : [] : kind.value === "set" ? (sets.value[set.value] ?? picked.value).items : []));
+/** Nothing goes where something is already: that could be a present, or their owner's. */
+const there = (group: SetItem["group"]): string | null => bets.takenBy(props.who, group);
+const items = computed(() => {
+    version.value;
+    return wanted.value.filter((item) => there(item.group) === null);
+});
+const takenNote = computed(() => {
+    const out = wanted.value.filter((item) => !items.value.includes(item));
+    return out.length === 0 ? null : `${mine ? "You have" : "They have"} something on there already: ${listed(out.map((item) => there(item.group) ?? item.name))}. `
+        + `${items.value.length === 0 ? "Pick something for a free place." : `Left out: ${listed(out.map((item) => item.name))}.`} What ${mine ? "you wear" : "they wear"} is never part of a bet.`;
+});
 /** An LSCG curse is paid the moment it is on, so it needs no time. */
 const timeless = computed(() => items.value.length > 0 && items.value.every((item) => item.once));
 const curseNote = computed(() => {
@@ -102,12 +114,17 @@ const curseNote = computed(() => {
     return items.value.some((item) => item.once) ? bets.curseNote(props.who) : null;
 });
 
+/** Why the rest cannot be bet either, like an LSCG curse on somebody with an unlocked collar. */
+const refusal = computed(() => {
+    version.value;
+    return items.value.length > 0 ? bets.stakeRefusal({ kind: "set", who: props.who, items: items.value }) : null;
+});
 const coverNote = computed(() => {
     version.value;
     return items.value.length > 0 ? bets.coverNote(props.who, items.value) : null;
 });
 
-const ready = computed(() => kind.value !== null && (kind.value !== "rule" || chosen.value.length > 0) && (kind.value !== "craft" || craft.value !== null) && (kind.value !== "set" || set.value >= 0 || picked.value.items.length > 0));
+const ready = computed(() => kind.value !== null && (kind.value !== "rule" || chosen.value.length > 0) && (!["craft", "set"].includes(kind.value) || (items.value.length > 0 && refusal.value === null)));
 
 function done(): void {
     const base = { who: props.who, minutes: Number(minutes.value) };
@@ -127,9 +144,9 @@ function done(): void {
             emit("add", { ...base, minutes: timeless.value ? 60 : base.minutes, kind: "set", name: craft.value!.name.slice(0, 60), items: items.value, hidden: hidden.value });
             break;
         case "set": {
-            const { items, cursed } = sets.value[set.value] ?? picked.value;
-            const name = sets.value[set.value]?.name ?? pickedName(items.map((item) => item.name));
-            emit("add", { ...base, kind: "set", name, items, cursed, hidden: hidden.value });
+            const { cursed } = sets.value[set.value] ?? picked.value;
+            const name = sets.value[set.value]?.name ?? pickedName(items.value.map((item) => item.name));
+            emit("add", { ...base, kind: "set", name, items: items.value, cursed, hidden: hidden.value });
             break;
         }
         case "time":
@@ -184,13 +201,16 @@ function done(): void {
                     <button
                         v-for="(item, i) in foundCrafts"
                         :key="i"
-                        class="flex items-baseline gap-3 rounded px-2 py-1 text-left hover:bg-surface-hover"
+                        class="flex items-baseline gap-3 rounded px-2 py-1 text-left enabled:hover:bg-surface-hover disabled:opacity-50"
                         :class="{ 'bg-surface-hover font-semibold': craft === item }"
+                        :disabled="there(item.group) !== null"
+                        :title="there(item.group) === null ? undefined : `Not possible: ${there(item.group)} is there already`"
                         :aria-pressed="craft === item"
                         @click="craft = item"
                     >
                         <span class="min-w-0 flex-1 truncate">{{ item.name }}</span>
-                        <span v-if="item.once" class="text-sm text-accent">LSCG curse</span>
+                        <span v-if="there(item.group) !== null" class="text-sm text-fg-dim">Taken</span>
+                        <span v-else-if="item.once" class="text-sm text-accent">LSCG curse</span>
                     </button>
                 </div>
             </template>
@@ -200,7 +220,7 @@ function done(): void {
                     <option :value="-1">Pick items now</option>
                     <option v-for="(s, i) in sets" :key="s.id" :value="i">{{ s.name }} ({{ s.items.length }} items{{ s.cursed ? ", cursed" : "" }})</option>
                 </select>
-                <ItemsEditor v-if="set === -1" :items="picked.items" :cursed="picked.cursed" @change="(items, cursed) => picked = { items, cursed }" />
+                <ItemsEditor v-if="set === -1" :items="picked.items" :cursed="picked.cursed" :taken="there" @change="(items, cursed) => picked = { items, cursed }" />
         </template>
         <template v-else-if="kind === 'time'">
             <p class="text-fg-dim">Play for how long {{ mine ? "you stay" : `${bets.Other!.name} stays` }} as {{ mine ? "you are" : "they are" }}.</p>
@@ -234,9 +254,11 @@ function done(): void {
             <input v-model="hidden" type="checkbox" role="switch">
             <span>Keep it a mystery until it is lost</span>
         </label>
+        <p v-if="takenNote" class="text-sm" style="color: var(--bcs-owner);">{{ takenNote }}</p>
+        <p v-if="refusal" class="text-sm" style="color: var(--bcs-owner);">Not possible: {{ refusal }}.</p>
         <p v-if="coverNote" class="text-sm text-fg-dim">{{ coverNote }}</p>
         <p v-if="curseNote" style="color: var(--bcs-owner);">{{ curseNote }}</p>
-        <p v-else-if="timeless" class="text-fg-dim">It is put on one time. After that the curse does its work, and the bet is paid.</p>
+        <p v-else-if="timeless" class="text-fg-dim">It is put on one time. After that LSCG does its work, which can also replace ordinary items, and the bet is paid.</p>
 
         <label v-if="kind && !timeless && !['time', 'double', 'freedom'].includes(kind)" class="flex items-center gap-3">
             <span>How long</span>

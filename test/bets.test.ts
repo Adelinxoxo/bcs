@@ -290,10 +290,10 @@ test("a no keeps the player away from the table", async () => {
 });
 
 test("a lost set goes on, comes back, leaves owner items alone and comes off", async () => {
-    worn.set("ItemMouth", { Asset: { Name: "OwnersCollar", Group: { Name: "ItemMouth" } } });
     await sitDown();
     await put(set(ME));
     await play(false);
+    worn.set("ItemMouth", { Asset: { Name: "OwnersCollar", Group: { Name: "ItemMouth" } } });
     bets.tick();
     assert.equal(worn.has("ItemArms"), false, "not before the coin has fallen");
     later(SHOW_MS);
@@ -593,10 +593,10 @@ test("only the owner can end everything at once, in the middle of a bet too", as
 
 test("anything with somebody else's padlock on it stays, whatever was lost", async () => {
     const locked = { Asset: { Name: "Armbinder", Group: { Name: "ItemArms" } }, Property: { LockedBy: "MetalPadlock", LockMemberNumber: OWNER } };
-    worn.set("ItemArms", locked);
     await sitDown();
     await put(set(ME));
     await play(false);
+    worn.set("ItemArms", locked);
     later(SHOW_MS);
     bets.tick();
     assert.equal(worn.get("ItemArms"), locked);
@@ -742,6 +742,109 @@ test("others learn at once which items were lost, before they are even on", asyn
     assert.ok(debt!.pieces.includes("ItemArms:Rope"), JSON.stringify(debt));
 });
 
+const thing = (group: string, name: string, craft?: object): Worn => ({ Asset: { Name: name, Description: name, Group: { Name: group } } as Worn["Asset"], Craft: craft });
+
+test("what somebody wears is never part of a bet, locked or not, on either side", async () => {
+    worn.set("ItemMouth", thing("ItemMouth", "Collar", { Name: "From my love", MemberNumber: 77 }));
+    await sitDown();
+    for (const who of [ME, STRANGER]) {
+        await put(set(who));
+        assert.equal(bets.Table!.stakes.length, 0);
+        assert.match(bets.Note, /has something on there already: From my love\. What somebody wears is never part of a bet/);
+        assert.equal(bets.takenBy(who, "ItemMouth" as AssetGroupItemName), "From my love");
+        assert.equal(bets.takenBy(who, "ItemArms" as AssetGroupItemName), null);
+    }
+});
+
+test("put on after the stakes were on the table: no toss until that is sorted out", async () => {
+    await sitDown();
+    await put(set(ME));
+    assert.equal(bets.Table!.stakes.length, 1);
+    worn.set("ItemMouth", thing("ItemMouth", "Collar"));
+    await bets.agree();
+    assert.match(bets.Note, /Not possible: .*Collar/);
+    assert.equal(said("agree").length, 0);
+});
+
+test("put on in the last second before the toss: it stays, and only the rest is lost", async () => {
+    await sitDown();
+    await put(set(ME));
+    const agreed = bets.agree.bind(bets);
+    bets.agree = async () => { await agreed(); worn.set("ItemMouth", thing("ItemMouth", "Collar")); };
+    await play(false);
+    bets.agree = agreed;
+    assert.deepEqual(bets.Debts[0]!.items.map((item) => item.group), ["ItemArms"]);
+});
+
+test("a cursed place is taken too, also while it is empty, and what was lost before is not", async (t) => {
+    const manager = core.ModuleManager as unknown as { getModule(id: string): unknown };
+    const real = manager.getModule;
+    g.AssetGroup = [{ Name: "ItemArms", Description: "Arms" }];
+    let inBcs: string[] = ["ItemArms"], inBcx = "", by = 77;
+    const curses = {
+        activeGroups: () => inBcs, bcxCurses: (group: string) => group === inBcx, yieldSlot: () => {}, Slots: {},
+        getSlot: (group: string) => (inBcs.includes(group) ? { active: true, addedBy: { member: by } } : undefined),
+    };
+    manager.getModule = (id) => (id === "curses" ? curses : real.call(manager, id));
+    t.after(() => { manager.getModule = real; });
+    await sitDown();
+    await put(set(ME));
+    assert.match(bets.Note, /a curse \(/);
+    inBcs = [];
+    inBcx = "ItemMouth";
+    await put(set(ME));
+    assert.match(bets.Note, /a curse \(/);
+    inBcx = "";
+    await put(set(ME));
+    await play(false);
+    later(SHOW_MS);
+    bets.tick();
+    assert.equal(worn.get("ItemArms")!.Asset.Name, "Rope");
+    assert.equal(bets.takenBy(ME, "ItemArms" as AssetGroupItemName), null, "double trouble is fine");
+    // Cursed after the bet by somebody else: that is what counts. By the player: no way out
+    const cuffs = thing("ItemArms", "Cuffs");
+    worn.set("ItemArms", cuffs);
+    inBcs = ["ItemArms"];
+    muchLater();
+    assert.equal(worn.get("ItemArms"), cuffs);
+    by = ME;
+    muchLater();
+    assert.equal(worn.get("ItemArms")!.Asset.Name, "Rope");
+    (getChatroomCharacter(STRANGER)!).BCSData = { bets: {}, curses: { slots: { ItemLegs: { active: true }, ItemFeet: { active: false } } } };
+    assert.match(bets.takenBy(STRANGER, "ItemLegs" as AssetGroupItemName) ?? "", /a curse/);
+    assert.equal(bets.takenBy(STRANGER, "ItemFeet" as AssetGroupItemName), null);
+});
+
+test("the player's own item of the same kind as a lost one is not taken off when the bet ends", async () => {
+    await sitDown();
+    await put(set(ME));
+    await play(false);
+    later(SHOW_MS);
+    bets.tick();
+    // Somebody ties them up with a present instead: the bet lets go of that place
+    const present = thing("ItemArms", "Rope", { Name: "Our rope", MemberNumber: 77 });
+    ownerChanges(77, () => { worn.set("ItemArms", present); });
+    muchLater();
+    assert.equal(worn.get("ItemArms"), present);
+    later(HOUR);
+    bets.tick();
+    assert.equal(worn.get("ItemArms"), present);
+    assert.equal(worn.has("ItemMouth"), false);
+});
+
+test("a present stays when it is on before the lost item, the player's own change is no way out", async () => {
+    await sitDown();
+    await put(set(ME));
+    await play(false);
+    const present = thing("ItemArms", "Cuffs", { Name: "Our cuffs", MemberNumber: 77 });
+    worn.set("ItemArms", present);
+    worn.set("ItemMouth", thing("ItemMouth", "Ribbon", { Name: "Easy gag", MemberNumber: ME }));
+    later(SHOW_MS);
+    bets.tick();
+    assert.equal(worn.get("ItemArms"), present);
+    assert.equal(worn.get("ItemMouth")!.Asset.Name, "Gag");
+});
+
 test("a craft with a lock goes on without it, so others can always take it off", async () => {
     const piece = { group: "ItemArms", asset: "Rope", name: "Tight rope", craft: { Name: "Tight rope", Lock: "PasswordPadlock", MemberNumber: STRANGER } };
     await sitDown();
@@ -752,6 +855,39 @@ test("a craft with a lock goes on without it, so others can always take it off",
     const { Craft } = worn.get("ItemArms") as unknown as { Craft: { Name: string; Lock: string } };
     assert.deepEqual([Craft.Name, Craft.Lock], ["Tight rope", ""]);
     assert.equal(piece.craft.Lock, "PasswordPadlock", "the winner's own craft keeps its lock");
+});
+
+test("no LSCG curse for somebody with a collar or a present it could replace", async () => {
+    const legs = (name: string, craft?: object): Item => ({ Asset: { Name: name, Description: name, Group: { Name: "ItemLegs", Category: "Item" } }, Craft: craft }) as unknown as Item;
+    const wears = (item: Item): void => { player().Appearance = [item]; worn.set(item.Asset.Group.Name, item as unknown as Worn); };
+    await sitDown();
+    wears(legs("Belt", { Name: "From my love", MemberNumber: 77 }));
+    await put(craftSet(ME));
+    assert.match(bets.Note, /wears From my love, and an LSCG curse could replace that\. Only an owner, lover or family lock/);
+    assert.equal(bets.Table!.stakes.length, 0);
+    for (const fine of [legs("Belt"), legs("OwnersCollar", { Name: "Hers", MemberNumber: OWNER })]) {
+        wears(fine);
+        await put(craftSet(ME));
+        assert.equal(bets.Table!.stakes.length, 1, bets.Note);
+        await put({ remove: bets.Table!.stakes[0]!.id });
+    }
+});
+
+test("a craft the game refuses goes on as the plain item, once and not again and again", async () => {
+    const put_ = g.InventoryWear as (...args: unknown[]) => Worn;
+    let times = 0;
+    g.InventoryWear = (...args: unknown[]) => { times++; return Object.assign(put_(...args), { Craft: undefined }); };
+    await sitDown();
+    await put({ add: { kind: "set", name: "x", who: ME, minutes: 60, items: [{ group: "ItemArms", asset: "Rope", name: "Odd", craft: { Name: "Odd", MemberNumber: ME } }] } } as unknown as TableEdit);
+    await play(false);
+    later(SHOW_MS);
+    bets.tick();
+    muchLater();
+    muchLater(20_000);
+    assert.equal(times, 1);
+    later(HOUR);
+    bets.tick();
+    assert.equal(worn.has("ItemArms"), false, "and it comes off when the time is over");
 });
 
 test("an item does not get harder to escape each time it is put back on", () => {

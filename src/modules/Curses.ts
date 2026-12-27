@@ -657,15 +657,21 @@ export default class Curses extends ModuleInstance {
         if (!this.bcxHolds.has(group)) {
             return false;
         }
-        try {
-            if (this.SDK.bcxAPI()?.getCurseInfo(group as AssetGroupName)?.active === true) {
-                return true;
-            }
-        } catch {
-            // No answer: ours goes on, and yields again if BCX is still there
+        if (this.bcxCurses(group)) {
+            return true;
         }
         this.bcxHolds.delete(group);
         return false;
+    }
+
+    /** Whether BCX has a curse on this place right now. */
+    bcxCurses(group: string): boolean {
+        try {
+            return this.SDK.bcxAPI()?.getCurseInfo(group as AssetGroupName)?.active === true;
+        } catch {
+            // No answer: ours goes on, and yields again if BCX is still there
+            return false;
+        }
     }
 
     private checkSlot(slot: CurseSlotData): void {

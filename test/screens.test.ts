@@ -317,6 +317,25 @@ for (const [side, who, place] of [["you", ME, 0], ["they", STRANGER, 1]] as cons
         assert.match(page.textContent, /"The Rope", "The Tape" and "My gag", for/);
     });
 
+    test(`nothing can be picked for a place that is taken when ${side} lose`, async (t) => {
+        const real = g.InventoryGet;
+        t.after(() => { g.InventoryGet = real; });
+        g.InventoryGet = (_c: unknown, group: string) => (group === "ItemArms"
+            ? { Asset: { Name: "Cuffs", Description: "Cuffs", Group: { Name: group } }, Craft: { Name: "From my love", MemberNumber: 77 } } : null);
+        bets.saveSet("Both", [{ group: "ItemArms", asset: "Rope", name: "Rope" }, { group: "ItemMouth", asset: "Gag", name: "Gag" }] as SetItem[]);
+        const page = await sitDown();
+        await press(page, "Add something", place);
+        await press(page, "Restraints");
+        assert.match(page.textContent, /something on there already: From my love\. Left out: Rope\./);
+        await press(page, "Put it on the table");
+        assert.deepEqual(itemsOf(onTable()), ["Gag"], bets.Note);
+        await press(page, "Add something", place);
+        await press(page, "Restraints");
+        await choose(page, "Set of restraints", "Pick items now");
+        await choose(page, "Body part", "Arms");
+        assert.match(page.textContent, /The Rope\s*Taken, /);
+    });
+
     test(`every other stake can be picked for when ${side} lose`, async () => {
         const page = await sitDown();
         const adding = async (kind: string, pick: () => Promise<void>): Promise<void> => {
