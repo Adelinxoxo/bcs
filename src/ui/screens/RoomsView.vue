@@ -116,7 +116,7 @@ function metaLine(entry: (typeof templates.value)[number]): string {
             >Save current room</button>
             <span class="text-sm text-fg-dim">{{ templates.length }} / {{ MAX_TEMPLATES }}</span>
         </div>
-        <p v-if="error" class="px-3 text-sm" style="color: #e05252;">{{ error }}</p>
+        <p v-if="error" class="px-3 text-sm" style="color: var(--bcs-danger);">{{ error }}</p>
 
         <p v-if="templates.length === 0" class="px-3 text-fg-dim">
             No rooms saved yet. Go into one of yours and save it.
@@ -170,7 +170,7 @@ function metaLine(entry: (typeof templates.value)[number]): string {
                 <button
                     class="rounded px-2 py-1"
                     :style="isArmed('delete', entry.index)
-                        ? 'color: #e05252; border: 1px solid #e05252; border-radius: 6px;'
+                        ? 'color: var(--bcs-danger); border: 1px solid var(--bcs-danger); border-radius: 6px;'
                         : 'color: var(--bcs-text-dim);'"
                     :title="isArmed('delete', entry.index) ? 'Click again to delete' : 'Delete this room'"
                     @click="remove(entry.index)"

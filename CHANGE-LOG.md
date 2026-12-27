@@ -36,6 +36,7 @@
 - A preset that is put on, changed or taken off while a lost bet holds one of its rules counts once the bet is over. The rule stayed on for good
 - The new presets also work on somebody who still has an older BCS: they get all the rules in it
 - What other players send is checked before BCS uses it. Broken data from one of them could leave their pages in your BCS empty
+- Light colors: warnings and notices are dark enough to read
 - Small windows: the list of rules keeps its height, and the switches at the top leave out their explanation. On a phone the commands fit the screen, and names of presets, statistics and rules are not cut off
 - Help: what the four rule switches mean, and what strict mode and hardcore mode are
 - The list of /bcs commands shows how to name a room, and /bcs reset is no longer on it (it still works)

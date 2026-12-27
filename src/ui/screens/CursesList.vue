@@ -134,7 +134,7 @@ function toggleAnnounce(): void {
                     <span class="min-w-0 flex-1 truncate font-semibold">{{ groupLabel(slot.group) }}</span>
                     <span
                         class="shrink-0 text-sm font-semibold"
-                        :style="{ color: slot.active ? '#4caf6d' : 'var(--bcs-text-dim)' }"
+                        :style="{ color: slot.active ? 'var(--bcs-good)' : 'var(--bcs-text-dim)' }"
                     >{{ slot.active ? "On" : "Off" }}</span>
                     <span class="max-w-56 truncate text-sm text-fg-dim">{{ summary(slot) }}</span>
                 </button>

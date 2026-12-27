@@ -158,7 +158,7 @@ function migrate(): void {
                 <button
                     class="rounded-lg px-4 py-1.5 font-semibold disabled:opacity-50"
                     :style="now < migrateArmedUntil
-                        ? 'background: #e05252; color: #fff;'
+                        ? 'background: #b83232; color: #fff;'
                         : 'background: var(--bcs-fill); color: var(--bcs-on-accent);'"
                     :disabled="!canEdit || selected.size === 0"
                     :title="canEdit
@@ -187,7 +187,7 @@ function migrate(): void {
                         />
                         <span class="min-w-0">
                             <span class="block">{{ item.name }}</span>
-                            <span class="block text-sm" :style="{ color: item.locked ? '#e05252' : 'var(--bcs-text-dim)' }">{{ detail(item) }}</span>
+                            <span class="block text-sm" :style="{ color: item.locked ? 'var(--bcs-danger)' : 'var(--bcs-text-dim)' }">{{ detail(item) }}</span>
                         </span>
                     </label>
                 </template>

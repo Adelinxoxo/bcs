@@ -300,7 +300,7 @@ function setAddRole(event: Event): void {
         <p v-else class="border-t px-3 pt-2 text-sm text-fg-dim" style="border-color: var(--bcs-border);">
             {{ canRevoke ? "You may take roles away, but not give them." : "You may look, but not change anything here." }}
         </p>
-        <p v-if="createError" class="px-3 text-sm" style="color: #e05252;">
+        <p v-if="createError" class="px-3 text-sm" style="color: var(--bcs-danger);">
             That did not work: the name is empty, or there are too many roles.
         </p>
     </div>

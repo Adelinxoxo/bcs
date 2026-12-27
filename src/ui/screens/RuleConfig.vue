@@ -265,7 +265,7 @@ function pickMembers(setting: AnySetting): void {
         <p class="text-sm text-fg-dim">{{ describeRule(definition, person) }}</p>
 
         <div v-if="pendingCount > 0 && !beside" class="flex items-center gap-3 rounded-lg bg-surface px-3 py-2" style="border: 1px solid var(--bcs-border);">
-            <span class="min-w-0 flex-1 text-sm font-semibold" style="color: #d09030;">{{ pendingCount }} unsaved change{{ pendingCount === 1 ? "" : "s" }}</span>
+            <span class="min-w-0 flex-1 text-sm font-semibold" style="color: var(--bcs-notice);">{{ pendingCount }} unsaved change{{ pendingCount === 1 ? "" : "s" }}</span>
             <button
                 class="rounded-lg px-4 py-1.5 font-semibold"
                 style="background: var(--bcs-fill); color: var(--bcs-on-accent);"
@@ -274,30 +274,30 @@ function pickMembers(setting: AnySetting): void {
             >Save</button>
         </div>
 
-        <p v-if="missing" class="rounded-lg px-3 py-2 text-sm" style="background: rgba(218,165,32,0.12); color: #daa520;">
+        <p v-if="missing" class="rounded-lg px-3 py-2 text-sm" style="background: color-mix(in srgb, var(--bcs-notice) 12%, transparent); color: var(--bcs-notice);">
             This rule does nothing yet. {{ missing }}
         </p>
 
         <!-- Status banners -->
-        <p v-if="collarLocked" class="rounded-lg px-3 py-2 text-sm" style="background: rgba(224,82,82,0.12); color: #e05252;">
+        <p v-if="collarLocked" class="rounded-lg px-3 py-2 text-sm" style="background: color-mix(in srgb, var(--bcs-danger) 12%, transparent); color: var(--bcs-danger);">
             Held by an eternal collar. It is always on until the owner releases them in the game.
         </p>
-        <p v-else-if="betHeld" class="rounded-lg px-3 py-2 text-sm" style="background: rgba(169,127,224,0.12); color: #a97fe0;">
+        <p v-else-if="betHeld" class="rounded-lg px-3 py-2 text-sm" style="background: color-mix(in srgb, var(--bcs-accent) 14%, transparent); color: var(--bcs-accent-fg);">
             You lost this rule in a bet. It is always in effect until that is over.
         </p>
-        <p v-else-if="bcxStatus === 'inEffect'" class="rounded-lg px-3 py-2 text-sm" style="background: rgba(218,165,32,0.12); color: #daa520;">
+        <p v-else-if="bcxStatus === 'inEffect'" class="rounded-lg px-3 py-2 text-sm" style="background: color-mix(in srgb, var(--bcs-notice) 12%, transparent); color: var(--bcs-notice);">
             {{ state.active
                 ? "BCX handles this one, so it waits here. Switch it off in BCX to use this one."
                 : "BCX has this rule on already." }}
         </p>
-        <p v-else-if="bcxStatus === 'active'" class="rounded-lg px-3 py-2 text-sm" style="background: rgba(176,160,104,0.12); color: #b0a068;">
+        <p v-else-if="bcxStatus === 'active'" class="rounded-lg px-3 py-2 text-sm" style="background: color-mix(in srgb, var(--bcs-notice) 12%, transparent); color: var(--bcs-notice);">
             BCX has this rule on, but it is not in effect there right now.
         </p>
-        <p v-else-if="bcxStatus === 'both'" class="rounded-lg px-3 py-2 text-sm" style="background: rgba(176,160,104,0.12); color: #b0a068;">
+        <p v-else-if="bcxStatus === 'both'" class="rounded-lg px-3 py-2 text-sm" style="background: color-mix(in srgb, var(--bcs-notice) 12%, transparent); color: var(--bcs-notice);">
             BCX has this rule on too. Both are in effect.
         </p>
 
-        <p v-if="ownerLocked && !isOwner" class="rounded-lg px-3 py-2 text-sm" style="background: rgba(218,165,32,0.12); color: #daa520;">
+        <p v-if="ownerLocked && !isOwner" class="rounded-lg px-3 py-2 text-sm" style="background: color-mix(in srgb, var(--bcs-notice) 12%, transparent); color: var(--bcs-notice);">
             Owner only: nobody but {{ local ? "your" : "their" }} owner can change this rule.
         </p>
 

@@ -163,7 +163,7 @@ const LABELS: Partial<Record<string, string>> = {
                     v-if="canClear && entries.length > 0"
                     class="rounded-lg px-4 py-2"
                     :style="now < clearArmedUntil
-                        ? 'background: rgba(224,82,82,0.25); border: 1px solid #e05252; color: #e05252;'
+                        ? 'background: color-mix(in srgb, var(--bcs-danger) 18%, transparent); border: 1px solid var(--bcs-danger); color: var(--bcs-danger);'
                         : 'background: var(--bcs-surface); border: 1px solid var(--bcs-border);'"
                     title="Removes all entries"
                     @click="clearLog()"
@@ -200,7 +200,7 @@ const LABELS: Partial<Record<string, string>> = {
                 <button
                     class="rounded-lg px-4 py-2 disabled:opacity-50"
                     :style="now < clearArmedUntil
-                        ? 'background: rgba(224,82,82,0.25); border: 1px solid #e05252; color: #e05252;'
+                        ? 'background: color-mix(in srgb, var(--bcs-danger) 18%, transparent); border: 1px solid var(--bcs-danger); color: var(--bcs-danger);'
                         : 'background: var(--bcs-surface); border: 1px solid var(--bcs-border);'"
                     :disabled="!canClear"
                     :title="`Removes all entries from ${MemberNumberToName(props.member!)}'s log`"

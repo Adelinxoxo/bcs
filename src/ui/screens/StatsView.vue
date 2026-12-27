@@ -180,7 +180,7 @@ function refresh(): void {
                     v-if="canReset"
                     class="rounded-lg px-4 py-2"
                     :style="now < resetArmedUntil
-                        ? 'background: rgba(224,82,82,0.25); border: 1px solid #e05252; color: #e05252;'
+                        ? 'background: color-mix(in srgb, var(--bcs-danger) 18%, transparent); border: 1px solid var(--bcs-danger); color: var(--bcs-danger);'
                         : 'background: var(--bcs-surface); border: 1px solid var(--bcs-border);'"
                     :title="local ? 'Wipes all counters and starts over' : 'Wipes their counters (their client validates)'"
                     @click="resetStats()"

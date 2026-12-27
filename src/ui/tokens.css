@@ -47,6 +47,10 @@
     --bcs-heading: var(--tmd-text, #d9a8ff);
     /* Gold means one thing only: the owner */
     --bcs-owner: #f0c060;
+    /* What cannot be undone, what needs a look, and what is going on */
+    --bcs-danger: #f07878;
+    --bcs-notice: #e0b040;
+    --bcs-good: #5fc07f;
     --bcs-display: "Constantia", "Iowan Old Style", "Charter", Georgia, serif;
     /* Contrast-assured variants, recomputed at runtime against the actual
        theme (Themed accents are often button-fill colors, far too dark to
@@ -68,6 +72,9 @@
         var(--bcs-bg);
     --bcs-heading: var(--tmd-text, #6a1fb8);
     --bcs-owner: #7a4f00;
+    --bcs-danger: #a31f1f;
+    --bcs-notice: #6e5000;
+    --bcs-good: #1c7038;
     --bcs-fb-bg: #faf5fd;
     --bcs-fb-surface: #ffffff;
     --bcs-fb-surface-hover: #f1e3f8;

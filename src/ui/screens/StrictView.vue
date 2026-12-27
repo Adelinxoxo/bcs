@@ -115,7 +115,7 @@ onMounted(() => strict.tick());
 
 const BUTTON = "rounded-lg bg-surface px-4 py-2 hover:bg-surface-hover disabled:opacity-50";
 const BORDER = "border: 1px solid var(--bcs-border);";
-const RED = "background: rgba(224,82,82,0.12); border: 1px solid #e05252; color: #e05252;";
+const RED = "background: color-mix(in srgb, var(--bcs-danger) 12%, transparent); border: 1px solid var(--bcs-danger); color: var(--bcs-danger);";
 </script>
 
 <template>

@@ -181,7 +181,7 @@ function browse(): void {
                 >&#10005;</button>
             </div>
         </div>
-        <p v-if="invalidName !== null" class="px-3 text-sm" style="color: #e05252;">
+        <p v-if="invalidName !== null" class="px-3 text-sm" style="color: var(--bcs-danger);">
             The game does not allow that name. It takes up to {{ NICKNAME_MAX }} letters.
         </p>
 
