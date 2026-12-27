@@ -561,6 +561,7 @@ export default class Bets extends ModuleInstance {
                 this.Note = `Not possible: ${no}.`;
                 return;
             }
+            this.Note = "";
             const secret = randomText();
             this.mine = { secret, commit: hex(await sha256(secret)), table: hex(await sha256(this.agreedText())) };
             this.send("agree", { table: this.mine.table, commit: this.mine.commit });

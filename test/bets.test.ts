@@ -764,6 +764,10 @@ test("put on after the stakes were on the table: no toss until that is sorted ou
     await bets.agree();
     assert.match(bets.Note, /Not possible: .*Collar/);
     assert.equal(said("agree").length, 0);
+    worn.delete("ItemMouth");
+    await bets.agree();
+    assert.equal(said("agree").length, 1);
+    assert.equal(bets.Note, "", "sorted out, so it no longer says why not");
 });
 
 test("put on in the last second before the toss: it stays, and only the rest is lost", async () => {
