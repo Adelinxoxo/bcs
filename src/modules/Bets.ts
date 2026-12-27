@@ -15,7 +15,7 @@ import { hex, sha256 } from "@/utils/Crypto";
 import { DAY, MINUTE, duration } from "@/utils/Duration";
 import { placeName } from "@/utils/Places";
 import { curseSleeps, hasOwnCurse, looksCursed } from "@/system/bets/Lscg";
-import { LONGEST, MAX_STAKES, cleanItems, cleanStake, howLong, stakeText, timeText, timeWon, toss } from "@/system/bets/BetTypes";
+import { LONGEST, MAX_STAKES, cleanItems, cleanStake, countedRules, howLong, stakeText, timeText, timeWon, toss } from "@/system/bets/BetTypes";
 import type { Game, Outcome, RestraintSet, SetItem, Stake } from "@/system/bets/BetTypes";
 import { coverOf, coverOfPick, hiddenUnder, isCovered, listed } from "@/system/bets/Cover";
 import { captureItemSpec, wearSpec } from "@/system/curses/CurseTypes";
@@ -629,7 +629,9 @@ export default class Bets extends ModuleInstance {
         this.startQuestion = question;
         const pays = (who: number): string => this.Table!.stakes.filter((stake) => stake.who === who).map((stake) => {
             const text = stakeText(stake, stake.by === this.me, who === this.me);
-            return `- ${text[0]!.toUpperCase()}${text.slice(1)}${stake.kind === "time" ? `. ${this.timeOutlook(stake)}` : ""}`;
+            const rules = countedRules(stake);
+            const which = rules.length > 6 ? `${rules.slice(0, 5).join(", ")} and ${rules.length - 5} more` : rules.join(", ");
+            return `- ${text[0]!.toUpperCase()}${text.slice(1)}${stake.kind === "time" ? `. ${this.timeOutlook(stake)}` : ""}${which ? `: ${which}` : ""}`;
         }).join("\n") || "- Nothing";
         const freedom = this.Table!.stakes.some((stake) => stake.kind === "freedom" && stake.who === this.me);
         InfoBeep(`BCS: ${other.name} is ready to start the bet.`, 8000, true);

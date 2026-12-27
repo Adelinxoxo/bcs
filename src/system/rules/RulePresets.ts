@@ -1,5 +1,6 @@
 import type { RuleDefinition, RuleStateData } from "@/system/rules/RuleTypes";
 import { UNHEARD } from "@/system/rules/RuleTypes";
+import { BCSVersionCompare, parseBCSVersion } from "@/utils/Version";
 
 /**
  * Rule presets: one click switches a ready-made set of rules on. Rules that
@@ -17,6 +18,8 @@ export interface RulePreset {
     name: string;
     /** The preset in a few words, for its button */
     tagline: string;
+    /** The version of BCS that brought it; none for those that were always there */
+    since?: string;
     description: string;
     rules: PresetRules;
 }
@@ -177,6 +180,7 @@ export const RULE_PRESETS: readonly RulePreset[] = [
         id: "manners",
         name: "Good manners",
         tagline: "Polite and well-behaved",
+        since: "0.2.0",
         description: "Free to talk, but properly. Every sentence needs a word like Miss, Sir, please or thank you, and there is "
             + "no shouting. Says hello and goodbye, never ties up anyone more dominant, and stays in the restraints "
             + "they are put in.",
@@ -203,6 +207,7 @@ export const RULE_PRESETS: readonly RulePreset[] = [
         id: "pet",
         name: "Pet",
         tagline: "On all fours, no words",
+        since: "0.2.0",
         description: "Paws instead of hands. Stays on all fours and can only make animal sounds, like woof, meow or purr. "
             + "Cannot use items, keys or remotes on anyone, or change any clothes. Emotes, activities and OOC in "
             + "(brackets) still work, and they come when summoned.",
@@ -275,9 +280,14 @@ export function resolvePreset(raw: unknown, knows: (ruleId: string) => boolean):
         : { id: OWN_PRESET, name: cleanPresetName(data.name), tagline: ruleCount(rules), description: "", rules };
 }
 
-/** The form a preset is stored and sent in. */
-export function presetPayload(preset: RulePreset): ActivePreset {
-    return preset.id === OWN_PRESET ? { id: OWN_PRESET, name: preset.name, rules: preset.rules } : { id: preset.id };
+/**
+ * The form a preset is stored and sent in. For somebody whose BCS is too old to know it (`version` is theirs),
+ * its rules go along, like those of a preset the player made themselves.
+ */
+export function presetPayload(preset: RulePreset, version?: string | null): ActivePreset {
+    const theirs = parseBCSVersion(version ?? ""), since = parseBCSVersion(preset.since ?? "");
+    return preset.id === OWN_PRESET || (theirs !== null && since !== null && BCSVersionCompare(theirs, since) < 0)
+        ? { id: OWN_PRESET, name: preset.name, rules: preset.rules } : { id: preset.id };
 }
 
 /** Ids of the preset's rules that are not (or no longer) the way the preset sets them. */

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { onlyAllowed } from "@/rules/RestrainedSpeech";
 import { RULE_DEFINITIONS } from "@/rules/index";
 import { HARDCORE_RULE } from "@/modules/Core";
-import { RULE_PRESETS } from "@/system/rules/RulePresets";
+import { RULE_PRESETS, presetPayload } from "@/system/rules/RulePresets";
 import { RemoteRuleAccess } from "@/system/rules/RuleAccess";
 import { describeRule } from "@/system/rules/RuleTypes";
 import { getChatroomCharacter } from "@/utils/BCSCharacter";
@@ -186,4 +186,17 @@ test("changes for somebody else that wait for Send survive picking a preset", ()
     };
     access.applyPreset(manners!);
     assert.equal(access.pendingCount(), 0, "the same preset again undoes everything");
+});
+
+test("somebody with an older BCS gets a new preset with all its rules, because they do not know its name", () => {
+    openToAll();
+    for (const preset of RULE_PRESETS) {
+        const known = !["manners", "pet"].includes(preset.id);
+        assert.equal("rules" in presetPayload(preset, "0.1.7"), !known, preset.id);
+        assert.equal("rules" in presetPayload(preset, "0.2.0"), false);
+        assert.equal("rules" in presetPayload(preset), false, "never in the own save");
+        assert.equal(command(STRANGER, "applyPreset", "", presetPayload(preset, "0.1.7")).ok, true);
+        assert.equal(rules.ActivePreset?.name, preset.name);
+        assert.deepEqual(Object.keys(preset.rules).filter((id) => !state(id).active), []);
+    }
 });

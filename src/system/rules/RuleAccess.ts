@@ -360,7 +360,7 @@ export class RemoteRuleAccess implements RuleAccess {
         if (left.length > 0) {
             pendingRuleEdits.set(this.character.MemberNumber, left);
         }
-        this.send("applyPreset", "", undefined, preset === null ? null : presetPayload(preset));
+        this.send("applyPreset", "", undefined, preset === null ? null : presetPayload(preset, this.character.BCSVersion));
     }
 
     private mirroredLocks(): unknown[] {

@@ -5,7 +5,7 @@ import { useBcsVersion, useNow } from "@/ui/composables";
 import AddStake from "@/ui/screens/AddStake.vue";
 import RestraintSets from "@/ui/screens/RestraintSets.vue";
 import { SHOW_MS } from "@/modules/Bets";
-import { GAMES, stakeText } from "@/system/bets/BetTypes";
+import { GAMES, countedRules, stakeText } from "@/system/bets/BetTypes";
 import type { Game } from "@/system/bets/BetTypes";
 import type Bets from "@/modules/Bets";
 import SwitchBox from "@/ui/components/SwitchBox.vue";
@@ -61,9 +61,11 @@ const sides = computed(() => [
 ].map((side) => ({
     ...side,
     stakes: (table.value?.stakes ?? []).filter((stake) => stake.who === side.member)
-        .map((stake) => ({ id: stake.id, kind: stake.kind, text: stakeText(stake, stake.by === me, stake.who === me), outlook: stake.kind === "time" ? bets.timeOutlook(stake) : "", by: stake.by === me ? "you" : other.name })),
+        .map((stake) => ({ id: stake.id, kind: stake.kind, text: stakeText(stake, stake.by === me, stake.who === me), outlook: stake.kind === "time" ? bets.timeOutlook(stake) : "", rules: countedRules(stake), by: stake.by === me ? "you" : other.name })),
 })));
 
+/** The stake whose rules are listed right now. */
+const open = ref<string | null>(null);
 const adding = ref<number | null>(null);
 function add(stake: unknown): void {
     bets.edit({ add: stake });
@@ -168,6 +170,10 @@ const FILL = "background: var(--bcs-fill); color: var(--bcs-on-accent);";
                         <div class="min-w-0 flex-1">
                             <p class="first-letter:uppercase" :style="stake.kind === 'freedom' ? 'color: var(--bcs-owner); font-weight: 600;' : ''">{{ stake.text }}</p>
                             <p v-if="stake.outlook">{{ stake.outlook }}</p>
+                            <button v-if="stake.rules.length > 0" class="text-sm text-accent" @click="open = open === stake.id ? null : stake.id">
+                                {{ open === stake.id ? "Hide the rules" : `Show the ${stake.rules.length} rules` }}
+                            </button>
+                            <p v-if="open === stake.id" class="text-sm">{{ stake.rules.join(" \u00b7 ") }}</p>
                             <p class="text-sm text-fg-dim">Suggested by {{ stake.by }}</p>
                         </div>
                         <button class="shrink-0 text-sm text-fg-dim underline underline-offset-2 hover:text-fg" @click="bets.edit({ remove: stake.id }); touch()">Remove</button>

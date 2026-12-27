@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { OWN_WAY_OUT, SHOW_MS } from "@/modules/Bets";
 import type { TableEdit } from "@/modules/Bets";
-import { cleanStake, toss } from "@/system/bets/BetTypes";
+import { cleanStake, countedRules, stakeText, toss } from "@/system/bets/BetTypes";
+import { RULE_PRESETS } from "@/system/rules/RulePresets";
 import type { Stake } from "@/system/bets/BetTypes";
 import { curseSleeps, hasOwnCurse } from "@/system/bets/Lscg";
 import { hex, sha256 } from "@/utils/Crypto";
@@ -1047,4 +1048,22 @@ test("a preset that comes or goes during a lost bet counts once the bet is over"
     assert.deepEqual(await overAfter(() => { rules.applyRulePreset({ id: "doll" }); }), [true, true]);
     rules.applyRulePreset(null);
     assert.deepEqual([first, second].map((id) => rules.peekRuleState(id).active), [true, false]);
+});
+
+test("a bet names the rules it really is about, whatever it is called", async () => {
+    await sitDown();
+    const doll = RULE_PRESETS.find((preset) => preset.id === "doll")!.rules;
+    await put({ add: { kind: "rules", name: "Something nice", who: ME, minutes: 5, rules: { [TALK]: {} } } });
+    await put({ add: { kind: "rules", name: "Something nice", who: ME, minutes: 5, rules: doll } });
+    await put({ add: { kind: "rules", name: "Something nice", who: STRANGER, minutes: 5, rules: { [TALK]: {}, [SUMMON]: {} } } });
+    const name = (id: string): string => rules.Definitions.find((d) => d.id === id)!.name;
+    const [one, many, two] = bets.Table!.stakes as [Stake, Stake, Stake];
+    assert.equal(stakeText(one, false), `the rule "${name(TALK)}", for 5 minutes`);
+    assert.deepEqual(countedRules(one), []);
+    assert.deepEqual(countedRules(many), Object.keys(doll).map(name));
+    void (bets as unknown as { askToStart(): Promise<void> }).askToStart();
+    const question = asked.at(-1)!.text;
+    assert.ok(question.includes(`- "Something nice" (${Object.keys(doll).length} rules), for 5 minutes: ${name(Object.keys(doll)[0]!)}`));
+    assert.ok(question.includes(`and ${Object.keys(doll).length - 5} more`));
+    assert.ok(question.includes(`: ${countedRules(two).join(", ")}`));
 });

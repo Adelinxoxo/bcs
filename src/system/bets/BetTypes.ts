@@ -120,12 +120,21 @@ export const pickedName = (names: readonly string[]): string => (names.length ==
 const pickedByHand = (name: string, names: readonly string[]): boolean => names.length > 0 && name === pickedName(names);
 const quoted = (names: readonly string[]): string => listed(names.map((name) => `"${name}"`));
 
+const rulesOf = (stake: Stake & { kind: "rules" }): string[] =>
+    Object.keys(stake.rules).map((id) => RULE_DEFINITIONS.find((d) => d.id === id)?.name ?? id);
+
+/** The rules that `stakeText` only counts: the name of a preset says little about what is in it. */
+export function countedRules(stake: Stake): string[] {
+    const names = stake.kind === "rules" ? rulesOf(stake) : [];
+    return names.length < 2 || pickedByHand((stake as { name: string }).name, names) ? [] : names;
+}
+
 /** A stake in words. `open` also says what is in a hidden one; `own` speaks to the one who pays it, `lost` is after the toss. */
 export function stakeText(stake: Stake, open: boolean, own = false, lost = false): string {
     switch (stake.kind) {
         case "rules": {
-            const names = Object.keys(stake.rules).map((id) => RULE_DEFINITIONS.find((d) => d.id === id)?.name ?? id);
-            return `${names.length === 1 ? `the rule "${stake.name}"` : pickedByHand(stake.name, names) ? `the rules ${quoted(names)}`
+            const names = rulesOf(stake);
+            return `${names.length === 1 ? `the rule "${names[0]}"` : pickedByHand(stake.name, names) ? `the rules ${quoted(names)}`
                 : `"${stake.name}" (${names.length} rules)`}, ${howLong(stake.minutes)}`;
         }
         case "set": {
