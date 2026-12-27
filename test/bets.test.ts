@@ -1020,3 +1020,31 @@ test("an item does not get harder to escape each time it is put back on", () => 
     }
     assert.equal(wearSpec({ ...spec, difficulty: 9 }, "ItemArms")!.Difficulty, 9, "tied by somebody with skill, it stays that hard");
 });
+
+test("a preset that comes or goes during a lost bet counts once the bet is over", async () => {
+    rules.applyRulePreset({ id: "doll" });
+    const [first, second] = Object.keys(rules.ActivePreset!.rules).filter((id) => rules.peekRuleState(id).active) as [string, string];
+    rules.applyRulePreset(null);
+    const overAfter = async (change: () => void): Promise<boolean[]> => {
+        await lost({ add: { kind: "rules", name: "x", who: ME, minutes: 60, rules: { [first]: {}, [second]: {} } } });
+        change();
+        assert.deepEqual([first, second].map((id) => rules.ruleInEffect(id)), [true, true], "the bet comes first");
+        later(2 * HOUR);
+        bets.tick();
+        assert.equal(bets.Debts.length, 0);
+        bets.leave();
+        return [first, second].map((id) => rules.peekRuleState(id).active);
+    };
+    // Gone in the meantime: nothing of it comes back
+    rules.applyRulePreset({ id: "doll" });
+    assert.deepEqual(await overAfter(() => { rules.applyRulePreset(null); }), [false, false]);
+    // Put on in the meantime: it is complete afterwards
+    assert.deepEqual(await overAfter(() => { rules.applyRulePreset({ id: "doll" }); }), [true, true]);
+    // What was on before the preset is on again, whichever of the two ends first
+    rules.applyRulePreset(null);
+    rules.setRuleActive(first, true);
+    assert.deepEqual(await overAfter(() => { rules.applyRulePreset({ id: "doll" }); rules.applyRulePreset(null); }), [true, false]);
+    assert.deepEqual(await overAfter(() => { rules.applyRulePreset({ id: "doll" }); }), [true, true]);
+    rules.applyRulePreset(null);
+    assert.deepEqual([first, second].map((id) => rules.peekRuleState(id).active), [true, false]);
+});

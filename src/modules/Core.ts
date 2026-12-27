@@ -489,7 +489,7 @@ export default class Core extends ModuleInstance {
         if (holder?.only) {
             return `You are at ${holder.name}'s mercy: they have your keys, and only they control your BCS.`;
         }
-        if (id === "Dominant" && holder && this.ModuleManager.getModule<Authority>("authority")?.OwnerControls !== true) {
+        if (id === "Dominant" && holder) {
             return `You cannot become Dominant while ${holder.name} has your keys.`;
         }
         if (this.strict?.State) {

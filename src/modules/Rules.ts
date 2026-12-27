@@ -19,6 +19,7 @@ import type Authority from "@/modules/Authority";
 import type DataSync from "@/modules/DataSync";
 import type Logging from "@/modules/Logging";
 import type Bets from "@/modules/Bets";
+import type { RuleBefore } from "@/modules/Bets";
 import type Eternal from "@/modules/Eternal";
 
 /** Status of a BCS rule's BCX equivalent (see {@link Rules.bcxEquivalentStatus}). */
@@ -358,17 +359,25 @@ export default class Rules extends ModuleInstance {
         }
         const old = this.ActivePreset?.rules ?? {}, next = preset?.rules ?? {};
         const before = Object.keys(old).length === 0 ? {} : { ...this.Data.beforePreset as Record<string, BeforePreset> };
+        // A lost rule stays as the bet has it. The preset is under it, for when the bet is over
+        const below = (id: string): RuleBefore | null =>
+            (this.sealedByBet(id) && !this.sealedByOwner(id) && !this.isRuleCollarLocked(id) ? this.bets?.ruleBefore(id) ?? null : null);
         for (const id of Object.keys(old)) {
             const earlier = before[id];
+            const lost = below(id);
             // Switched off by hand in the meantime, it does not come back
-            const active = this.peekRuleState(id).active;
+            const active = (lost ?? this.peekRuleState(id)).active;
             if (!active || !next[id]) {
                 delete before[id];
             }
-            if (!active || next[id] || this.presetMaySkip(id)) {
+            if (!active || next[id]) {
                 continue;
             }
-            if (earlier) {
+            if (lost) {
+                this.bets!.setRuleBefore(id, earlier ? { active: true, ...earlier } : { ...lost, active: false });
+            } else if (this.presetMaySkip(id)) {
+                continue;
+            } else if (earlier) {
                 this.takeOver(id, earlier);
             } else {
                 this.setRuleActive(id, false);
@@ -376,13 +385,17 @@ export default class Rules extends ModuleInstance {
         }
         let skipped = 0;
         for (const [id, settings] of Object.entries(next)) {
+            const lost = below(id);
+            const now = lost ?? this.peekRuleState(id);
+            if (now.active && !old[id] && (lost || !this.presetMaySkip(id))) {
+                before[id] = jsonClone({ enforce: now.enforce, settings: now.settings });
+            }
+            if (lost) {
+                this.bets!.setRuleBefore(id, { active: true, enforce: true, settings: { ...lost.settings, ...settings } });
+            }
             if (this.presetMaySkip(id)) {
                 skipped++;
                 continue;
-            }
-            const now = this.peekRuleState(id);
-            if (now.active && !old[id]) {
-                before[id] = jsonClone({ enforce: now.enforce, settings: now.settings });
             }
             this.takeOver(id, { enforce: true, settings });
             this.setRuleActive(id, true, by);

@@ -52,7 +52,7 @@ const REST = 60_000;
 export const MAX_SETS = 20;
 
 /** How a rule was before the bet. */
-interface Before {
+export interface RuleBefore {
     active: boolean;
     enforce: boolean;
     settings: Record<string, unknown>;
@@ -67,7 +67,7 @@ export interface Debt {
     since: number;
     /** null = until the winner lets go */
     until: number | null;
-    rules: Record<string, Before>;
+    rules: Record<string, RuleBefore>;
     items: SetItem[];
     cursed?: AssetGroupItemName;
     /** The cursed piece has brought the others along */
@@ -815,6 +815,15 @@ export default class Bets extends ModuleInstance {
         return this.Debts.some((debt) => id in debt.rules);
     }
 
+    /** How a lost rule goes on once the bet is over, or null. */
+    ruleBefore(id: string): RuleBefore | null {
+        return this.Debts.find((debt) => id in debt.rules)?.rules[id] ?? null;
+    }
+
+    setRuleBefore(id: string, before: RuleBefore): void {
+        this.Debts.filter((debt) => id in debt.rules).forEach((debt) => { debt.rules[id] = jsonClone(before); });
+    }
+
     /** The same for either side of the table, so nobody is offered what cannot be bet. */
     cannotBet(id: string, member: number): boolean {
         if (member === this.me) {
@@ -858,7 +867,7 @@ export default class Bets extends ModuleInstance {
                 }
                 const { active, enforce, settings: own } = this.rules.peekRuleState(id);
                 // Lost before: what counts is how it was before all bets
-                debt.rules[id] = jsonClone(this.Debts.find((other) => id in other.rules)?.rules[id] ?? { active, enforce, settings: own });
+                debt.rules[id] = jsonClone(this.ruleBefore(id) ?? { active, enforce, settings: own });
                 // A rule that was off starts fresh, so nobody can set it to "hardly anything" before losing it
                 const fresh = active ? {} : Object.fromEntries((this.rules.getDefinition(id)?.settings ?? [])
                     .flatMap((s) => ("default" in s ? [[s.name, jsonClone(s.default)]] : [])));

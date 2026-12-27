@@ -13,6 +13,7 @@ import type Pet from "@/modules/Pet";
 import { getChatroomCharacter } from "@/utils/BCSCharacter";
 import { membersValue, stringListValue } from "@/system/gui/Settings";
 import { jsonClone } from "@/utils/BCUtils";
+import { cleanAllShared, cleanShared } from "@/system/SharedData";
 
 /**
  * Handles BCS-to-BCS communication: presence/version handshake when
@@ -202,7 +203,7 @@ export default class DataSync extends ModuleInstance {
             return;
         }
         character.BCSVersion = typeof content.version === "string" ? content.version : null;
-        character.BCSData = this.asModuleData(content.settings);
+        character.BCSData = cleanAllShared(content.settings);
         debug(`SettingSync from ${character.toString()} (BCS v${character.BCSVersion})`);
         this.Events.emit("characterSyncReceived", { memberNumber: character.MemberNumber });
 
@@ -231,12 +232,9 @@ export default class DataSync extends ModuleInstance {
             // coarse level broadcast must not wipe them. Stale levels after a
             // shareStats:false tombstone stay hidden - ring display is gated
             // on that flag.
-            character.BCSData[content.category] = {
-                ...character.BCSData[content.category],
-                ...(content.value ?? {}) as Record<string, unknown>,
-            };
+            character.BCSData[content.category] = { ...character.BCSData[content.category], ...cleanShared(content.category, content.value) };
         } else {
-            character.BCSData[content.category] = (content.value ?? {}) as Record<string, unknown>;
+            character.BCSData[content.category] = cleanShared(content.category, content.value);
         }
         this.Events.emit("characterSyncReceived", { memberNumber: character.MemberNumber });
     }
@@ -353,10 +351,7 @@ export default class DataSync extends ModuleInstance {
             return;
         }
         character.BCSData ??= {};
-        character.BCSData[content.module] = {
-            ...character.BCSData[content.module],
-            ...(content.values as Record<string, unknown>),
-        };
+        character.BCSData[content.module] = cleanShared(content.module, { ...character.BCSData[content.module], ...content.values });
         debug(`Settings view for ${content.module} received from ${character.toString()}`);
         this.Events.emit("characterSyncReceived", { memberNumber: character.MemberNumber });
     }
@@ -370,9 +365,5 @@ export default class DataSync extends ModuleInstance {
         }
         Object.assign(result, this.syntheticCategories());
         return result;
-    }
-
-    private asModuleData(value: unknown): Record<string, Record<string, unknown>> {
-        return (typeof value === "object" && value !== null) ? value as Record<string, Record<string, unknown>> : {};
     }
 }

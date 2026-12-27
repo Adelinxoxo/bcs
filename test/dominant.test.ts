@@ -252,6 +252,9 @@ test("Dominant is no way out while somebody has the keys", () => {
     authority.giveKeys(STRANGER, "S");
     assert.match(core.setupRefusal("Dominant")!, /S has your keys/);
     assert.equal(core.setupRefusal("Submissive"), null);
+    // Also not with an owner in control: they would stay, but so would whoever has the keys
+    player().Ownership = { MemberNumber: OWNER, Name: "Owner", Stage: 1 };
+    assert.match(core.setupRefusal("Dominant")!, /S has your keys/);
 });
 
 test("on the owner's side: what they see follows what the other one says", () => {
