@@ -6,6 +6,12 @@ export interface VersionNotes {
 
 export const CHANGES: VersionNotes[] = [
     {
+        version: "0.2.1",
+        changes: [
+            "BCS starts fresh for everyone: a setup or a code from BC+ can no longer be copied over. If you did that already, nothing changes for you",
+        ],
+    },
+    {
         version: "0.2.0",
         changes: [
             "New first page: everything in boxes, with what is on you right now at the top",

@@ -20,7 +20,6 @@ const authority = core.ModuleManager.getModule<Authority>("authority");
 const sole = (authority?.SoleControl ?? null) !== null;
 const hasOwner = Boolean(Player.Ownership);
 const ownerStand: OwnerStand = !hasOwner ? "none" : firstRun ? "new" : authority?.OwnerControls ? "in control" : "left out";
-const canBringOver = firstRun && core.Storage.findBCPlusSave() !== null;
 
 /** A question of the guide; `set` writes the answer into the plan. */
 interface Question {
@@ -136,14 +135,6 @@ function confirm(): void {
     }
 }
 
-async function bringOver(): Promise<void> {
-    if (await core.Storage.importBCPlusSave()) {
-        core.restart();
-    } else {
-        problem.value = "Your BC+ data could not be read. Nothing was changed.";
-    }
-}
-
 const CARD = "flex flex-col gap-1 rounded-lg bg-surface p-4 text-left hover:bg-surface-hover";
 const PRIMARY = "rounded-lg px-5 py-2.5 font-semibold disabled:opacity-50";
 const SECONDARY = "rounded-lg bg-surface px-4 py-2 hover:bg-surface-hover";
@@ -166,14 +157,7 @@ const SECONDARY = "rounded-lg bg-surface px-4 py-2 hover:bg-surface-hover";
             <p class="text-fg-dim">Your owner in the game always has full control, unless you choose Dominant.</p>
             <div class="flex flex-wrap gap-3">
                 <button :class="PRIMARY" style="background: var(--bcs-fill); color: var(--bcs-on-accent);" @click="page = 'choose'">Get started</button>
-                <button
-                    v-if="canBringOver"
-                    :class="SECONDARY"
-                    style="border: 1px solid var(--bcs-border);"
-                    @click="bringOver()"
-                >Copy my setup from BC+</button>
             </div>
-            <p v-if="problem" class="text-accent">{{ problem }}</p>
         </template>
 
         <template v-else-if="page === 'choose'">

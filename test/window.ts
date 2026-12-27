@@ -159,7 +159,7 @@ beforeEach(async () => {
     const events = new EventBus();
     Object.assign(parent.Events, { on: events.on.bind(events), emit: events.emit.bind(events) });
     Object.assign(parent.Storage, {
-        Trouble: null, Data: { modules: {} }, confirmWipe: () => Promise.resolve(false), wipe: () => {}, findBCPlusSave: () => null, importBCPlusSave: () => Promise.resolve(false),
+        Trouble: null, Data: { modules: {} }, confirmWipe: () => Promise.resolve(false), wipe: () => {},
     });
     Object.assign(g, {
         Document: class {}, ShadowRoot: class {}, CharacterSetFacialExpression: () => {}, PoseSetActive: () => {}, ChatSearchStart: () => {}, CommonGetScreen: () => ["Online", "ChatRoom"], CommonSetScreen: () => {}, ChatRoomLeave: () => {}, ServerCharacterNicknameRegex: /^[a-zA-Z\s]*$/, ChatRoomPlayerCanJoin: () => true,

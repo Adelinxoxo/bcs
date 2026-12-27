@@ -28,7 +28,7 @@ The easy way is the [install page](https://adelinxoxo.github.io/bcs/#bookmark): 
 
 Click it again every time you open or reload the club. If someone controls you, click it right after you log in: without it your rules do nothing, and whoever controls you is told after about 2 minutes that BCS is missing.
 
-BCS is made by **Adelin** and based on [BC+](https://github.com/Seles84/bc-plus) by Seles84 (MIT license, see `LICENSE`). It keeps its own save under `BCS`; an existing BC+ setup can be copied over on first start and is never changed. Do not run both at once.
+BCS is made by **Adelin** and based on [BC+](https://github.com/Seles84/bc-plus) by Seles84 (MIT license, see `LICENSE`). It keeps its own save under `BCS`; it starts fresh and leaves a BC+ save as it is. Do not run both at once.
 
 The pet part is switched off for now (`PET_PART` in `src/system/Constants.ts`). Its code goes back to [MPA (Maya's Petplay Additions)](https://github.com/MayaTheFoxy/MPA) by Maya, whose ideas BC+ built on, with thanks.
 

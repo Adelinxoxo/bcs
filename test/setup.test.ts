@@ -150,10 +150,8 @@ test("own presets: saved without people's names, and rubbish from others is igno
     assert.notEqual(state("body.controlOrgasms").settings.mode, "Explode");
 });
 
-test("BC+'s own save is copied over and never changed", async () => {
-    const save = { version: "0.14.0", modules: { core: { preset: "Slave", presetLocked: true }, rules: { rules: { [TALK]: { active: true } } },
-        welding: { welded: true, weldOwner: OWNER, weldOwnerName: "Owner", weldWitness: STRANGER, weldWitnessName: "Friend", weldedAt: 5 } } };
-    const text = `1:${JSON.stringify(save).replace(/:/g, "~")}:-`;
+test("a save of BC+ on the same account is neither read nor changed", async () => {
+    const text = `1:${JSON.stringify({ version: "0.14.0", modules: { core: { preset: "Slave" }, rules: { rules: { [TALK]: { active: true } } } } }).replace(/:/g, "~")}:-`;
     g.LZString = {
         compressToBase64: (s: string) => s.replace(/:/g, "~"),
         decompressFromBase64: (s: string) => s.replace(/~/g, ":"),
@@ -162,11 +160,7 @@ test("BC+'s own save is copied over and never changed", async () => {
     g.ServerPlayerExtensionSettingsSync = () => {};
     const storage = new StorageManager();
     assert.equal(await storage.init(), true);
-    assert.equal(await storage.importBCPlusSave(), true);
-    assert.deepEqual(storage.getModuleData("eternal", {})["collar"], { owner: OWNER, ownerName: "Owner", since: 5, witness: "Friend" });
-    assert.equal(storage.Data.modules.core!.setup, "Slave");
-    assert.equal(storage.Data.modules.core!.firstRun, false);
-    assert.equal((storage.Data.modules.rules as { rules: Record<string, { active: boolean }> }).rules[TALK]!.active, true);
+    assert.deepEqual(storage.Data.modules, {});
     const all = (g.Player as { ExtensionSettings: Record<string, unknown> }).ExtensionSettings;
     assert.equal(all.BCP, text);
     assert.equal(typeof all.BCS, "string");

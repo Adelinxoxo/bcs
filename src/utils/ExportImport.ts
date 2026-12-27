@@ -2,8 +2,6 @@ import { BCSNotifyPlayer } from "@/utils/Messaging";
 import { modalPrompt } from "@/gui/Modal";
 
 const CODE_PREFIX = "BCS1";
-/** Codes from BC+ hold the same things, so people can keep using theirs. */
-const READABLE = `(?:${CODE_PREFIX}|BCP1)`;
 const MAX_CODE_LENGTH = 30_000;
 /**
  * Cap on the DECOMPRESSED payload: LZ codes expand super-linearly, so a
@@ -17,13 +15,13 @@ export function encodeExport(type: string, payload: unknown): string {
     return `${CODE_PREFIX}:${type}:${LZString.compressToBase64(JSON.stringify(payload))}`;
 }
 
-/** Decodes a `BCS1:` code, or a `BCP1:` one from BC+; null when malformed or not of the expected type. */
+/** Decodes a `BCS1:` code; null when malformed or not of the expected type. */
 export function decodeExport(code: string, expectedType: string): unknown | null {
     const trimmed = code.trim();
     if (trimmed.length > MAX_CODE_LENGTH) {
         return null;
     }
-    const match = new RegExp(`^${READABLE}:([a-z]+):([A-Za-z0-9+/=]+)$`).exec(trimmed);
+    const match = new RegExp(`^${CODE_PREFIX}:([a-z]+):([A-Za-z0-9+/=]+)$`).exec(trimmed);
     if (!match || match[1] !== expectedType) {
         return null;
     }

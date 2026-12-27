@@ -17,8 +17,6 @@ export const BCS_VERSION_ENDPOINT: string = BCS_HOME_URL === "" ? "" : `${BCS_HO
 export const BCS_VERSION = BCS_BUILD;
 
 export const BCS_STORAGE = "BCS";
-/** The save of BC+ itself: only ever read, to bring someone's setup over. */
-export const BCPLUS_STORAGE = "BCP";
 export const BCS_PREFIX = "BCS_";
 
 /** Seals the save. Never change it: every existing save would look changed by hand. */

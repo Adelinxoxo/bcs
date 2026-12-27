@@ -1,5 +1,9 @@
 # BCS change log
 
+## 0.2.1
+
+- BCS starts fresh for everyone: the button "Copy my setup from BC+" on the first start is gone, and codes exported from BC+ are no longer read. Neither was ever tried with a real BC+ setup. Whoever copied theirs already keeps it
+
 ## 0.2.0
 
 - Home is the first tab: boxes for everything, in three groups (on you right now, who is in control, more). What is on is lit, the eternal collar in gold. The tabs Settings and About are gone, both are boxes now

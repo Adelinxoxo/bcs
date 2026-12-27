@@ -1,6 +1,5 @@
-import type { RuleStateData } from "@/system/rules/RuleTypes";
 import { AUTH_STRING_SIZE, SAVE_FILE_VERSION, SaveFile, StorageType, defaultSaveFile } from "@/system/storage/SaveFile";
-import { BCPLUS_STORAGE, BCS_STORAGE, BCS_VERSION, SAVE_SEAL } from "@/system/Constants";
+import { BCS_STORAGE, SAVE_SEAL } from "@/system/Constants";
 import { debug, err, info, log } from "@/system/Console";
 import { modalConfirm, modalInfo, modalPrompt } from "@/gui/Modal";
 import { hmacSHA256 } from "@/utils/Crypto";
@@ -152,54 +151,6 @@ export default class StorageManager {
                 await this.firstBoot();
                 return true;
             }
-            return false;
-        }
-    }
-
-    /** The save of BC+ on this account, or null. Read only - BC+'s own data is never changed. */
-    findBCPlusSave(): string | null {
-        const local = localStorage.getItem(`${BCPLUS_STORAGE}_${Player.MemberNumber}`);
-        const saved: unknown = local ?? (Player.ExtensionSettings as Record<string, unknown> | null)?.[BCPLUS_STORAGE];
-        return typeof saved === "string" && saved.split(":").length === 3 ? saved : null;
-    }
-
-    /** Replaces the save with a copy of the player's BC+ setup; the caller restarts BCS afterwards. */
-    async importBCPlusSave(): Promise<boolean> {
-        const saved = this.findBCPlusSave();
-        const before = this.saveFile;
-        if (saved === null || before === null) {
-            return false;
-        }
-        try {
-            this.load(saved);
-            const core = (this.Data.modules["core"] ??= {});
-            const setup = core["preset"];
-            core["setup"] = typeof setup === "string" ? setup : "Switch";
-            core["firstRun"] = false;
-            // A collar welded in BC+ goes on as an eternal collar
-            const { welding, ...others } = this.Data.modules;
-            if (welding) {
-                this.Data.modules = welding["welded"] === true && typeof welding["weldOwner"] === "number"
-                    ? { ...others, eternal: { collar: {
-                        owner: welding["weldOwner"], ownerName: welding["weldOwnerName"], since: welding["weldedAt"] ?? Date.now(),
-                        witness: typeof welding["weldWitnessName"] === "string" ? welding["weldWitnessName"] : null,
-                    } } }
-                    : others;
-            }
-            // BC+ ignored the timer of a rule that follows the global conditions; ours counts
-            const rules = this.Data.modules["rules"]?.["rules"] as Record<string, RuleStateData> | undefined;
-            for (const rule of Object.values(rules ?? {})) {
-                if (rule.useGlobal === true) {
-                    delete rule.conditions?.timerEnd;
-                }
-            }
-            this.Data.version = BCS_VERSION;
-            await this.sync();
-            this.wiped = true; // nothing of the old session may overwrite it before the restart
-            return true;
-        } catch (e) {
-            err("Could not read the BC+ save:", e);
-            this.setSaveFile(before);
             return false;
         }
     }
