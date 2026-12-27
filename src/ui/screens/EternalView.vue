@@ -40,7 +40,7 @@ const missing = computed(() => {
 const sent = ref("");
 
 async function wish(): Promise<void> {
-    if (await modalConfirm(`Ask ${Player.Ownership?.Name} for their eternal collar?\n\n${Eternal.MEANING}\n\nThis is your yes: when they agree, it locks right away and you are not asked again.`)) {
+    if (await modalConfirm(`Ask ${Player.Ownership?.Name} for their eternal collar?\n\n${Eternal.MEANING}\n\n${Eternal.WISH_MEANING}`)) {
         const no = eternal.wish();
         sent.value = no === null ? "Your owner has been asked. If they say yes, it locks right away." : `That did not work: ${no}.`;
         touch();

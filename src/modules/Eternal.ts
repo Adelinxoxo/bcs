@@ -16,7 +16,7 @@ const TICK_MS = 5000;
 /** This many looks in a row without the owner before the collar opens: the game may be between two states. */
 const GONE_AFTER = 3;
 /** How long the owner's yes to the wearer's wish counts. */
-const WISH_LASTS = 5 * MINUTE;
+const WISH_MINUTES = 5;
 
 export interface EternalCollar {
     owner: number;
@@ -130,6 +130,10 @@ export default class Eternal extends ModuleInstance {
     static readonly MEANING = "There is no way out of it for the one who wears it: they cannot leave their owner, "
         + "and cannot reset their BCS unless the owner is gone for 30 days. Only the owner can take it off.";
 
+    /** What asking for it means, for the question. */
+    static readonly WISH_MEANING = `This is your yes for the next ${WISH_MINUTES} minutes: if they agree in that time, it locks right away. `
+        + "After that, or if they say no, you are asked again first.";
+
     /** Until when a yes from the owner is the answer to the player's own wish. */
     private wishUntil = 0;
 
@@ -137,7 +141,7 @@ export default class Eternal extends ModuleInstance {
     wish(): string | null {
         const no = this.refusal();
         if (no === null) {
-            this.wishUntil = Date.now() + WISH_LASTS;
+            this.wishUntil = Date.now() + WISH_MINUTES * MINUTE;
             this.send(Player.Ownership!.MemberNumber!, "wish");
         }
         return no;
@@ -198,7 +202,7 @@ export default class Eternal extends ModuleInstance {
         this.holdRules();
         SendAction(`${ownerName} locks an eternal collar around ${this.me}'s neck. ${this.me} belongs to them for good.`);
         BCSNotifyPlayer(`You wear ${ownerName}'s eternal collar now. Only they can take it off.`
-            + (wished ? " You asked them for it yourself, so you were not asked again." : ""));
+            + (wished ? " You asked them for it a moment ago, so you were not asked again." : ""));
         this.record(`${ownerName} (#${owner}) locked the eternal collar`);
         this.changed();
     }

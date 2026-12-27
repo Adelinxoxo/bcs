@@ -12,7 +12,7 @@ export const CHANGES: VersionNotes[] = [
             "Bets: if a lost item covers something else you wear, like a hood over your collar, your owner can still remove or change what is under it",
             "Bets: BCS tells you what a lost item covers, before the bet and when it goes on",
             "Bets: something you lost twice stays off once somebody has taken it off",
-            "Eternal collar: if your owner says no when you ask for it, you are asked again before they can put it on",
+            "Eternal collar: asking for it counts as your yes for 5 minutes only. After that, or if your owner says no, you are asked again first",
         ],
     },
     {

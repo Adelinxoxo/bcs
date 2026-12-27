@@ -7,7 +7,7 @@
 - Bets: a lost item that covers other places (a hood over a collar, a box around everything) no longer keeps the owner from what was worn there. The owner needs BCS too. For everyone else the game's own rule stays: take off what covers it first
 - Bets: the table says what an item would cover on the loser, and the loser is told when it goes on. Help explains why an item can have no Remove button
 - Bets: when the same item was lost in two bets, the older one no longer brings it back after somebody took it off
-- Eternal collar: a no from the owner, or taking the collar off, also ends the wearer's earlier request, so they are asked again the next time. Asking for it says that this already is the yes
+- Eternal collar: a no from the owner, or taking the collar off, also ends the wearer's earlier request, so they are asked again the next time. Asking for it says that it counts as a yes for 5 minutes
 - When something in the BCS window breaks, it says so instead of just staying empty
 - For developers: the type check covers the .vue files, and a test opens every screen and clicks through it
 
