@@ -32,8 +32,14 @@ test("the first time a rule stops the player it says which one, whose it is and 
     const before = chat.length;
     talk();
     await flush();
+    assert.equal(chat.length, before, "not every time");
+    const real = Date.now;
+    Date.now = () => real() + 200_000;
+    talk();
+    await flush();
+    Date.now = real;
     assert.equal(chat.length, before + 1);
-    assert.doesNotMatch(chat.at(-1)!, /put it on you/, "not every time");
+    assert.doesNotMatch(chat.at(-1)!, /put it on you/, "they know that already");
 });
 
 test("the way out it names is the real one", () => {
@@ -106,7 +112,10 @@ test("without a chat in sight the message is a pop-up", async () => {
     assert.equal(beeps.length, 1, "a menu covers the chat");
     g.CurrentCharacter = null;
     inRoom = false;
+    const real = Date.now;
+    Date.now = () => real() + 200_000;
     talk();
     await flush();
+    Date.now = real;
     assert.equal(beeps.length, 2);
 });

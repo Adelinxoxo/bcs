@@ -205,9 +205,9 @@ export default class Statistics extends ModuleInstance {
         this.lastFlush = Date.now();
         this.tickTimer = setInterval(() => this.tick(), TICK_MS);
 
-        this.eventUnsubs.push(this.Events.on("ruleTriggered", ({ rule, type }) => {
-            this.pendingRules.set(rule, (this.pendingRules.get(rule) ?? 0) + 1);
-            this.bump(type === "trigger" ? "violations" : "blocked");
+        this.eventUnsubs.push(this.Events.on("ruleTriggered", ({ rule, type, times }) => {
+            this.pendingRules.set(rule, (this.pendingRules.get(rule) ?? 0) + times);
+            this.bump(type === "trigger" ? "violations" : "blocked", times);
             // Logging writes an entry for this event anyway, so a save is
             // already coming - fold the pending time into it for free
             this.flush();
@@ -323,8 +323,8 @@ export default class Statistics extends ModuleInstance {
         super.Unload();
     }
 
-    private bump(counter: string): void {
-        this.pendingCounters.set(counter, (this.pendingCounters.get(counter) ?? 0) + 1);
+    private bump(counter: string, times = 1): void {
+        this.pendingCounters.set(counter, (this.pendingCounters.get(counter) ?? 0) + times);
     }
 
     /** The predicates sampled every tick; ids match STATE_LABELS. */

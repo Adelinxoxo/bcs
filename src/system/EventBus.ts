@@ -9,8 +9,8 @@ export interface BCSEvents {
     moduleUnloaded: { slug: string };
     /** Fired when BCS presence/data arrives from another character in the room. */
     characterSyncReceived: { memberNumber: number };
-    /** Fired when a rule is violated (trigger) or an action was blocked (triggerAttempt). */
-    ruleTriggered: { rule: string; type: "trigger" | "triggerAttempt"; target: number | null };
+    /** Fired when a rule is violated (trigger) or an action was blocked (triggerAttempt), once or several `times`. */
+    ruleTriggered: { rule: string; type: "trigger" | "triggerAttempt"; target: number | null; times: number };
     /** Fired when a rule is activated or deactivated. */
     ruleChanged: { rule: string; active: boolean };
     /** Fired when a curse restores a slot's state. */

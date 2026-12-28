@@ -51,16 +51,21 @@ export interface RuleContext {
     /** Reports a blocked attempt (rule enforced). */
     triggerAttempt(target?: number | null): void;
 
-    /** Shows a local-only explanation to the player. Now and then it adds which rule it is and who can lift it. */
+    /**
+     * Shows a local-only explanation to the player, not more than now and then for the same one, and not
+     * too many at once. Sometimes it adds which rule it is and who can lift it.
+     */
     notify(message: string): void;
+
+    /** An action message for the room, as rarely as the announcements. */
+    tellRoom(message: string): void;
 
     /**
      * For rules that take a button or an option away: the player is told once
-     * in a while which rules are behind what is missing. Call it only when the
-     * button would have been there. `rarely` = once until the next login, for
-     * things that are always in sight.
+     * until the next login which rules are behind what is missing. Call it
+     * only when the button would have been there.
      */
-    hides(rarely?: boolean): void;
+    hides(): void;
 
     /** Says something with the reason behind it, once until the next login: for rules that change things without stopping anything. */
     explainOnce(message: string): void;

@@ -142,6 +142,10 @@ export function BCSNotifyPlayer(content: string, timeout?: number): void {
     NotifyPlayer(`BCS: ${EscapeHtml(content)}`, timeout);
 }
 
+export function chatInSight(): boolean {
+    return ServerPlayerIsInChatRoom() && CurrentScreen === "ChatRoom" && CurrentCharacter === null;
+}
+
 /**
  * Something the player has to see right now, like what just stopped them. The
  * chat is not in sight outside a room or behind an open menu, so there it also
@@ -149,7 +153,7 @@ export function BCSNotifyPlayer(content: string, timeout?: number): void {
  */
 export function TellPlayer(content: string): void {
     BCSNotifyPlayer(content);
-    if (!ServerPlayerIsInChatRoom() || CurrentScreen !== "ChatRoom" || CurrentCharacter !== null) {
+    if (!chatInSight()) {
         InfoBeep(`BCS: ${content}`, Math.min(15_000, 4000 + content.length * 50));
     }
 }

@@ -1,5 +1,15 @@
 # BCS change log
 
+## 0.2.2
+
+- Messages from rules: the same one at most every 3 minutes, and at most 3 different ones in half a minute. Where a rule comes from and who can lift it is said once an hour for everything with the same answer, not for each rule of a preset. Missing buttons are explained at most every 10 minutes, and each rule once until the next login. With a menu open, where the chat is not in sight, the pop-up still comes. Ten minutes of trying things as a Doll: 26 lines instead of 75
+- Announcements to the room: the same rule at most every 5 minutes, all together at most 2 a minute. This goes for the leash that slips out of a hand as well, which had no limit at all
+- Log and statistics: what rules stop within half a minute is written down together, with how often ("3 times"). Every single try saved and uploaded everything
+- Complete Submission and Unheard force the game's sensory deprivation to "Total" instead of "Heavy". With "Heavy" everyone keeps their place on the screen, so the player's own moved when somebody came or left, and the icons above people's heads stayed. Whoever is in one of these presets gets this once, by itself
+- "Hide non-adjacent players while partially blind" no longer counts for somebody who sees nothing at all. Since a change in the game it let them know the names of the two people on either side
+- Who comes and goes disappears from the chat as soon as a rule makes the player blind and deaf, not only after the next change to their looks, and is back when the rule ends
+- "Forbid touching others" also covers the game's menu for a right click: holding a leash, helping to stand, kneel or struggle, and stopping somebody from struggling or leaving
+
 ## 0.2.1
 
 - BCS starts fresh for everyone: the button "Copy my setup from BC+" on the first start is gone, and codes exported from BC+ are no longer read. Neither was ever tried with a real BC+ setup. Whoever copied theirs already keeps it

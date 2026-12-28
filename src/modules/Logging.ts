@@ -236,9 +236,10 @@ export default class Logging extends ModuleInstance {
     }
 
     override Load(): void {
-        this.eventUnsubs.push(this.Events.on("ruleTriggered", ({ rule, type, target }) => {
+        this.eventUnsubs.push(this.Events.on("ruleTriggered", ({ rule, type, target, times }) => {
             const name = this.ModuleManager.getModule<Rules>("rules")?.getDefinition(rule)?.name ?? rule;
-            const suffix = target === null ? "" : ` (target #${target})`;
+            const suffix = (target === null ? "" : ` (target #${target})`)
+                + (times === 1 ? "" : ` (${times} times)`);
             this.log("rule", type === "triggerAttempt"
                 ? `Blocked by rule "${name}"${suffix}`
                 : `Violated rule "${name}"${suffix}`);

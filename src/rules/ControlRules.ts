@@ -1,6 +1,5 @@
 import { RuleDefinition } from "@/system/rules/RuleTypes";
 import { Role, roleFromName } from "@/system/Roles";
-import { SendAction } from "@/utils/Messaging";
 import { stringListValue } from "@/system/gui/Settings";
 
 /**
@@ -175,7 +174,7 @@ export const RestrictLeashing: RuleDefinition = {
             if (ServerPlayerIsInChatRoom()) {
                 const source = ChatRoomCharacter.find((ch) => ch.MemberNumber === sourceMemberNumber);
                 const sourceName = source ? (source.Nickname || source.Name) : `#${sourceMemberNumber}`;
-                SendAction(`${Player.Nickname || Player.Name}'s leash slips out of ${sourceName}'s hand: a rule decides who may hold it.`);
+                ctx.tellRoom(`${Player.Nickname || Player.Name}'s leash slips out of ${sourceName}'s hand: a rule decides who may hold it.`);
             }
             return false;
         });

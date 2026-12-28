@@ -61,6 +61,15 @@ export const ForbidTouchingOthers: RuleDefinition = {
     category: "Other",
     load(ctx) {
         const blocked = blocker(ctx, "A rule forbids you from touching others.");
+        // The menu of a right click gets to these without opening the person
+        for (const fn of [
+            "ChatRoomHoldLeash", "ChatRoomKneelStandAssist", "ChatRoomStruggleAssist", "ChatRoomOnlineStruggleInterrupt", "ChatRoomStopLeave",
+        ] as const) {
+            ctx.hook(fn, 10, (args, next) => {
+                const C = args[0] ?? CurrentCharacter;
+                return C && !C.IsPlayer() && !ctx.isOwner(C.MemberNumber ?? -1) && blocked(C.MemberNumber) ? undefined : next(args);
+            });
+        }
         ctx.hook("ChatRoomFocusCharacter", 10, (args, next) => {
             const C = args[0] as Character | null;
             if (C && !C.IsPlayer() && !ctx.isOwner(C.MemberNumber ?? -1) && blocked(C.MemberNumber)) {
@@ -123,7 +132,7 @@ export const ForbidRoomButtons: RuleDefinition = {
                 for (let i = ChatRoomMenuButtons.length - 1; i >= 0; i--) {
                     if (!KEPT_BUTTONS.has(ChatRoomMenuButtons[i]!)) {
                         ChatRoomMenuButtons.splice(i, 1);
-                        ctx.hides(true);
+                        ctx.hides();
                     }
                 }
             }

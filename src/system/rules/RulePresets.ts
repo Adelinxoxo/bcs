@@ -151,6 +151,8 @@ const COMPLETE: PresetRules = {
     "sensory.sound": { strength: "Heavy" },
     "sensory.sight": { strength: "Heavy" },
     ...SENSES,
+    // With "Heavy" the blind still notice who comes and goes: everyone keeps their place and the icons above their head
+    "settings.sensdep": { value: "Total" },
     "social.friendListChanges": { blockAdding: true, blockRemoving: true },
     "protect.breakup": {},
     "protect.disowning": {},

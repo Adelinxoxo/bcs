@@ -1,5 +1,6 @@
 import { RuleDefinition } from "@/system/rules/RuleTypes";
 import { membersValue } from "@/system/gui/Settings";
+import { followSenses } from "@/rules/senses";
 
 /**
  * Sensory rules impact hearing/sight the same way BC's own items do, by
@@ -24,6 +25,7 @@ export const SensoryDepSound: RuleDefinition = {
     }],
     load(ctx) {
         const strengthMap: Record<string, number> = { Light: 1, Medium: 2, Heavy: 4 };
+        followSenses(ctx);
         ctx.hook("Player.GetDeafLevel", 1, (args, next) => {
             let level = next(args);
             if (ctx.isEnforced()) {
@@ -104,6 +106,7 @@ export const SensoryDepSight: RuleDefinition = {
     }],
     load(ctx) {
         const strengthMap: Record<string, number> = { Light: 1, Medium: 2, Heavy: 3 };
+        followSenses(ctx);
         ctx.hook("Player.GetBlindLevel", 1, (args, next) => {
             let level = next(args);
             if (ctx.isEnforced()) {

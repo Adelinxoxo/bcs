@@ -1,4 +1,5 @@
-import { RuleDefinition } from "@/system/rules/RuleTypes";
+import { RuleContext, RuleDefinition } from "@/system/rules/RuleTypes";
+import { followSenses } from "@/rules/senses";
 
 /**
  * Forced BC settings: each rule pins one base-game preference to a configured
@@ -44,6 +45,8 @@ interface ForcedSettingSpec<T> {
     /** Current value; undefined = settings group unavailable (rule waits) */
     get(): T | undefined;
     set(value: T): void;
+    /** What the rule needs besides the setting */
+    load?(ctx: RuleContext): void;
 }
 
 function forcedSettingRule<T>(spec: ForcedSettingSpec<T>): RuleDefinition {
@@ -96,6 +99,7 @@ function forcedSettingRule<T>(spec: ForcedSettingSpec<T>): RuleDefinition {
                 ctx.setInternal("previous", undefined);
             };
             ctx.cleanup(restore);
+            spec.load?.(ctx);
             ctx.interval(() => {
                 if (typeof Player === "undefined" || !Player.MemberNumber || !ServerIsConnected) {
                     return;
@@ -317,6 +321,7 @@ export const ForceSensDepSetting = forcedSettingRule<string>({
     set: (value) => {
         Player.GameplaySettings.SensDepChatLog = value as typeof Player.GameplaySettings.SensDepChatLog;
     },
+    load: followSenses,
 });
 
 export const ForceHideNonAdjacent = forcedSettingRule<boolean>({
@@ -329,6 +334,22 @@ export const ForceHideNonAdjacent = forcedSettingRule<boolean>({
     get: () => Player.ImmersionSettings?.BlindAdjacent,
     set: (value) => {
         Player.ImmersionSettings!.BlindAdjacent = value;
+    },
+    load(ctx) {
+        // The game also goes by it when somebody sees nothing at all, and then lets them notice
+        // the two people on either side. It is about the partly blind only
+        ctx.hook("ChatRoomUpdateDisplay", 5, (args, next) => {
+            const settings = Player.ImmersionSettings;
+            if (!settings?.BlindAdjacent || Player.GetBlindLevel() < 3 || !ctx.isEnforced()) {
+                return next(args);
+            }
+            settings.BlindAdjacent = false;
+            try {
+                return next(args);
+            } finally {
+                settings.BlindAdjacent = true;
+            }
+        });
     },
 });
 
