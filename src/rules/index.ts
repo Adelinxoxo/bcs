@@ -47,11 +47,14 @@ import {
     ForbidRemotesSelf,
 } from "@/rules/LocksRules";
 import {
+    ForbidAdminPowers,
     ForbidCreatingRooms,
     ForbidRoomAdminUI,
     RestrictRoomEntry,
 } from "@/rules/RoomRules";
 import {
+    FullyBlindfolded,
+    FullyClosedEyes,
     HearingWhitelist,
     SeeingWhitelist,
     SensoryDepSight,
@@ -87,6 +90,7 @@ import {
     FrozenFace,
 } from "@/rules/HelplessRules";
 import { ForbidBeeps, ForbidFriendListChanges } from "@/rules/SocialRules";
+import { CutOff, ForbidAntiblind, RestrictBeepsReceived, RestrictWhispersReceived } from "@/rules/ReachRules";
 import { ForcedAfkBehavior } from "@/rules/ForcedAfk";
 import { PetHearing, PetSpeech } from "@/rules/PetRules";
 import { SETTING_RULES } from "@/rules/SettingRules";
@@ -95,6 +99,7 @@ import { SETTING_RULES } from "@/rules/SettingRules";
 export const RULE_DEFINITIONS: readonly RuleDefinition[] = [
     ForbidTalking,
     ForbidWhisper,
+    RestrictWhispersReceived,
     ForbidOOC,
     GaggedOOC,
     ForbiddenWords,
@@ -108,11 +113,13 @@ export const RULE_DEFINITIONS: readonly RuleDefinition[] = [
     ForbidEmotes,
     ForbidBeepMessages,
     ForbidBeeps,
+    RestrictBeepsReceived,
     ForbidFriendListChanges,
     ForbidLeaving,
     ForbidCreatingRooms,
     RestrictRoomEntry,
     ForbidRoomAdminUI,
+    ForbidAdminPowers,
     ForbidMapMovement,
     Unheard,
     ForbidMaidRescue,
@@ -148,6 +155,10 @@ export const RULE_DEFINITIONS: readonly RuleDefinition[] = [
     HearingWhitelist,
     SensoryDepSight,
     SeeingWhitelist,
+    FullyBlindfolded,
+    FullyClosedEyes,
+    CutOff,
+    ForbidAntiblind,
     ForbidPoseChanges,
     ForbiddenPoses,
     FrozenFace,

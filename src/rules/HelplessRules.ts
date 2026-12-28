@@ -57,22 +57,25 @@ export const ForbidTalking: RuleDefinition = {
 export const ForbidTouchingOthers: RuleDefinition = {
     id: "control.touchOthers",
     name: "Forbid touching others",
-    description: "Clicking another person does nothing: no items, no activities, no menu. Their owner can still be clicked.",
+    description: "Clicking another person does nothing: no items, no activities, no menu. Whoever is in charge of the "
+        + "player can still be clicked.",
     category: "Other",
+    inCharge: "Can still be clicked",
     load(ctx) {
         const blocked = blocker(ctx, "A rule forbids you from touching others.");
         // The menu of a right click gets to these without opening the person
         for (const fn of [
             "ChatRoomHoldLeash", "ChatRoomKneelStandAssist", "ChatRoomStruggleAssist", "ChatRoomOnlineStruggleInterrupt", "ChatRoomStopLeave",
+            "ChatRoomAppearanceLoadCharacter",
         ] as const) {
             ctx.hook(fn, 10, (args, next) => {
                 const C = args[0] ?? CurrentCharacter;
-                return C && !C.IsPlayer() && !ctx.isOwner(C.MemberNumber ?? -1) && blocked(C.MemberNumber) ? undefined : next(args);
+                return C && !C.IsPlayer() && !ctx.isInCharge(C.MemberNumber) && blocked(C.MemberNumber) ? undefined : next(args);
             });
         }
         ctx.hook("ChatRoomFocusCharacter", 10, (args, next) => {
             const C = args[0] as Character | null;
-            if (C && !C.IsPlayer() && !ctx.isOwner(C.MemberNumber ?? -1) && blocked(C.MemberNumber)) {
+            if (C && !C.IsPlayer() && !ctx.isInCharge(C.MemberNumber) && blocked(C.MemberNumber)) {
                 return;
             }
             return next(args);
@@ -83,13 +86,14 @@ export const ForbidTouchingOthers: RuleDefinition = {
 export const ForbidViewingProfiles: RuleDefinition = {
     id: "control.profiles",
     name: "Forbid viewing other profiles",
-    description: "The player cannot open anyone's profile except their own and their owner's.",
+    description: "The player cannot open anyone's profile except their own and that of whoever is in charge of them.",
     category: "Social",
+    inCharge: "Their profile can still be opened",
     load(ctx) {
         const blocked = blocker(ctx, "A rule forbids you from looking at other profiles.");
         ctx.hook("InformationSheetLoadCharacter", 10, (args, next) => {
             const C = args[0] as Character | null;
-            if (C && !C.IsPlayer() && !ctx.isOwner(C.MemberNumber ?? -1) && blocked(C.MemberNumber)) {
+            if (C && !C.IsPlayer() && !ctx.isInCharge(C.MemberNumber) && blocked(C.MemberNumber)) {
                 return;
             }
             return next(args);

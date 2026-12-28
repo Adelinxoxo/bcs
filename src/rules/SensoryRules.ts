@@ -40,8 +40,8 @@ export const HearingWhitelist: RuleDefinition = {
     id: "sensory.hearingWhitelist",
     unbreakable: true,
     name: "Hearing whitelist",
-    description: "The player always understands these people, however deaf they are. If you like, also when "
-        + "those people are gagged.",
+    description: "The player always understands these people, however deaf they are. If you like, also whoever is in "
+        + "charge of the player, and also people who are gagged.",
     category: "Sensory",
     bcxEquivalent: "alt_hearing_whitelist",
     settings: [
@@ -50,6 +50,18 @@ export const HearingWhitelist: RuleDefinition = {
             name: "members",
             label: "Members always heard:",
             default: [],
+        },
+        {
+            type: "checkbox",
+            name: "inCharge",
+            label: "Also whoever is in charge of them",
+            default: false,
+        },
+        {
+            type: "checkbox",
+            name: "whispersOnly",
+            label: "Only when they whisper",
+            default: false,
         },
         {
             type: "checkbox",
@@ -64,20 +76,20 @@ export const HearingWhitelist: RuleDefinition = {
         const whitelisted = (member: number | null | undefined): boolean =>
             typeof member === "number"
             && member !== Player.MemberNumber
-            && membersValue(ctx.setting<unknown>("members")).includes(member);
+            && (membersValue(ctx.setting<unknown>("members")).includes(member)
+                || (ctx.setting<boolean>("inCharge") === true && ctx.isInCharge(member)));
 
         ctx.hook("ChatRoomMessage", 9, (args, next) => {
-            const data = args[0] as (ServerChatRoomMessage & { OriginalMsg?: string }) | undefined;
-            if (ctx.isEnforced() && data && whitelisted(data.Sender)) {
+            const data = args[0] as ServerChatRoomMessage | undefined;
+            if (ctx.isEnforced() && data && whitelisted(data.Sender)
+                && (data.Type === "Whisper" || ctx.setting<boolean>("whispersOnly") !== true)) {
                 bypassDeaf = true;
-                // Gag bypass: since R131 garbling happens on the SPEAKER's
-                // client (SpeechGarble on the receive path is dead), the
-                // clear text is only recoverable when the message carries
-                // the ungarbled original alongside the garbled Content
+                // A gag garbles on the side of whoever speaks. What they meant is only
+                // known when their game sends it along
+                const original = data.Dictionary?.find((entry): entry is MessageEffectEntry => "Effects" in entry)?.Original;
                 if (ctx.setting<boolean>("includeGagged")
-                    && (data.Type === "Chat" || data.Type === "Whisper")
-                    && typeof data.OriginalMsg === "string") {
-                    data.Content = data.OriginalMsg;
+                    && (data.Type === "Chat" || data.Type === "Whisper") && original) {
+                    data.Content = original;
                 }
             }
             try {
@@ -89,6 +101,9 @@ export const HearingWhitelist: RuleDefinition = {
         ctx.hook("Player.GetDeafLevel", 9, (args, next) => (bypassDeaf ? 0 : next(args)));
     },
 };
+
+/** The game's "light sensory deprivation" setting never lets it get completely dark. */
+const blindest = (): number => (Player.GameplaySettings?.SensDepChatLog === "SensDepLight" ? 2 : 3);
 
 export const SensoryDepSight: RuleDefinition = {
     id: "sensory.sight",
@@ -112,8 +127,42 @@ export const SensoryDepSight: RuleDefinition = {
             if (ctx.isEnforced()) {
                 level += strengthMap[ctx.setting<string>("strength")] ?? 0;
             }
-            // Respect BC's "light sensory deprivation" gameplay setting cap
-            return Math.min(level, Player.GameplaySettings?.SensDepChatLog === "SensDepLight" ? 2 : 3);
+            return Math.min(level, blindest());
+        });
+    },
+};
+
+export const FullyBlindfolded: RuleDefinition = {
+    id: "sensory.fullBlindfold",
+    unbreakable: true,
+    name: "Fully blind when blindfolded",
+    description: "Any blindfold, hood or mask that takes some of the sight takes all of it. One that is crafted so thin that "
+        + "the player sees through it stays that way.",
+    category: "Sensory",
+    bcxEquivalent: "alt_blindfolds_fullblind",
+    load(ctx) {
+        followSenses(ctx);
+        ctx.hook("Player.GetBlindLevel", 3, (args, next) => {
+            const level = next(args);
+            return level > 0 && args[0] !== true && Player.Effect.some((effect) => effect.startsWith("Blind")) && ctx.isEnforced()
+                ? blindest() : level;
+        });
+    },
+};
+
+export const FullyClosedEyes: RuleDefinition = {
+    id: "sensory.fullClosedEyes",
+    unbreakable: true,
+    name: "Fully blind when eyes are closed",
+    description: "With both eyes closed the player sees nothing at all.",
+    category: "Sensory",
+    bcxEquivalent: "alt_eyes_fullblind",
+    load(ctx) {
+        const closed = (eye: "Eyes" | "Eyes2"): boolean => InventoryGet(Player, eye)?.Property?.Expression === "Closed";
+        followSenses(ctx);
+        ctx.hook("Player.GetBlindLevel", 3, (args, next) => {
+            const level = next(args);
+            return closed("Eyes") && closed("Eyes2") && ctx.isEnforced() ? blindest() : level;
         });
     },
 };

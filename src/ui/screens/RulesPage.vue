@@ -11,13 +11,14 @@ const showAll = moduleRef(false);
 import { computed, inject, ref } from "vue";
 import { NAV_KEY } from "@/ui/nav";
 import { modalConfirm } from "@/gui/Modal";
-import { bcsCharacter, useBcsVersion } from "@/ui/composables";
+import { bcsCharacter, isDominant, useBcsVersion } from "@/ui/composables";
+import DominantNote from "@/ui/components/DominantNote.vue";
 import Conditions from "@/ui/screens/Conditions.vue";
 import RuleConfig from "@/ui/screens/RuleConfig.vue";
 import RulePresets from "@/ui/screens/RulePresets.vue";
 import { LocalRuleAccess, RemoteRuleAccess } from "@/system/rules/RuleAccess";
-import { RULE_PRESETS, presetChanges, resolvePreset } from "@/system/rules/RulePresets";
-import { describeRule } from "@/system/rules/RuleTypes";
+import { RULE_PRESETS, isBehind, presetChanges, resolvePreset } from "@/system/rules/RulePresets";
+import { describeInCharge, describeRule } from "@/system/rules/RuleTypes";
 import { unfinished } from "@/system/rules/Unfinished";
 import type { RulePreset } from "@/system/rules/RulePresets";
 import type { RuleDefinition } from "@/system/rules/RuleTypes";
@@ -47,6 +48,10 @@ const canEdit = computed(() => {
     version.value;
     return access.canEdit();
 });
+const dominant = computed(() => {
+    version.value;
+    return isDominant(core, props.member);
+});
 
 // --- Presets ---
 const preset = computed(() => {
@@ -61,9 +66,25 @@ const presets = computed<RulePreset[]>(() => {
     return [...RULE_PRESETS, ...own];
 });
 const isCurrent = (p: RulePreset): boolean => preset.value?.id === p.id && preset.value.name === p.name;
+/** Their BCS is older and put its own version of the preset on, so there is nothing to compare or to undo. */
+const behind = computed(() => {
+    version.value;
+    return isBehind(preset.value, access.oldPresets());
+});
 const changed = computed(() => {
     version.value;
-    return preset.value ? presetChanges(preset.value, (id) => access.state(id)).length : 0;
+    return preset.value && !behind.value ? presetChanges(preset.value, (id) => access.state(id)).length : 0;
+});
+
+const old = computed(() => {
+    version.value;
+    return access.presetIsOld();
+});
+/** Who the preset leaves a way to, whatever it forbids. */
+const reachable = computed(() => {
+    version.value;
+    const id = Object.keys(preset.value?.rules ?? {}).find((r) => rules.getDefinition(r)?.inCharge && isOn(r));
+    return id === undefined ? "" : describeInCharge(access.inCharge(id), local);
 });
 
 function usePreset(p: RulePreset | null): void {
@@ -167,7 +188,7 @@ async function takeFromBCX(): Promise<void> {
 }
 
 function fixed(id: string): boolean {
-    return !canEdit.value || access.collarLocked(id) || (access.ownerLocked(id) && !access.isOwner())
+    return !canEdit.value || (dominant.value && !isOn(id)) || access.collarLocked(id) || (access.ownerLocked(id) && !access.isOwner())
         || (local && rules.isRuleBetHeld(id));
 }
 
@@ -272,7 +293,7 @@ function discard(): void {
                     : ''"
                 :aria-pressed="isCurrent(p)"
                 :title="p.description"
-                :disabled="!canEdit"
+                :disabled="!canEdit || dominant"
                 @click="isCurrent(p) ? openPresets() : usePreset(p)"
             >
                 <span class="block font-semibold break-words">{{ p.name }}</span>
@@ -285,14 +306,15 @@ function discard(): void {
         </div>
 
         <div class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2">
-            <h2 class="text-lg font-semibold">{{ preset ? preset.name : "No preset" }}{{ changed > 0 ? `, ${changed} change${changed === 1 ? "" : "s"}` : "" }}</h2>
+            <h2 class="text-lg font-semibold">{{ preset ? preset.name : "No preset" }}{{ old || behind ? ", from an older version" : changed > 0 ? `, ${changed} change${changed === 1 ? "" : "s"}` : "" }}</h2>
             <span class="text-fg-dim">{{ activeCount }} of {{ total }} rules on</span>
             <button
-                v-if="changed > 0 && canEdit"
+                v-if="(old || changed > 0) && canEdit"
                 class="rounded-md bg-surface px-3 py-1 hover:bg-surface-hover"
                 style="border: 1px solid var(--bcs-border);"
+                :title="old ? preset?.description : undefined"
                 @click="usePreset(preset)"
-            >Undo the changes</button>
+            >{{ old ? "Put the new version on" : "Undo the changes" }}</button>
             <span class="flex-1"></span>
             <button v-if="removable.length > 0" class="text-fg-dim underline underline-offset-2 hover:text-fg" @click="allOff()">Switch all off</button>
             <button class="text-fg-dim underline underline-offset-2 hover:text-fg" title="Which rooms, with whom, and at what time of day the rules are in effect" @click="openGlobalConditions()">Global conditions</button>
@@ -302,6 +324,9 @@ function discard(): void {
                 <button class="px-3 py-1" :class="showAll ? 'bg-surface-hover font-semibold' : 'text-fg-dim'" :aria-pressed="showAll" @click="setView(true)">All rules</button>
             </span>
         </div>
+
+        <p v-if="behind" class="shrink-0 text-fg-dim">Their BCS is not up to date ({{ access.oldPresets() }}), so this is the old, milder version of the preset.</p>
+        <p v-if="reachable" class="shrink-0 text-fg-dim" :title="`The rules never cut ${local ? 'you' : 'them'} off from whoever is in charge`">In charge: {{ reachable }}</p>
 
         <div v-if="access.isOwner() && (lockable.length > 0 || lockedByMe.length > 0)" class="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1" style="color: var(--bcs-owner);">
             <span>{{ lockedByMe.length === 0 ? "Others with permission can change these rules too" : `${lockedByMe.length} rule${lockedByMe.length === 1 ? "" : "s"} only you can change` }}</span>
@@ -323,8 +348,9 @@ function discard(): void {
 
         <div class="flex min-h-80 flex-1 gap-6">
             <div class="min-w-0 flex-1 overflow-y-auto pr-2" :class="{ 'hidden @3xl:block': opened }">
+                <DominantNote v-if="dominant" class="pb-3" what="Rules" :local="local" />
                 <p v-if="groups.length === 0" class="text-fg-dim">
-                    {{ search.trim() ? "No rule with that name." : `No rules are on.${canEdit ? " Pick a preset above, or open All rules." : ""}` }}
+                    {{ search.trim() ? "No rule with that name." : `No rules are on.${canEdit && !dominant ? " Pick a preset above, or open All rules." : ""}` }}
                 </p>
                 <p v-if="groups.length === 0 && !search.trim() && local" class="pt-2 text-fg-dim">
                     New here? The Help button at the top answers the most common questions.

@@ -5,8 +5,10 @@ import { BCS_APP_NAME, BCS_AUTHOR, BCS_VERSION, BCS_VERSION_ENDPOINT, PET_PART }
 import { LOG_MAX_ENTRIES, formatLogTime } from "@/system/logging/LogTypes";
 import { STATE_LABELS, formatStatDuration } from "@/system/statistics/StatTypes";
 import { EscapeHtml, ListSyncListeners, NotifyPlayer } from "@/utils/Messaging";
-import { getAllCharactersInRoom } from "@/utils/BCSCharacter";
+import { peopleInSight } from "@/utils/MemberSelect";
 import { parseBCSVersion } from "@/utils/Version";
+import { copyText } from "@/utils/ExportImport";
+import { REPORT_PAGE, writeReport } from "@/system/Report";
 import { lasted } from "@/utils/Duration";
 import { clubTime } from "@/modules/Strict";
 import type RoomTemplates from "@/modules/RoomTemplates";
@@ -64,9 +66,9 @@ export default class TextCommands extends ModuleInstance {
             name: "who",
             description: "List BCS users in the room",
             handler: () => {
-                const users = getAllCharactersInRoom().filter((c) => c.BCSVersion !== null);
+                const users = peopleInSight().filter((c) => c.BCSVersion !== null);
                 if (users.length === 0) {
-                    this.reply("Nobody in the room runs BCS.");
+                    this.reply("You see nobody with BCS here.");
                     return;
                 }
                 this.reply(["BCS users here:", ...users.map((c) =>
@@ -299,6 +301,11 @@ export default class TextCommands extends ModuleInstance {
             },
         }] : []),
         {
+            name: "report",
+            description: "Copy a report for when something in BCS does not work",
+            handler: () => void this.copyReport(),
+        },
+        {
             name: "debug",
             description: "Show BCS diagnostic state",
             handler: () => {
@@ -306,7 +313,7 @@ export default class TextCommands extends ModuleInstance {
                     .map((m) => `${m.Slug}${m.Config.Active ? "" : " (inactive)"}`)
                     .join(", ");
                 const listeners = ListSyncListeners().join(" | ");
-                const room = getAllCharactersInRoom()
+                const room = peopleInSight()
                     .filter((c) => !c.isPlayer())
                     .map((c) => {
                         const data = c.BCSData ? Object.keys(c.BCSData).join("/") : "none";
@@ -343,7 +350,7 @@ export default class TextCommands extends ModuleInstance {
 
     /** Commands that stay usable under the hardcore self-block: reading what
      * BCS is and what the player wears - never configuration. */
-    private static readonly HARDCORE_ALLOWED = ["help", "version", "collar"];
+    private static readonly HARDCORE_ALLOWED = ["help", "version", "collar", "report"];
 
     private dispatch(args: string[]): void {
         const sub = (args[0] ?? "help").toLocaleLowerCase();
@@ -392,6 +399,16 @@ export default class TextCommands extends ModuleInstance {
         core.devSetLatestVersion(fake);
         this.reply(`Pretending v${EscapeHtml(fake)} is the latest release - check the beep and the main menu. `
             + "Undo with /bcs test version clear.");
+    }
+
+    /** Also for when the window itself is what does not work. */
+    private async copyReport(): Promise<void> {
+        const report = writeReport(this.Core, "");
+        const where = `Send it to adelinxoxo on Discord${REPORT_PAGE === "" ? "" : ` or put it on ${EscapeHtml(REPORT_PAGE)}`}, `
+            + "and write what you did and what happened. There are no names in it.";
+        this.reply(await copyText(report)
+            ? `The report is copied. ${where}`
+            : `Your browser does not let BCS copy, so here it is. ${where}<br><br>${EscapeHtml(report).replace(/\n/g, "<br>")}`);
     }
 
     private showHelp(): void {

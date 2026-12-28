@@ -4,7 +4,7 @@ import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
 import { Role } from "@/system/Roles";
 import { COMMAND_DEFINITIONS, CommandDefinition } from "@/system/commands/CommandTypes";
 import { BindLineTaskStore, GetLineTask, LineTask, NormalizeLineText, SetLineTask } from "@/system/commands/LineTask";
-import { RULE_PRESETS, resolvePreset } from "@/system/rules/RulePresets";
+import { RULE_PRESETS, plainName as plain, resolvePreset } from "@/system/rules/RulePresets";
 import type { ActivePreset } from "@/system/rules/RulePresets";
 import { err } from "@/system/Console";
 import { meantText } from "@/rules/speechUtils";
@@ -19,8 +19,6 @@ import type Core from "@/modules/Core";
 import type Rules from "@/modules/Rules";
 
 /** How a preset's name is compared: "Owner's property" is also found as "owners property". */
-const plain = (text: string): string => text.toLocaleLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-
 /** One-shot orders executed on the target's client after validation. */
 export default class Commands extends ModuleInstance {
 

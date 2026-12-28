@@ -1,6 +1,6 @@
 # BCS (Bondage Club Submission)
 
-An add-on for the web game *Bondage Club*: rules, curses, bets, roles and ready-made presets, for yourself or for the people you control. It runs on its own or next to [BCX](https://github.com/Jomshir98/bondage-club-extended).
+An add-on for the web game *Bondage Club*: rules, curses, bets, outfits, roles and ready-made presets, for yourself or for the people you control. It runs on its own or next to [BCX](https://github.com/Jomshir98/bondage-club-extended).
 
 ## Install (beta)
 
@@ -43,7 +43,7 @@ The pet part is switched off for now (`PET_PART` in `src/system/Constants.ts`). 
 
 - **The owner is always in control.** The player's owner in the game passes every permission, is never blocked by a setting, bet or other person, and can lock single rules so nobody else can change them. The one exception is the Dominant setup, as in BC+ and BCX: there nobody has control until the player gives it to their owner, and after that only the owner can give it back (`OwnerControls` in `src/modules/Authority.ts`).
 - **Setups** decide who controls the player (`src/system/setup/Setups.ts`).
-- **Rule presets** switch a set of rules on in one click (`src/system/rules/RulePresets.ts`). Every rule stays adjustable.
+- **Rule presets** switch a set of rules on in one click (`src/system/rules/RulePresets.ts`). Every rule stays adjustable. Whoever is in charge of the player (owner, key holder, or who put the preset on) always gets through: `inCharge` in `src/modules/Rules.ts`.
 - **Strict mode** takes the player's own say away for at least 7 days (`src/modules/Strict.ts`). Whoever is under control waits 24 hours for a full reset, 7 days in strict mode.
 - **Cheating is noticed, not guessed** (`src/modules/Watch.ts`): the room hears facts, and a crash, a lost connection or a slow start is never reported.
 - Rule names follow BCX and BC+, so they are familiar.
@@ -63,7 +63,7 @@ npm run smoke
 ## Contact
 
 - **Discord:** `adelinxoxo`
-- **Problems and ideas:** [open an issue](https://github.com/Adelinxoxo/bcs/issues). Issues are public, so please leave out names and member numbers of other players.
+- **Problems and ideas:** type `/bcs report` in the club to copy a report without names, then [open an issue](https://github.com/Adelinxoxo/bcs/issues). Issues are public, so please leave out names and member numbers of other players.
 - **Security problems:** please write to me on Discord first instead of posting them publicly, so I can fix them before anyone misuses them.
 
 ## Want to continue BCS?

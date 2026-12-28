@@ -3,8 +3,8 @@
     "shortName": "BCS",
     "applicationName": "Bondage Club Submission",
     "description": "An extension for the web game Bondage Club, standalone or in tandem with BCX",
-    "version": "0.2.2",
-    "displayVersion": "0.2.1-DEV",
+    "version": "0.3.0",
+    "displayVersion": "0.3.0-DEV",
     "author": "Adelin, based on BC+ by Seles84",
     "license": "MIT",
     "homepage": "https://adelinxoxo.github.io/bcs",
@@ -23,6 +23,7 @@
     },
     "dependencies": {
         "bondage-club-mod-sdk": "^1.2.0",
+        "fflate": "^0.8.4",
         "vue": "^3.5.41"
     },
     "devDependencies": {

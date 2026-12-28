@@ -7,23 +7,14 @@ assignees: ""
 ---
 
 **What happened?**
-A clear description of the problem.
-
-**What did you expect to happen?**
+What did you do, and what happened? What did you expect instead? A screenshot helps.
 
 
-**Steps to reproduce**
-1.
-2.
-3.
+**The report from BCS**
+In the club, open your BCS, click "Report a problem" on Home and copy the report, or type `/bcs report` in the chat. Then paste it here. It has the versions and errors in it, and no names.
 
-**Setup**
-- BCS version (see `/bcs version`):
-- Running alongside BCX? (yes/no):
-- Other mods loaded (WCE, LSCG, themes and so on):
-- Browser:
 
-**Anything else?**
-Screenshots, console errors (F12 → Console, look for `BCS` lines), or the situation it happened in.
+**Does it happen every time?**
+
 
 Please leave out names and member numbers of other players: everyone can read this page.

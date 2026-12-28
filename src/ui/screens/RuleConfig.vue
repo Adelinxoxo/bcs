@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, inject } from "vue";
 import { NAV_KEY } from "@/ui/nav";
-import { useBcsVersion, useNow } from "@/ui/composables";
+import { isDominant, useBcsVersion, useNow } from "@/ui/composables";
 import SettingRow from "@/ui/components/SettingRow.vue";
 import Conditions from "@/ui/screens/Conditions.vue";
 import { PICKER_KEY } from "@/ui/picker";
-import { describeRule } from "@/system/rules/RuleTypes";
+import { describeInCharge, describeRule } from "@/system/rules/RuleTypes";
 import { unfinished } from "@/system/rules/Unfinished";
 import { LocalRuleAccess, RemoteRuleAccess } from "@/system/rules/RuleAccess";
 import { bcsCharacter } from "@/ui/composables";
@@ -59,7 +59,7 @@ const ownerLocked = computed(() => {
 });
 const canEdit = computed(() => {
     version.value;
-    return access.canEdit() && (isOwner || !ownerLocked.value);
+    return access.canEdit() && (isOwner || !ownerLocked.value) && (state.value.active || !isDominant(core, props.member));
 });
 const collarLocked = computed(() => {
     version.value;
@@ -87,6 +87,16 @@ interface Toggle {
 const person = character?.Nickname ?? (Player.Nickname || Player.Name);
 const you = local ? "you" : "them";
 const they = local ? "you" : "they";
+/** Who the rule makes an exception for, and which. */
+const exception = computed(() => {
+    version.value;
+    if (!definition?.inCharge || access.oldPresets() !== null) {
+        return null;
+    }
+    const people = access.inCharge(props.ruleId);
+    return people.length > 0 ? `${describeInCharge(people, local)}. ${definition.inCharge}.`
+        : `Nobody right now. That would be ${local ? "your" : "their"} owner, whoever has ${local ? "your" : "their"} keys, or whoever puts a preset with this rule on ${you}.`;
+});
 const announced = definition?.announceAttempt !== undefined || definition?.announceViolation !== undefined;
 
 /** The words BCX and BC+ use as well, each with what it does. A rule that works by itself only has the first one. */
@@ -345,6 +355,11 @@ function pickMembers(setting: AnySetting): void {
                 @update="setSetting(setting, $event)"
                 @pick-members="pickMembers(setting)"
             />
+        </section>
+
+        <section v-if="exception" class="flex flex-col gap-1">
+            <h3 class="text-base font-semibold">In charge of {{ you }}</h3>
+            <p class="px-1 text-fg-dim">{{ exception }}</p>
         </section>
 
         <!-- When it counts -->

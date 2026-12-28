@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, ref } from "vue";
-import { WINDOW_KEY } from "@/ui/nav";
+import { NAV_KEY, WINDOW_KEY } from "@/ui/nav";
+import ReportPage from "@/ui/screens/ReportPage.vue";
 import { useBcsVersion } from "@/ui/composables";
 import { BCS_REPO } from "@/system/Constants";
 import type { TabId } from "@/ui/Shell";
@@ -14,6 +15,7 @@ interface Answer {
 
 const props = defineProps<{ member?: number }>();
 const win = inject(WINDOW_KEY)!;
+const nav = inject(NAV_KEY)!;
 const { core } = useBcsVersion();
 const local = props.member === undefined;
 
@@ -34,6 +36,13 @@ const TOPICS: { title: string; answers: Answer[] }[] = [
                 ask: "They do not have BCS. Can I still do something?",
                 text: [
                     "No, rules only work on people who have BCS. The other way round it works: someone without BCS can control you by whispering \"!bcs doll\" or \"!bcs kneel\" to you, if they may change your rules or give you commands. \"!bcs off\" ends a preset.",
+                ],
+            },
+            {
+                ask: "Can I still talk to them in a preset like Doll or Unheard?",
+                text: [
+                    "Yes, if you are in charge of them: their owner, whoever has their keys, or whoever put the preset on them. Whisper or beep to them, and they can answer the same way. The Rules tab shows who that is.",
+                    "For whoever put the preset on, this ends when the preset ends.",
                 ],
             },
             {
@@ -67,10 +76,21 @@ const TOPICS: { title: string; answers: Answer[] }[] = [
                 go: { label: "Open Bets", tab: "bets" },
             },
             {
+                ask: "How do I bet an outfit?",
+                text: [
+                    "Open Bets. Under \"Your outfits and restraints\", choose whose outfit you want and click \"Save\". It can be anybody in the room, or yourself.",
+                    "At the table, click \"Add something\", then \"Outfit\", and pick it. You both see how it would look.",
+                    "Do you have outfits in BCOM, BCX or WCE? Copy one there as a code and click \"Paste an outfit code\". A whole BCOM backup goes in with \"Load from a file\".",
+                    "Your outfits are saved with your account in the game. \"Save all as a file\" gives you one more copy on your computer.",
+                ],
+                go: { label: "Open Bets", tab: "bets" },
+            },
+            {
                 ask: "I lost a bet. When is it over?",
                 text: [
                     "Bets shows what you lost and how long it lasts.",
                     "Restraints: anyone else can take them off you, and then they stay off. Only what your owner won, or the one person who controls you, is theirs to take off.",
+                    "An outfit: your own clothes are put away and come back by themselves when it is over. Until then others can change what you wear, but you can't.",
                     "What you were wearing already is never part of a bet. Nothing goes where you have a collar, a present or a curse.",
                     "Rules: they end when the time is up, or when the winner or your owner lets you off.",
                     "If it was \"until the winner lets go\", you can end it yourself after 7 days.",
@@ -173,7 +193,8 @@ const TOPICS: { title: string; answers: Answer[] }[] = [
             {
                 ask: "Something does not work. Whom do I tell?",
                 text: [
-                    "Write to adelinxoxo on Discord, or report it on the project page. Say what you did and what happened. A screenshot helps.",
+                    "Click \"Report a problem\" at the top of this page, or type /bcs report in the chat. BCS then writes down which versions you use and what went wrong, without any names.",
+                    "Send that to adelinxoxo on Discord, or put it on the project page. Say what you did and what happened. A screenshot helps.",
                     BCS_REPO ? `${BCS_REPO}/issues` : "",
                 ].filter((line) => line !== ""),
             },
@@ -194,7 +215,14 @@ const open = ref<string | null>(null);
 
 <template>
     <div class="flex max-w-3xl flex-col gap-5">
-        <input v-model="search" type="text" class="w-full max-w-sm" placeholder="Search, like: bet, keys, item" aria-label="Search the help">
+        <div class="flex flex-wrap items-center gap-2">
+            <input v-model="search" type="text" class="w-full max-w-sm" placeholder="Search, like: bet, keys, item" aria-label="Search the help">
+            <button
+                class="rounded-lg bg-surface px-4 py-1.5 hover:bg-surface-hover"
+                style="border: 1px solid var(--bcs-border);"
+                @click="nav.push({ component: ReportPage, title: 'Report a problem' })"
+            >Report a problem</button>
+        </div>
         <p v-if="topics.length === 0" class="text-fg-dim">Nothing found. Try another word, or ask adelinxoxo on Discord.</p>
         <section v-for="topic in topics" :key="topic.title">
             <h3 class="pb-1.5 text-lg font-semibold">{{ topic.title }}</h3>

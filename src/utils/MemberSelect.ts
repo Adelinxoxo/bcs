@@ -1,10 +1,25 @@
 import { getAllCharactersInRoom } from "@/utils/BCSCharacter";
+import type { BCSCharacter } from "@/utils/BCSCharacter";
 
 export interface UserCandidate {
     memberNumber: number;
     name: string;
     /** Where this candidate comes from (relationship, room, friend list) */
     note: string;
+}
+
+/**
+ * Everybody in the room the player can make out, themselves included. The same as with a click in the
+ * game: whoever is blind must not learn from a list who is there.
+ */
+export function peopleInSight(): BCSCharacter[] {
+    const room = getAllCharactersInRoom();
+    const blind = Player.GetBlindLevel();
+    const me = room.findIndex((c) => c.isPlayer());
+    if (blind >= 3 && Player.GameplaySettings?.BlindDisableExamine) {
+        return room.filter((c) => c.isPlayer());
+    }
+    return blind > 0 && Player.ImmersionSettings?.BlindAdjacent ? room.filter((_, i) => Math.abs(i - me) <= 1) : room;
 }
 
 /**
@@ -30,18 +45,7 @@ export function collectMemberCandidates(excluded: number[] = []): UserCandidate[
         }
     }
 
-    // Room members, respecting blindness settings (mirrors BC's examine rules)
-    if (Player.GetBlindLevel() < 3 || !Player.GameplaySettings?.BlindDisableExamine) {
-        const roomCharacters = getAllCharactersInRoom();
-        const restrictToAdjacent = Player.GetBlindLevel() > 0 && Player.ImmersionSettings?.BlindAdjacent;
-        const playerIndex = roomCharacters.findIndex((c) => c.isPlayer());
-        roomCharacters.forEach((character, i) => {
-            if (restrictToAdjacent && Math.abs(i - playerIndex) !== 1) {
-                return;
-            }
-            add(character.MemberNumber, character.Name, "In this room");
-        });
-    }
+    peopleInSight().forEach((character) => add(character.MemberNumber, character.Name, "In this room"));
 
     // Friends
     for (const [memberNumber, name] of Player.FriendNames?.entries() ?? []) {

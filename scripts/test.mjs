@@ -14,6 +14,8 @@ await esbuild.build({
     bundle: true,
     format: "esm",
     platform: "node",
+    // The same code as in the browser, not its variant for Node
+    alias: { fflate: "fflate/browser" },
     target: "es2022",
     loader: { ".png": "dataurl", ".svg": "dataurl", ".css": "text" },
     plugins: [Vue({ isProduction: true })],

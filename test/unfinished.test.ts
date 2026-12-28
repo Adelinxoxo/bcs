@@ -18,7 +18,7 @@ test("rules that do nothing yet say what is missing", () => {
 
 test("no list that starts empty is forgotten, and presets are complete", () => {
     // Fine without entries: they only name exceptions
-    const optional = ["social.forbidBeeps", "other.summon"];
+    const optional = ["social.forbidBeeps", "other.summon", "speech.receiveWhispers", "social.receiveBeeps"];
     for (const d of RULE_DEFINITIONS) {
         const empty = (d.settings ?? []).some((s) => Array.isArray((s as { default?: unknown }).default) && ((s as { default: unknown[] }).default).length === 0);
         assert.equal(unfinished(d, {}) !== null, (empty && !optional.includes(d.id)) || d.id === "body.forcedPosition", d.id);

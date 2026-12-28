@@ -1,5 +1,6 @@
 import type { RuleDefinition, RuleStateData } from "@/system/rules/RuleTypes";
 import { UNHEARD } from "@/system/rules/RuleTypes";
+import { settingFits } from "@/system/gui/Settings";
 import { BCSVersionCompare, parseBCSVersion } from "@/utils/Version";
 
 /**
@@ -31,14 +32,25 @@ export interface ActivePreset {
     rules?: PresetRules;
 }
 
-/** What restraints do to the senses, at full strength and with no setting to soften it. */
-const SENSES: PresetRules = {
-    "settings.sensdep": { value: "Heavy" },
+/**
+ * What is on the body counts in full, with no setting and no cheat to soften it. "Total", because with
+ * "Heavy" the blind still notice who is there: everyone keeps their place and the icons above their head.
+ */
+const REAL: PresetRules = {
+    "settings.sensdep": { value: "Total" },
+    "sensory.fullBlindfold": {},
+    "settings.hideMessages": { value: "Hidden while deaf and blind" },
+    "settings.ungarbled": { value: "Hidden" },
+    "settings.blindExamine": { value: "Not while blind" },
     "settings.hideNonAdjacent": { value: "Hidden while blind" },
     "settings.blindRoomGarbling": { value: "Garbled while blind" },
     "settings.tintEffects": { value: "Tints allowed" },
     "settings.blurEffects": { value: "Blur allowed" },
     "settings.upsideDownView": { value: "View flips" },
+    "settings.arousalStutter": { value: "Aroused & vibrated" },
+    "settings.plugVibeEvents": { value: "Events enabled" },
+    "settings.noBypass": { value: "Nothing is skipped" },
+    "sensory.antiblind": {},
 };
 
 /** Edged, and no switching the meter off to get around it. Whoever plays without a meter keeps it that way. */
@@ -62,39 +74,18 @@ const HELPLESS: PresetRules = {
     "rooms.maidRescue": {},
     "rooms.clubSlave": {},
     "control.difficulty": {},
+    "settings.noBypass": { value: "Nothing is skipped" },
 };
 
-const DOLL: PresetRules = {
-    ...HELPLESS,
-    // Silent: the only sounds left are activities on themselves
-    "speech.forbidTalking": {},
-    "speech.forbidOOC": {},
-    "speech.forbidEmotes": {},
-    "speech.forbidWhisper": { allowLover: false },
-    "social.forbidBeeps": {},
-    "social.forbidBeepMessages": { allowPlainBeeps: false },
-    "control.commands": { blockAll: true },
-    // Wiggle, whimper, moan - on themselves and nothing else
-    "control.activities": { allowSelf: true },
-    "control.touchOthers": {},
-    "control.profiles": {},
-    // Stays exactly as it was put down
-    "body.forbidPoses": {},
-    "body.frozenFace": {},
-    "control.emoticon": {},
-    "control.profile": {},
-    "control.nickname": {},
-    // Whoever could reach them before still can
-    "settings.itemPermission": { value: "Keep as it is" },
-    "control.roomButtons": {},
-    "control.mapMovement": {},
-    "chat.forbidLeaving": {},
-    "rooms.create": {},
-    "rooms.adminUI": {},
-    "settings.roomRejoin": { value: "Returns to the room" },
-    "settings.leashedRoomChange": { value: "Dragging allowed" },
-    "settings.safeword": { value: "Safeword disabled" },
-    ...EDGED,
+/** Hands off others: no items, no keys, no remotes, no clothes. */
+const HANDS_OFF: PresetRules = {
+    "items.tyingOthers": { onlyDominants: false },
+    "items.freeingOthers": { allowEasy: false },
+    "items.wardrobeOthers": {},
+    "locks.remotesOthers": {},
+    "locks.keysOthers": {},
+    "locks.pickOthers": {},
+    "locks.lockOthers": {},
 };
 
 const RELATIONS: PresetRules = {
@@ -105,6 +96,51 @@ const RELATIONS: PresetRules = {
     "protect.whitelist": {},
 };
 
+const DOLL: PresetRules = {
+    ...HELPLESS,
+    ...HANDS_OFF,
+    ...REAL,
+    // Silent, except towards whoever is in charge of them: the rules leave that open by themselves
+    "speech.forbidTalking": {},
+    "speech.forbidOOC": {},
+    "speech.forbidEmotes": {},
+    "speech.forbidWhisper": { allowLover: false },
+    "social.forbidBeeps": {},
+    "social.forbidBeepMessages": { allowPlainBeeps: false },
+    "control.commands": { blockAll: true },
+    "sensory.hearingWhitelist": { inCharge: true, whispersOnly: true },
+    "control.activities": { allowSelf: true, ownBody: "Only a wiggle" },
+    "control.touchOthers": {},
+    "control.profiles": {},
+    // Stays exactly as it was put down
+    "body.forbidPoses": {},
+    "body.frozenFace": {},
+    "control.emoticon": {},
+    "control.profile": {},
+    "control.nickname": {},
+    // At the mercy of the room: anyone may use items on them and dress them up, ears and tail included
+    "settings.itemPermission": { value: "Everyone, except blacklist" },
+    "settings.bodyMod": { value: "Full appearance access" },
+    "settings.cosplayChange": { value: "Cosplay items changeable" },
+    "settings.vibeModes": { value: "Advanced modes allowed" },
+    "other.summon": {},
+    "control.roomButtons": {},
+    "control.mapMovement": {},
+    "chat.forbidLeaving": {},
+    "rooms.create": {},
+    "rooms.adminUI": {},
+    "rooms.adminPowers": {},
+    "settings.roomRejoin": { value: "Returns to the room" },
+    "settings.leashedRoomChange": { value: "Dragging allowed" },
+    "settings.safeword": { value: "Safeword disabled" },
+    ...EDGED,
+    // Nobody is won, lost or shut out
+    ...RELATIONS,
+    "social.friendListChanges": { blockAdding: true, blockRemoving: true },
+    "protect.breakup": {},
+    "protect.disowning": {},
+};
+
 /** What a pet can say. Repeats and long ones count too: "Woof woof", "Meooow". */
 const PET_SOUNDS = ["Woof", "Arf", "Bark", "Ruff", "Yip", "Awoo", "Grr", "Whine", "Whimper", "Meow", "Mew", "Mrow", "Nya", "Purr", "Hiss",
     "Oink", "Moo", "Neigh", "Baa", "Squeak", "Chirp"];
@@ -112,15 +148,13 @@ const PET_SOUNDS = ["Woof", "Arf", "Bark", "Ruff", "Yip", "Awoo", "Grr", "Whine"
 /** Paws: nothing that takes fingers, on themselves or on others. */
 const PET: PresetRules = {
     ...HELPLESS,
+    ...HANDS_OFF,
     "speech.restrainedSpeech": { phrases: PET_SOUNDS },
+    // No words in a beep either, but one without any still calls for attention
+    "social.forbidBeepMessages": { allowPlainBeeps: true },
     "body.forcedPosition": { fullPose: "All fours" },
-    "items.tyingOthers": { onlyDominants: false },
-    "items.freeingOthers": { allowEasy: false },
-    "items.wardrobeOthers": {},
-    "locks.remotesOthers": {},
-    "locks.keysOthers": {},
-    "locks.pickOthers": {},
-    "locks.lockOthers": {},
+    // Whoever has them can give them other ears or another tail
+    "settings.cosplayChange": { value: "Cosplay items changeable" },
     "other.summon": {},
     "settings.leashedRoomChange": { value: "Dragging allowed" },
 };
@@ -143,20 +177,34 @@ const MANNERS: PresetRules = {
     "settings.leashedRoomChange": { value: "Dragging allowed" },
 };
 
+/** Nothing left to do. They see and hear it all, unless somebody blindfolds them. */
 const COMPLETE: PresetRules = {
     ...DOLL,
-    ...RELATIONS,
     "control.activities": { allowSelf: false },
-    "other.summon": {},
+    // Theirs to be used by, not everyone's
+    "settings.itemPermission": { value: "Keep as it is" },
+    "speech.receiveWhispers": { answer: true },
+    "social.receiveBeeps": { answer: true },
+    "protect.hardcore": {},
+};
+
+/** Only there. Nothing gets in, except from whoever is in charge of them, and nobody hears about it. */
+const NOTHING: PresetRules = {
+    ...COMPLETE,
     "sensory.sound": { strength: "Heavy" },
     "sensory.sight": { strength: "Heavy" },
-    ...SENSES,
-    // With "Heavy" the blind still notice who comes and goes: everyone keeps their place and the icons above their head
-    "settings.sensdep": { value: "Total" },
-    "social.friendListChanges": { blockAdding: true, blockRemoving: true },
-    "protect.breakup": {},
-    "protect.disowning": {},
-    "protect.hardcore": {},
+    "sensory.cutOff": {},
+    "speech.receiveWhispers": { answer: false },
+    "social.receiveBeeps": { answer: false },
+    [UNHEARD]: {},
+};
+
+/**
+ * Rules a preset had until 0.2.2 and not any more. Whoever was put in it back then still has them on:
+ * they go when that preset ends or is put on again.
+ */
+export const ONCE_PART: Record<string, readonly string[] | undefined> = {
+    complete: ["sensory.sound", "sensory.sight"],
 };
 
 /** From the mildest to the harshest. */
@@ -165,13 +213,18 @@ export const RULE_PRESETS: readonly RulePreset[] = [
         id: "immersive",
         name: "Immersive",
         tagline: "Restraints are real",
-        description: "Play as normal, but restraints are real. No OOC while gagged, no wardrobe while restrained (a "
-            + "collar alone is fine), heavy sensory deprivation, no maid to the rescue, and nothing falls off in a relog.",
+        description: "Play as normal, but everything you wear is real. With a blindfold on or your eyes closed you see nothing "
+            + "at all, not even who is there, and no setting or cheat gets around it. No OOC while gagged, no wardrobe while restrained (a collar "
+            + "alone is fine), no maid to the rescue. You can be led away on a leash, and nothing falls off in a relog.",
         rules: {
             "speech.gaggedOOC": {},
             "items.wardrobeRestrained": {},
-            ...SENSES,
+            ...REAL,
+            // Not in the others: their face is frozen, so they could never open them again
+            "sensory.fullClosedEyes": {},
             "settings.relogKeepsRestraints": { value: "Restraints kept" },
+            "settings.leashedRoomChange": { value: "Dragging allowed" },
+            "settings.roomRejoin": { value: "Returns to the room" },
             "settings.spRooms": { value: "Blocked while restrained" },
             "rooms.adminUI": {},
             "rooms.maidRescue": {},
@@ -211,42 +264,71 @@ export const RULE_PRESETS: readonly RulePreset[] = [
         tagline: "On all fours, no words",
         since: "0.2.0",
         description: "Paws instead of hands. Stays on all fours and can only make animal sounds, like woof, meow or purr. "
-            + "Cannot use items, keys or remotes on anyone, or change any clothes. Emotes, activities and OOC in "
-            + "(brackets) still work, and they come when summoned.",
+            + "Cannot use items, keys or remotes on anyone, or change any clothes, but others can swap their ears and tail. "
+            + "Emotes, activities and OOC in (brackets) still work, and they come when summoned.",
         rules: PET,
     },
     {
         id: "doll",
         name: "Doll",
-        tagline: "Silent and still",
-        description: "A toy that was put down. No talking, no OOC, no emotes, whispers or beeps, no touching anyone, "
-            + "and pose and face stay as they are. All that is left are activities on their own body: a wiggle, a "
-            + "whimper, a moan. Kept on the edge. Turns the game's safeword off.",
+        tagline: "A toy for the whole room",
+        description: "A toy that was put down, at the mercy of the whole room. Everyone who is not on their blacklist can use "
+            + "items on them and dress them up, down to body, ears and tail. They stay the way they were put: no talking, no "
+            + "OOC, no emotes, no touching anyone, pose and face frozen. All they can do is wiggle. They come when summoned, "
+            + "are kept on the edge, and can't change their friends or lovers. Whispers and beeps only go to whoever is in "
+            + "charge of them. Turns the game's safeword off.",
         rules: DOLL,
     },
     {
         id: "complete",
         name: "Complete Submission",
-        tagline: "Silent, blind and helpless",
-        description: "No mercy. Silent, deaf, blind and helpless, with every relationship sealed. They can't speak, move, "
-            + "touch anyone, play with themselves or leave. Only their owner can still be reached. Turns the game's safeword off.",
+        tagline: "Helpless, but wide awake",
+        description: "They can't do anything at all, not even wiggle, but they see and hear everything that happens to them, "
+            + "unless somebody blindfolds them. Who may use items on them stays as it is. Only whoever is in charge of them "
+            + "can whisper or beep to them and get an answer. Every relationship is sealed. Turns the game's safeword off.",
         rules: COMPLETE,
     },
     {
         id: "unheard",
         name: "Unheard",
-        tagline: "And nobody notices",
-        description: "Complete Submission, and nobody notices. Every attempt to talk, emote, use OOC or struggle stays "
-            + "between them and the rules, so no one comes to help. Only cheating, like resetting BCS, is told to the room. "
-            + "Turns the game's safeword off.",
-        rules: { ...COMPLETE, [UNHEARD]: {} },
+        tagline: "Nothing left but existing",
+        description: "They only exist. Everything from Complete Submission, and on top of it they are blind and deaf to the room: "
+            + "they don't know who is there or what is said, and only feel what is done to them. The one thing that gets "
+            + "through is a whisper or a beep from whoever is in charge of them. Nobody notices when they try to talk or "
+            + "struggle, only cheating, like resetting BCS, is told to the room. Turns the game's safeword off.",
+        rules: NOTHING,
     },
 ];
+
+/** Presets that got more rules in 0.3.0. Nobody who is in one of them gets those without a new yes. */
+const GREW = ["immersive", "owned", "pet", "doll", "complete", "unheard"];
+const GREW_IN = parseBCSVersion("0.3.0")!;
+
+/** Whether somebody's BCS still has the old presets (`version` is theirs). */
+export function hasOldPresets(version: string | null | undefined): boolean {
+    const theirs = parseBCSVersion(version ?? "");
+    return theirs !== null && BCSVersionCompare(theirs, GREW_IN) < 0;
+}
+
+/** Whether that BCS puts on an older version of this preset than the one here. */
+export function isBehind(preset: RulePreset | null, version: string | null | undefined): boolean {
+    return preset !== null && GREW.includes(preset.id) && hasOldPresets(version);
+}
+
+/** Whether a preset was put on before it got its new rules. Who put it on is written down since then. */
+export function presetIsOld(preset: RulePreset | null, presetBy: unknown): boolean {
+    return preset !== null && presetBy === undefined && GREW.includes(preset.id);
+}
 
 export const OWN_PRESET = "own";
 export const MAX_OWN_PRESETS = 20;
 const MAX_NAME = 40;
 const MAX_RULES = 150;
+
+const SAFEWORD = "settings.safeword";
+export const SAFEWORD_OFF = "It turns the game's safeword off.";
+/** The one thing somebody has to know about a preset nobody described. */
+const warning = (rules: PresetRules): string => (rules[SAFEWORD] && rules[SAFEWORD].value !== "Safeword allowed" ? SAFEWORD_OFF : "");
 
 const ruleCount = (rules: PresetRules): string => {
     const count = Object.keys(rules).length;
@@ -259,7 +341,10 @@ export function cleanPresetName(raw: unknown): string {
     return name || "My preset";
 }
 
-const sameRules = (a: PresetRules, b: PresetRules): boolean => Object.keys(a).length === Object.keys(b).length
+/** How a name counts when somebody whispers it. */
+export const plainName = (text: string): string => text.toLocaleLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+
+export const sameRules = (a: PresetRules, b: PresetRules): boolean => Object.keys(a).length === Object.keys(b).length
     && Object.entries(a).every(([id, settings]) => JSON.stringify(settings) === JSON.stringify(b[id]));
 
 /** Turns stored or received preset data into a usable preset; null when there is none or it is broken. */
@@ -287,7 +372,7 @@ export function resolvePreset(raw: unknown, knows: (ruleId: string) => boolean):
     }
     return Object.keys(rules).length === 0
         ? null
-        : { id: OWN_PRESET, name: cleanPresetName(data.name), tagline: ruleCount(rules), description: "", rules };
+        : { id: OWN_PRESET, name: cleanPresetName(data.name), tagline: ruleCount(rules), description: warning(rules), rules };
 }
 
 /**
@@ -324,5 +409,65 @@ export function snapshotPreset(
                 .map((setting) => [setting.name, current.settings[setting.name]])))) as Record<string, unknown>;
         }
     }
-    return { id: OWN_PRESET, name: cleanPresetName(name), tagline: ruleCount(rules), description: "", rules };
+    return { id: OWN_PRESET, name: cleanPresetName(name), tagline: ruleCount(rules), description: warning(rules), rules };
+}
+
+/** A preset the way it is given to somebody else. */
+export interface SharedPreset {
+    name: string;
+    rules: PresetRules;
+}
+
+/** What is set as it always is stays out: that keeps the code short enough for one chat message. */
+export function sharePreset(preset: RulePreset, definitions: readonly RuleDefinition[]): SharedPreset {
+    const rules: PresetRules = {};
+    for (const [id, settings] of Object.entries(preset.rules)) {
+        const own = definitions.find((d) => d.id === id)?.settings ?? [];
+        rules[id] = Object.fromEntries(Object.entries(settings).filter(([name, value]) => {
+            const setting = own.find((s) => s.name === name);
+            return setting !== undefined && setting.type !== "members" && JSON.stringify(value) !== JSON.stringify(setting.default);
+        }));
+    }
+    return { name: preset.name, rules };
+}
+
+/**
+ * Reads a preset somebody else shared, or null when it is none. Only what a preset may hold comes along:
+ * a list of people in it would let strangers past the rules of whoever wears it.
+ * `leftOut` counts the rules this BCS does not have, because the other one is newer.
+ */
+export function receivePreset(raw: unknown, definitions: readonly RuleDefinition[]): { preset: RulePreset; leftOut: number } | null {
+    const { name, rules: given } = (typeof raw === "object" && raw !== null ? raw : {}) as Partial<SharedPreset>;
+    if (typeof given !== "object" || given === null || Array.isArray(given)) {
+        return null;
+    }
+    const rules: PresetRules = {};
+    const ids = Object.keys(given).slice(0, MAX_RULES);
+    for (const id of ids) {
+        const definition = definitions.find((d) => d.id === id);
+        const settings: unknown = given[id];
+        if (definition && typeof settings === "object" && settings !== null) {
+            rules[id] = JSON.parse(JSON.stringify(Object.fromEntries((definition.settings ?? [])
+                .filter((setting) => setting.type !== "members")
+                .map((setting) => {
+                    const value = (settings as Record<string, unknown>)[setting.name];
+                    return [setting.name, Object.hasOwn(settings, setting.name) && settingFits(setting, value) ? value : setting.default];
+                })))) as Record<string, unknown>;
+        }
+    }
+    const count = Object.keys(rules).length;
+    return count === 0 ? null : {
+        preset: { id: OWN_PRESET, name: cleanPresetName(name), tagline: ruleCount(rules), description: warning(rules), rules },
+        leftOut: ids.length - count,
+    };
+}
+
+/** The same name, or the next free one like "Bunny (2)": nothing the player has is replaced, or looks like one of ours. */
+export function freePresetName(name: string, taken: readonly string[]): string {
+    const used = new Set([...RULE_PRESETS.flatMap((p) => [p.id, p.name]), ...taken].map(plainName));
+    let free = name;
+    for (let n = 2; used.has(plainName(free)); n++) {
+        free = `${name.slice(0, MAX_NAME - 5)} (${n})`;
+    }
+    return free;
 }

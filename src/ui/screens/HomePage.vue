@@ -13,6 +13,7 @@ import ModuleSettings from "@/ui/screens/ModuleSettings.vue";
 import Relationships from "@/ui/screens/Relationships.vue";
 import RolesView from "@/ui/screens/RolesView.vue";
 import RoomsView from "@/ui/screens/RoomsView.vue";
+import ReportPage from "@/ui/screens/ReportPage.vue";
 import Setup from "@/ui/screens/Setup.vue";
 import StrictView from "@/ui/screens/StrictView.vue";
 import EternalView from "@/ui/screens/EternalView.vue";
@@ -183,6 +184,7 @@ const GROUPS: { title: string; boxes: Box[] }[] = [
             { icon: "pet", label: "Pet", note: "Food, water and training", module: "pet" },
             { icon: "typing", label: "Typing indicator", note: "See who is typing", module: "typing" },
             { icon: "help", label: "Help", note: "Common questions", component: HelpPage },
+            { icon: "report", label: "Report a problem", note: "Something is broken", component: ReportPage },
             { icon: "about", label: "About", note: "What is new", component: AboutPage, state: () => ({ status: BCS_VERSION }) },
         ],
     },

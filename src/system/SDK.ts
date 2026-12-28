@@ -1,6 +1,7 @@
 import bcModSdk, { GetDotedPathType, ModSDKModAPI, PatchHook } from "bondage-club-mod-sdk";
 import { BCS_APP_NAME, BCS_REPO, BCS_SHORT_NAME, BCS_VERSION } from "@/system/Constants";
-import { debug } from "@/system/Console";
+import { debug, err } from "@/system/Console";
+import { guarded, noteProblem } from "@/system/Problems";
 
 interface HookedFunction {
     functionName: string;
@@ -18,6 +19,7 @@ export default class SDK {
     private readonly modAPI: ModSDKModAPI;
     private hooks: HookedFunction[] = [];
     private bcxListeners: (() => void)[] = [];
+    private readonly reported = new Set<string>();
 
     constructor() {
         this.modAPI = bcModSdk.registerMod({
@@ -48,7 +50,7 @@ export default class SDK {
         priority: number,
         hook: PatchHook<GetDotedPathType<typeof globalThis, TFunctionName>>,
     ): () => void {
-        const removeHook = this.modAPI.hookFunction(functionName, priority, hook);
+        const removeHook = this.modAPI.hookFunction(functionName, priority, guarded(functionName, hook, (...args) => this.broke(args)));
         const entry: HookedFunction = { functionName, priority, module, removeHook };
         this.hooks.push(entry);
 
@@ -56,6 +58,17 @@ export default class SDK {
             removeHook();
             this.hooks = this.hooks.filter((h) => h !== entry);
         };
+    }
+
+    /** Some hooks run with every picture: the same mistake is written down once, and then only counted. */
+    private broke([what, error]: unknown[]): void {
+        const key = `${String(what)}${String(error)}`;
+        if (this.reported.has(key)) {
+            noteProblem(what, error);
+        } else {
+            this.reported.add(key);
+            err(what, error);
+        }
     }
 
     /** Removes every hook owned by the given module slug. */
@@ -139,6 +152,15 @@ export default class SDK {
             return bcModSdk.getModsInfo().some((mod) => mod.name === name);
         } catch {
             return false;
+        }
+    }
+
+    /** The other add-ons that are running, with their versions. */
+    otherMods(): string[] {
+        try {
+            return bcModSdk.getModsInfo().filter((mod) => mod.name !== BCS_SHORT_NAME).map((mod) => `${mod.name} ${mod.version}`);
+        } catch {
+            return [];
         }
     }
 

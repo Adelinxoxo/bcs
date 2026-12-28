@@ -14,6 +14,7 @@ const CASES: [string, Record<string, unknown>, string, Record<string, unknown>][
     ["block_entering_rooms", { roomList: ["Home"] }, "rooms.entry", { allowedRooms: ["Home"] }],
     ["block_freeing_self", { allowEasyItemsToggle: true, blockSwappingToggle: false }, "items.freeingSelf", { allowEasy: true }],
     ["block_tying_others", { onlyMoreDominantsToggle: false }, "items.tyingOthers", { onlyDominants: false }],
+    ["speech_restrict_beep_receive", { whitelistedMemberNumbers: [7], autoreplyText: "", onlyWhenBound: false }, "social.receiveBeeps", { allowedMembers: [7], answer: false }],
     ["farewell_on_slow_leave", { greetingSentence: "Bye" }, "social.farewell", { farewell: "Bye" }],
     ["speech_mandatory_words", { mandatoryWords: ["miss"], affectWhispers: true }, "speech.mandatoryWords", { words: ["miss"], includeWhispers: true }],
     ["setting_item_permission", { value: "whitelist", restore: true }, "settings.itemPermission", { value: "Owner, Lovers and whitelist only", restore: true }],
@@ -38,7 +39,8 @@ test("settings of BCX rules come along", () => {
 test("what ours cannot do is pointed out", () => {
     const plan = scanBCXMigration(rules, undefined, api({
         block_freeing_self: { active: true, data: { customData: { allowEasyItemsToggle: false, blockSwappingToggle: true } } },
+        speech_restrict_whisper_receive: { active: true, data: { customData: { minimumPermittedRole: 5, autoreplyText: "No." } } },
         speech_ban_words: { active: true, requirements: { orLogic: true, room: { type: "public" } }, data: { customData: { bannedWords: ["no"] } } },
     }));
-    assert.deepEqual(plan.rules.map((r) => r.review), [true, true]);
+    assert.deepEqual(plan.rules.map((r) => r.review), [true, true, true]);
 });

@@ -48,3 +48,10 @@ export function jsonClone<T>(value: T): T {
     }
     return JSON.parse(JSON.stringify(value)) as T;
 }
+
+/**
+ * What the game runs when somebody else changed what a character wears: one
+ * item, or everything at once like from the wardrobe. Since R135 the last one
+ * is empty and its message goes to ChatRoomSyncCharacter.
+ */
+export const CHANGED_BY_OTHERS = ["ChatRoomSyncItem", "ChatRoomSyncCharacter", "ChatRoomSyncSingle"] as const;

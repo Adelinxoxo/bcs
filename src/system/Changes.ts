@@ -1,10 +1,25 @@
-/** What the About page tells about each version, newest first. Short: only what players notice (the full list is CHANGE-LOG.md). */
+/** What the About page tells about each version, newest first. The first five also go into the message about an update, which cuts them at 200 characters. Short: only what players notice (the full list is CHANGE-LOG.md). */
 export interface VersionNotes {
     version: string;
     changes: string[];
 }
 
 export const CHANGES: VersionNotes[] = [
+    {
+        version: "0.3.0",
+        changes: [
+            "Bet whole outfits: save what you or somebody else here is wearing, clothes and restraints, and put it on the table. The loser wears it until the bet is over, then gets their own clothes back",
+            "Whoever is in charge of you always gets through: your owner, whoever has your keys, and whoever put the preset on you, for as long as it is on. You can whisper and beep to them, and they to you",
+            "Immersive, Doll, Complete Submission and Unheard are stronger now, and each one feels different. If you are in one of them, nothing changes until it is put on again",
+            "Share your own presets as a code: under Rules, All about presets. Keep your outfits as a file, and load the ones you have in BCOM, BCX or WCE",
+            "Report a problem: BCS writes down for you what is needed to fix it, without any names. On Home, or type /bcs report",
+            "Doll: a toy for the whole room. Everyone who is not on your blacklist can use items on you and dress you up, down to ears and tail. All you can do is wiggle",
+            "Complete Submission: you can't do anything, but you see and hear all of it. Only whoever is in charge of you can whisper or beep to you",
+            "Unheard: you only exist. You don't know who is there or what is said, and only feel what is done to you. All that gets through is a whisper or a beep from whoever is in charge of you",
+            "Immersive: with a blindfold on or your eyes closed you see nothing at all, not even who is there, and no setting or cheat gets around it",
+            "New rules: receive whispers and beeps only from certain people, no admin powers, cut off from the room, and more",
+        ],
+    },
     {
         version: "0.2.2",
         changes: [

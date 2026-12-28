@@ -1,12 +1,22 @@
+import { outfitToCode, outfitsToFile } from "@/system/bets/OutfitFile";
+import { OutfitStore } from "@/system/bets/OutfitStore";
+import { pack, unpack } from "@/utils/Pack";
+import type { RestraintSet } from "@/system/bets/BetTypes";
 import assert from "node:assert/strict";
-import { readdirSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 import BetTable from "@/ui/screens/BetTable.vue";
+import BetsPage from "@/ui/screens/BetsPage.vue";
 import EternalView from "@/ui/screens/EternalView.vue";
+import RestraintSets from "@/ui/screens/RestraintSets.vue";
+import CursesList from "@/ui/screens/CursesList.vue";
 import RuleConfig from "@/ui/screens/RuleConfig.vue";
+import RulePresets from "@/ui/screens/RulePresets.vue";
+import RulesPage from "@/ui/screens/RulesPage.vue";
+import { CHANGES } from "@/system/Changes";
 import { settle, tick } from "./dom";
 import type { FakeNode } from "./dom";
-import { ME, OWNER, STRANGER, bets, core, eternal, g, modules, sent, strict } from "./world";
+import { ME, OWNER, STRANGER, authority, bets, core, eternal, g, modules, sent, strict } from "./world";
 import { getChatroomCharacter } from "@/utils/BCSCharacter";
 import { modalTyped } from "@/gui/Modal";
 import type { SetItem, Stake } from "@/system/bets/BetTypes";
@@ -253,14 +263,15 @@ for (const [side, who, place] of [["you", ME, 0], ["they", STRANGER, 1]] as cons
 
 test("a set can be saved from what is worn or picked, opened, and used in a bet", async () => {
     const page = await sitDown();
-    await press(page, "Save what I am wearing");
+    await choose(page, "What to save", "only the restraints");
+    await choose(page, "Whose", "myself");
+    await press(page, "Save");
     assert.deepEqual(bets.Sets.map((set) => set.items.map((item) => item.asset)), [["Rope"]]);
-    await press(page, "Pick items yourself");
+    await press(page, "Pick restraints yourself");
     await choose(page, "Body part", "Mouth");
     await press(page, "The Gag");
     await press(page, "Save this set");
     assert.equal(bets.Sets.length, 2);
-    await press(page, "Test1 item", 1);
     await type(page, "Find an item", "tape");
     await press(page, "The Tape");
     assert.equal(bets.Sets.some((set) => set.items.length === 2), true);
@@ -270,7 +281,188 @@ test("a set can be saved from what is worn or picked, opened, and used in a bet"
     assert.equal(onTable().kind, "set");
 });
 
+test("an outfit can be saved from somebody at the table and lost right away", async () => {
+    const page = await sitDown();
+    await press(page, "Add something");
+    await press(page, "Outfit");
+    assert.match(page.textContent, /no saved outfit yet/);
+    // The only other one in the room is chosen already
+    await press(page, "Save");
+    assert.deepEqual(bets.Sets.map((set) => [set.items.length, set.clothes!.map((piece) => piece.asset)]), [[0, ["Dress"]]]);
+    assert.match(page.textContent, /1 piece of clothing/);
+    await press(page, "Put it on the table");
+    const stake = onTable() as { kind: string; clothes?: { asset: string }[] };
+    assert.deepEqual([stake.kind, stake.clothes!.map((piece) => piece.asset)], ["set", ["Dress"]]);
+    assert.match(page.textContent, /the outfit "Test/);
+});
+
+test("outfits go into a file and come back, also from a backup of BCOM", async () => {
+    const wearing = (g.ChatRoomCharacter as Character[])[1]!.Appearance;
+    const doll = bets.saveWorn(wearing, "Doll", true);
+    assert.ok(typeof doll !== "string");
+    const file = outfitsToFile(bets.Sets);
+    assert.deepEqual(bets.addOutfits(file), { added: [], known: 1, broken: 0, noRoom: [] });
+    bets.changeSet(doll.id, null);
+    assert.equal(bets.Sets.length, 0);
+    assert.deepEqual(bets.addOutfits(file)!.added.map((set) => [set.name, set.clothes!.length]), [["Doll", 1]]);
+
+    const code = JSON.stringify([{ Group: "Cloth", Name: "Dress" }, { Group: "ItemArms", Name: "Rope" }]);
+    const backup = JSON.stringify({ version: "1", memberNumber: 5, data: { folders: ["Main"], settings: {}, outfits: [{ name: "Doll", folder: "Main", data: code }, { name: "Odd", data: "?" }] } });
+    const result = bets.addOutfits(backup)!;
+    assert.deepEqual([result.added.map((set) => [set.name, set.items.length]), result.broken], [[["Doll (2)", 1]], 1]);
+    // One outfit as a code goes both ways
+    assert.deepEqual(bets.addOutfits(outfitToCode(result.added[0]!)), { added: [], known: 1, broken: 0, noRoom: [] });
+    for (const wrong of ["", "hello", "{}", '{"bcs":"rules"}', '{"data":{"outfits":5}}']) {
+        assert.equal(bets.addOutfits(wrong), null, wrong);
+    }
+});
+
+test("only as many outfits as there is room for are added, and the rest is named", () => {
+    const wearing = (g.ChatRoomCharacter as Character[])[1]!.Appearance;
+    const one = bets.saveWorn(wearing, "x", true) as RestraintSet;
+    const many = Array.from({ length: 120 }, (_, i) => ({ ...one, name: `Outfit ${i}`, clothes: [{ ...one.clothes![0]!, color: `#${i}` as ItemColor }] }));
+    const result = bets.addOutfits(outfitsToFile(many))!;
+    assert.deepEqual([bets.Sets.length, result.added.length, result.noRoom.length], [100, 99, 21]);
+    assert.equal(result.noRoom[0], "Outfit 99");
+    for (const set of [...bets.Sets]) {
+        bets.changeSet(set.id, null);
+    }
+    // Nothing in it repeats, so it cannot be packed much smaller
+    let seed = 1;
+    const noise = (): string => Array.from({ length: 20_000 }, () => String.fromCharCode(97 + (seed = (seed * 48271) % 2147483647) % 26)).join("");
+    const big = many.slice(0, 20).map((set) => ({ ...set, clothes: [{ ...set.clothes[0]!, property: { Text: noise() } as ItemProperties }] }));
+    const some = bets.addOutfits(outfitsToFile(big))!;
+    assert.ok(some.added.length > 3 && some.noRoom.length > 0 && some.added.length + some.noRoom.length === 20, `${some.added.length}`);
+    assert.equal(bets.Sets.length, some.added.length);
+});
+
+test("outfits are packed small, with every letter kept", () => {
+    const text = JSON.stringify(Array.from({ length: 300 }, (_, i) => ({ name: `Püppchen ♥ 人形 👗 "${i}"`, asset: "LatexCatsuit", color: ["#161616", "Default"] })));
+    assert.equal(unpack(pack(text)), text);
+    assert.equal(unpack(pack("")), "");
+    assert.ok(pack(text).length < LZString.compressToBase64(text).length / 2, `${pack(text).length}`);
+    assert.match(pack(text), /^[A-Za-z0-9+/=]+$/);
+    // Damaged on the way: no outfits, but nothing breaks
+    const account = (g.Player as { ExtensionSettings: Record<string, string | null> }).ExtensionSettings;
+    const before = account.BCSOutfits;
+    for (const broken of ["", "?", "abcd", pack(text).slice(0, 200), pack("5"), pack("null")]) {
+        account.BCSOutfits = broken;
+        assert.deepEqual(new OutfitStore().sets, [], broken.slice(0, 10));
+    }
+    account.BCSOutfits = before ?? null;
+});
+
+test("outfits have a place of their own, move there once, and survive a lost connection", () => {
+    const wearing = (g.ChatRoomCharacter as Character[])[1]!.Appearance;
+    const account = (g.Player as { ExtensionSettings: Record<string, string | null> }).ExtensionSettings;
+    const copies: Record<string, string> = {};
+    const real = g.localStorage;
+    g.localStorage = { getItem: (key: string) => copies[key] ?? null, setItem: (key: string, text: string) => { copies[key] = text; }, removeItem: (key: string) => { delete copies[key]; } };
+    try {
+        // As 0.2.2 kept them
+        bets.Data.sets = [{ id: "old", name: "Ropes", items: [{ group: "ItemArms", asset: "Rope", name: "Rope", strict: false }] }];
+        bets.Load();
+        assert.deepEqual([bets.Sets.map((set) => set.name), bets.Data.sets], [["Ropes"], []]);
+        const before = account.BCSOutfits!;
+        bets.saveWorn(wearing, "Doll", true);
+        assert.notEqual(account.BCSOutfits, before);
+        // The last change never got to the server
+        account.BCSOutfits = before;
+        assert.deepEqual(new OutfitStore().sets.map((set) => set.name), ["Ropes", "Doll"]);
+        assert.notEqual(account.BCSOutfits, before, "and now it is sent after all");
+        // Everything is deleted here, and another computer still has its old copy
+        const old = { ...copies };
+        bets.forgetSets();
+        assert.deepEqual([Object.keys(copies), bets.Sets], [[], []]);
+        Object.assign(copies, old);
+        assert.deepEqual(new OutfitStore().sets, []);
+        bets.saveWorn(wearing, "New", true);
+        Object.assign(copies, old);
+        assert.deepEqual(new OutfitStore().sets.map((set) => set.name), ["New"]);
+    } finally {
+        g.localStorage = real;
+    }
+});
+
 test("the bet table can be used by somebody who clicks on everything", async () => {
     await sitDown();
     await useAll("BetTable", BetTable, {}, 400);
+});
+
+test("whoever sees nothing does not learn from the outfits or the bets who is there", async () => {
+    const player = g.Player as { GetBlindLevel(): number; GameplaySettings: Record<string, unknown> };
+    const [sees, settings, inRoom] = [player.GetBlindLevel, player.GameplaySettings, g.ServerPlayerIsInChatRoom];
+    g.ServerPlayerIsInChatRoom = () => true;
+    const names = (): string => {
+        const { page, close } = open(BetsPage, {});
+        const text = page.textContent;
+        close();
+        return text;
+    };
+    try {
+        assert.match(names(), /Stranger/);
+        const { page, close } = open(BetsPage, {});
+        const whose = page.all().find((node) => node.props["aria-label"] === "Whose" || node.props["ariaLabel"] === "Whose")!;
+        const chosen = (): string | undefined => whose.options[whose.selectedIndex]?.textContent;
+        assert.equal(chosen(), "Stranger");
+        player.GetBlindLevel = () => 3;
+        player.GameplaySettings = { ...settings, BlindDisableExamine: true };
+        assert.doesNotMatch(names(), /Stranger/);
+        core.Events.emit("roomMembersChanged", undefined);
+        await settle();
+        assert.equal(chosen(), "myself");
+        close();
+    } finally {
+        player.GetBlindLevel = sees;
+        player.GameplaySettings = settings;
+        g.ServerPlayerIsInChatRoom = inRoom;
+    }
+});
+
+test("a search never hides outfits once its field is gone", async () => {
+    const item = (n: number): SetItem => ({ group: "ItemArms", asset: "Rope", name: `Rope ${n}`, strict: false }) as SetItem;
+    const ids = Array.from({ length: 9 }, (_, n) => (bets.saveSet(`Set ${n}`, [item(n)]) as RestraintSet).id);
+    const { page, close } = open(RestraintSets, {});
+    const field = page.all().find((node) => node.props["aria-label"] === "Find an outfit" || node.props["ariaLabel"] === "Find an outfit")!;
+    field.value = "Set 1";
+    field.listeners["input"]!.forEach((listen) => listen({ target: field }));
+    await settle();
+    assert.doesNotMatch(page.textContent, /Set 2/);
+    bets.changeSet(ids[8]!, null);
+    await settle();
+    assert.match(page.textContent, /Set 2/);
+    close();
+});
+
+test("the message about an update shows five whole lines", () => {
+    for (const line of CHANGES[0]!.changes.slice(0, 5)) {
+        assert.ok(line.length <= 200, `${line.length}: ${line}`);
+    }
+    assert.equal(CHANGES[0]!.version, (JSON.parse(readFileSync("package.json", "utf8")) as { version: string }).version);
+});
+
+test("with the Dominant setup nothing can be clicked that would not do anything, and it says why", () => {
+    const main = core.ModuleManager.getModule("core") as unknown as { getPreset(): string };
+    const real = main.getPreset;
+    const player = g.Player as { Ownership: unknown };
+    const owner = player.Ownership;
+    player.Ownership = null;
+    authority.setSetting("curses.edit.self", true);
+    authority.setSetting("rules.edit.self", true);
+    const clickable = (page: FakeNode, text: string): boolean => page.all()
+        .some((node) => node.tag === "button" && node.textContent.startsWith(text) && node.props["disabled"] !== true && node.props["disabled"] !== "");
+    try {
+        for (const dominant of [false, true]) {
+            main.getPreset = () => (dominant ? "Dominant" : "Switch");
+            for (const [component, button] of [[RulesPage, "DollA toy"], [RulePresets, "Use"], [CursesList, "Curse a body part"]] as const) {
+                const { page, close } = open(component, {});
+                assert.equal(clickable(page, button), !dominant, `${button} ${dominant}`);
+                assert.equal(page.textContent.includes("because your setup is Dominant"), dominant, button);
+                close();
+            }
+        }
+    } finally {
+        main.getPreset = real;
+        player.Ownership = owner;
+    }
 });

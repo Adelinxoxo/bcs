@@ -63,6 +63,22 @@ export interface StringListSetting extends SettingBase {
 
 export type AnySetting = CheckboxSetting | OptionSetting | TextSetting | MembersSetting | StringListSetting;
 
+/** Whether a value may be stored for the setting: it can come from somebody else, or from a code. */
+export function settingFits(setting: AnySetting, value: unknown): boolean {
+    switch (setting.type) {
+        case "checkbox": return typeof value === "boolean";
+        case "option": return typeof value === "string" && setting.options.includes(value);
+        case "text": return typeof value === "string" && value.length <= (setting.maxChars ?? 256);
+        // Lists were one string with commas once: older versions (and old saves) still hold and send that
+        case "members": return Array.isArray(value)
+            ? value.length <= 100 && value.every((m) => typeof m === "number" && Number.isInteger(m) && m >= 0)
+            : typeof value === "string" && value.length <= 500;
+        case "stringList": return Array.isArray(value)
+            ? value.length <= (setting.maxEntries ?? 50) && value.every((s) => typeof s === "string" && s.length <= (setting.maxChars ?? 200))
+            : typeof value === "string" && value.length <= 1000;
+    }
+}
+
 /** Extracts `{ name: default }` records for merging into module defaults. */
 export function settingDefaults(settings: AnySetting[]): Record<string, unknown> {
     // Array defaults are copied so stored values never share the declaration's array

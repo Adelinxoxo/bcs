@@ -57,7 +57,9 @@ buildTailwind();
 // The MIT license of BC+ asks that its notice travels with every copy, so it
 // goes into the add-on file itself, not only into the repository
 const legalBanner = "/*! BCS (Bondage Club Submission) by Adelin, based on BC+ by Seles84.\n\n"
-    + `${readFileSync(new URL("./LICENSE", import.meta.url), "utf8").replace(/\r/g, "").trim()}\n*/`;
+    + `${readFileSync(new URL("./LICENSE", import.meta.url), "utf8").replace(/\r/g, "").trim()}\n\n`
+    // fflate asks for the same and has no notice in its code
+    + `Includes fflate under the same license. ${/^Copyright.*$/m.exec(readFileSync(new URL("./node_modules/fflate/LICENSE", import.meta.url), "utf8"))[0].trim()}\n*/`;
 
 /** @type {esbuild.BuildOptions} */
 const options = {

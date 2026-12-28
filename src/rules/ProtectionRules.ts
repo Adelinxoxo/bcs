@@ -173,9 +173,10 @@ const PROTECT_ROLE_OPTIONS = RoleNames.slice(0, 6) as string[]; // BC Owner .. F
 export const PreventBlacklisting: RuleDefinition = {
     id: "protect.blacklist",
     name: "Prevent blacklisting",
-    description: "The player cannot put people with this role, or a higher one, on their blacklist or "
-        + "ghostlist.",
+    description: "The player cannot put whoever is in charge of them, or people with this role or a higher one, on their "
+        + "blacklist or ghostlist.",
     category: "Protection",
+    inCharge: "Can't be put on these lists",
     bcxEquivalent: "block_blacklisting",
     announceAttempt: "{Name} tried to blacklist someone a rule protects.",
     settings: [{
@@ -193,8 +194,8 @@ export const PreventBlacklisting: RuleDefinition = {
                 && adding
                 && (list === Player.BlackList || list === Player.GhostList)
                 && typeof memberNumber === "number"
-                && protectedRole !== null
-                && ctx.highestRoleOf(memberNumber) <= protectedRole) {
+                && (ctx.isInCharge(memberNumber)
+                    || (protectedRole !== null && ctx.highestRoleOf(memberNumber) <= protectedRole))) {
                 ctx.triggerAttempt(memberNumber);
                 ctx.notify("A rule protects this person from being blacklisted.");
                 return;
@@ -207,8 +208,10 @@ export const PreventBlacklisting: RuleDefinition = {
 export const PreventWhitelisting: RuleDefinition = {
     id: "protect.whitelist",
     name: "Prevent whitelisting",
-    description: "The player can only put people with this role, or a higher one, on their whitelist.",
+    description: "The player can only put whoever is in charge of them, and people with this role or a higher one, on "
+        + "their whitelist.",
     category: "Protection",
+    inCharge: "Can still be put on the whitelist",
     bcxEquivalent: "block_whitelisting",
     announceAttempt: "{Name} tried to whitelist someone a rule does not allow.",
     settings: [{
@@ -227,6 +230,7 @@ export const PreventWhitelisting: RuleDefinition = {
                 && list === Player.WhiteList
                 && typeof memberNumber === "number"
                 && minRole !== null
+                && !ctx.isInCharge(memberNumber)
                 && ctx.highestRoleOf(memberNumber) > minRole) {
                 ctx.triggerAttempt(memberNumber);
                 ctx.notify("A rule does not allow whitelisting this person.");

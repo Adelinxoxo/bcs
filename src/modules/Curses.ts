@@ -11,7 +11,7 @@ import {
     BCSMessageContent, BCSNotifyPlayer, MemberNumberToName, nameOf, NotifyRefused, SendAction, SendBCSMessage, TellPlayer,
 } from "@/utils/Messaging";
 import { decodeExport, encodeExport } from "@/utils/ExportImport";
-import { jsonClone } from "@/utils/BCUtils";
+import { CHANGED_BY_OTHERS, jsonClone } from "@/utils/BCUtils";
 import { conditionsExpired, conditionsMet, sanitizeConditions } from "@/system/conditions/Conditions";
 import type Rules from "@/modules/Rules";
 import type Roles from "@/modules/Roles";
@@ -367,7 +367,7 @@ export default class Curses extends ModuleInstance {
     }
 
     override Load(): void {
-        for (const name of ["ChatRoomSyncItem", "ChatRoomSyncSingle"] as const) {
+        for (const name of CHANGED_BY_OTHERS) {
             this.addHook(name, 0, (args, next) => {
                 const data = args[0] as { Source?: number; SourceMemberNumber?: number } | undefined;
                 const from = data?.Source ?? data?.SourceMemberNumber;

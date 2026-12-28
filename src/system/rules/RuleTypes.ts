@@ -70,8 +70,9 @@ export interface RuleContext {
     /** Says something with the reason behind it, once until the next login: for rules that change things without stopping anything. */
     explainOnce(message: string): void;
 
-    /** Whether the member is the player's BC Owner - rules never cut the player off from them. */
-    isOwner(memberNumber: number): boolean;
+    /** The people in charge of the player: rules never cut them off from these. */
+    inCharge(): number[];
+    isInCharge(memberNumber: number | null | undefined): boolean;
 
     /** The highest BCS role the member holds toward the player. */
     highestRoleOf(memberNumber: number): Role;
@@ -107,10 +108,45 @@ export interface RuleDefinition {
     announceAttempt?: string;
     /** Room announcement when a violation happens (rule not enforced); falls back to announceAttempt. */
     announceViolation?: string;
+    /** What this rule never does to whoever is in charge of the player, for the page of the rule. */
+    inCharge?: string;
     /** Works by itself, so nobody can break it: there is nothing to enforce, log or announce. */
     unbreakable?: true;
     /** Called when the rule becomes active - install hooks via the context */
     load(ctx: RuleContext): void;
+}
+
+/** Somebody in charge of the player: their owner, whoever has their keys, or whoever put the preset on them that this rule belongs to. */
+export interface InCharge {
+    member: number;
+    name?: string;
+    as: "owner" | "keys" | "preset";
+}
+
+type Person = Pick<InCharge, "member" | "name">;
+
+/** Everybody once, the strongest reason first. */
+export function inChargeOf(owner: Person | null | undefined, keys: Person | null | undefined, giver: Partial<Person> | null | undefined): InCharge[] {
+    const people: InCharge[] = [];
+    for (const [as, who] of [["owner", owner], ["keys", keys], ["preset", giver]] as const) {
+        if (typeof who?.member === "number" && !people.some(({ member }) => member === who.member)) {
+            people.push({ member: who.member, name: typeof who.name === "string" ? who.name : undefined, as });
+        }
+    }
+    return people;
+}
+
+const AS: Record<InCharge["as"], (you: boolean) => string> = {
+    owner: (you) => `${you ? "your" : "their"} owner`,
+    keys: (you) => `has ${you ? "your" : "their"} keys`,
+    preset: () => "put the preset on",
+};
+
+/** "Lily (your owner) and Mia (put the preset on)"; empty when nobody is in charge. */
+export function describeInCharge(people: readonly InCharge[], you: boolean): string {
+    const names = people.map(({ member, name, as }) =>
+        (member === Player.MemberNumber ? `You (${AS[as](false)})` : `${name || `#${member}`} (${AS[as](you)})`));
+    return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
 
 /** What the rule does, said about somebody. */

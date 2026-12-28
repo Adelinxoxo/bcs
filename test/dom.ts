@@ -6,6 +6,10 @@ import type { App, Component } from "vue";
 type Handler = (event: unknown) => void;
 
 export class FakeNode {
+    /** Nothing can be seen here, so there is nothing to draw on either */
+    getContext(): object {
+        return { clearRect: () => {}, drawImage: () => {} };
+    }
     [key: string]: unknown;
     children: FakeNode[] = [];
     parent: FakeNode | null = null;

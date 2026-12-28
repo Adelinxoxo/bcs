@@ -3,6 +3,7 @@ import { BCS_KEY } from "@/ui/nav";
 import { getChatroomCharacter } from "@/utils/BCSCharacter";
 import type { BCSCharacter } from "@/utils/BCSCharacter";
 import type { BCS } from "@/index";
+import type Rules from "@/modules/Rules";
 
 /**
  * A coarse reactive clock for armed-confirm buttons and countdowns -
@@ -37,6 +38,12 @@ export function bcsCharacter(member: number | undefined): BCSCharacter | null {
  * bump after local mutations. Read `version.value` inside a computed and it
  * re-evaluates whenever the underlying data may have changed.
  */
+/** Whether nothing can be put on somebody: the Dominant setup, and no owner in control. No `member` is the player. */
+export function isDominant(core: BCS, member?: number): boolean {
+    return member === undefined ? core.ModuleManager.getModule<Rules>("rules")?.Preset === "Dominant"
+        : bcsCharacter(member)?.BCSData?.["bets"]?.["dominant"] === true;
+}
+
 export function useBcsVersion(): { version: ReturnType<typeof ref<number>>; touch: () => void; core: BCS } {
     const core = inject(BCS_KEY)!;
     const version = ref(0);

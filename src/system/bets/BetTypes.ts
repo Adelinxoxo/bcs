@@ -1,6 +1,8 @@
 import { DAY, HOUR, MINUTE } from "@/utils/Duration";
 import { RULE_DEFINITIONS } from "@/rules/index";
 import { listed } from "@/system/bets/Cover";
+import { isClothing } from "@/system/bets/Outfit";
+import type { ClothItem } from "@/system/bets/Outfit";
 import { stripLockState } from "@/system/curses/CurseTypes";
 import type { CurseItemSpec } from "@/system/curses/CurseTypes";
 import type { PresetRules } from "@/system/rules/RulePresets";
@@ -24,11 +26,13 @@ export interface SetItem extends CurseItemSpec {
     once?: boolean;
 }
 
-/** Restraints saved to bet with. */
+/** Restraints saved to bet with, or a complete outfit. */
 export interface RestraintSet {
     id: string;
     name: string;
     items: SetItem[];
+    /** With these it is an outfit: they replace everything the loser has on */
+    clothes?: ClothItem[];
     /** The cursed piece: it goes on alone, and then brings all the others along */
     cursed?: AssetGroupItemName;
 }
@@ -45,7 +49,7 @@ export type Stake = StakeBase & (
     /** Rules that go on; `rules` says which, with settings */
     | { kind: "rules"; name: string; rules: PresetRules; minutes: number }
     /** Restraints that go on and come back when taken off */
-    | { kind: "set"; name: string; items: SetItem[]; cursed?: AssetGroupItemName; hidden: boolean; minutes: number }
+    | { kind: "set"; name: string; items: SetItem[]; clothes?: ClothItem[]; cursed?: AssetGroupItemName; hidden: boolean; minutes: number }
     /**
      * Playing for the time that is left on them. Lost: `minutes` more on everything
      * with a timer, 0 = twice what is left. Won: `off` less, 0 = half of it.
@@ -76,9 +80,13 @@ export const LENGTHS: readonly { minutes: number; label: string }[] = [
 ];
 export const LONGEST = 30 * DAY;
 export const MAX_STAKES = 12;
-const MAX_ITEMS = 30;
+const MAX_ITEMS = 60;
+const MAX_CLOTHES = 100;
 /** One set travels in one hidden chat message, together with everything else on the table. */
 const MAX_SET_SIZE = 40_000;
+/** The game's server hangs up on whoever sends more than 180,000 bytes at once. */
+const MAX_TABLE_SIZE = 120_000;
+export const tooMuch = (table: unknown): boolean => new TextEncoder().encode(JSON.stringify(table)).length > MAX_TABLE_SIZE;
 
 /** "90 minutes", "2 hours": exact, unlike the rounded duration(). */
 export function lengthText(minutes: number): string {
@@ -115,6 +123,14 @@ export function timeWon(stake: Stake & { kind: "time" }): string {
     return stake.off === 0 ? "half the time off everything with a timer" : `${lengthText(stake.off)} off everything with a timer`;
 }
 
+export const piecesText = (count: number): string => `${count} piece${count === 1 ? "" : "s"} of clothing`;
+/** What is in an outfit: "8 pieces of clothing and 2 restraints: Rope and Gag". */
+function outfitText(stake: Stake & { kind: "set" }): string {
+    const { items, clothes = [] } = stake;
+    const restraints = `${items.length} restraint${items.length === 1 ? "" : "s"}: ${listed(items.map((item) => item.name))}`;
+    return items.length === 0 ? piecesText(clothes.length) : `${piecesText(clothes.length)} and ${restraints}`;
+}
+
 /** What a stake is called that was put together at the table; sets and presets have a name of their own. */
 export const pickedName = (names: readonly string[]): string => (names.length === 1 ? names[0]!.slice(0, 60) : `${names[0]!.slice(0, 40)} and more`);
 const pickedByHand = (name: string, names: readonly string[]): boolean => names.length > 0 && name === pickedName(names);
@@ -139,15 +155,18 @@ export function stakeText(stake: Stake, open: boolean, own = false, lost = false
         }
         case "set": {
             // An LSCG curse has no time: it is paid the moment it is on
-            const once = stake.items.every((item) => item.once);
+            const once = !stake.clothes && stake.items.every((item) => item.once);
             if (stake.hidden && !open) {
-                return once ? "a mystery item" : `a mystery item, ${howLong(stake.minutes)}`;
+                return once ? "a mystery item" : `a mystery ${stake.clothes ? "outfit" : "item"}, ${howLong(stake.minutes)}`;
             }
             if (once) {
                 return `${stake.items.map((item) => `"${item.name}"`).join(" and ")}, with an LSCG curse on it`;
             }
             const names = stake.items.map((item) => item.name);
             const cursed = stake.items.find((item) => item.group === stake.cursed);
+            if (stake.clothes) {
+                return `${cursed ? `the cursed "${cursed.name}", which brings the whole outfit "${stake.name}" along` : `the outfit "${stake.name}"`} (${outfitText(stake)}), ${howLong(stake.minutes)}`;
+            }
             const others = stake.items.length - 1;
             const what = !cursed ? (pickedByHand(stake.name, names) ? quoted(names) : `the set "${stake.name}" (${listed(names)})`)
                 : `the cursed "${cursed.name}"${others > 0 ? `, which brings ${others} more item${others === 1 ? "" : "s"} along` : ""}`;
@@ -171,17 +190,26 @@ function cleanMinutes(raw: unknown, open: boolean): number | null {
     return Number.isInteger(raw) && (raw as number) >= (open ? 0 : 1) && (raw as number) * MINUTE <= LONGEST ? raw as number : null;
 }
 
+/** Only an owner, a lover or the family puts these on, and nobody else could take them off again. */
+export const isPersonal = (asset: Asset): boolean => asset.OwnerOnly || asset.LoverOnly || asset.FamilyOnly;
+
 /** Restraints that exist in this game, without locks; null when nothing usable is left. */
-export function cleanItems(raw: unknown): SetItem[] | null {
-    if (!Array.isArray(raw) || raw.length > MAX_ITEMS || JSON.stringify(raw).length > MAX_SET_SIZE) {
+export const cleanItems = (raw: unknown): SetItem[] | null =>
+    cleanPieces<SetItem>(raw, MAX_ITEMS, (asset) => asset.Group.Category === "Item" && !isPersonal(asset));
+
+/** The same for clothes. */
+export const cleanClothes = (raw: unknown): ClothItem[] | null => cleanPieces<ClothItem>(raw, MAX_CLOTHES, (asset) => isClothing(asset.Group));
+
+function cleanPieces<T extends SetItem | ClothItem>(raw: unknown, max: number, fits: (asset: Asset) => boolean): T[] | null {
+    if (!Array.isArray(raw) || raw.length > max || JSON.stringify(raw).length > MAX_SET_SIZE) {
         return null;
     }
-    const items: SetItem[] = [];
+    const items: T[] = [];
     for (const entry of raw as (Partial<SetItem> | null)[]) {
         const asset = entry && isText(entry.group, 40) && isText(entry.asset, 100)
             ? AssetGet("Female3DCG", entry.group, entry.asset as AssetName) : null;
         // A padlock worn as an item is never valid: the game would correct it again and again, forever
-        if (!asset || asset.IsLock || asset.Group.Category !== "Item" || items.some((item) => item.group === entry!.group)) {
+        if (!asset || asset.IsLock || !fits(asset) || items.some((item) => item.group === entry!.group)) {
             continue;
         }
         const { color, difficulty, property, craft } = entry!;
@@ -195,7 +223,7 @@ export function cleanItems(raw: unknown): SetItem[] | null {
             property: stripLockState(property),
             craft: typeof craft === "object" && craft !== null ? craft : undefined,
             once: entry!.once === true && typeof craft === "object" && craft !== null ? true : undefined,
-        }));
+        }) as unknown as T);
     }
     return items.length > 0 ? items : null;
 }
@@ -226,12 +254,13 @@ export function cleanStake(raw: unknown, players: readonly number[]): Stake | nu
             return rules && minutes !== null && isText(value.name, 60) ? { ...base, kind: "rules", name: value.name, rules, minutes } : null;
         }
         case "set": {
-            const items = cleanItems(value.items);
-            if (!items || minutes === null || !isText(value.name, 60)) {
+            const items = cleanItems(value.items) ?? [];
+            const clothes = cleanClothes(value.clothes);
+            if ((items.length === 0 && !clothes) || minutes === null || !isText(value.name, 60)) {
                 return null;
             }
             const cursed = items.find((item) => item.group === value.cursed)?.group;
-            return { ...base, kind: "set", name: value.name, items, ...(cursed ? { cursed } : {}), hidden: value.hidden === true, minutes };
+            return { ...base, kind: "set", name: value.name, items, ...(clothes ? { clothes } : {}), ...(cursed ? { cursed } : {}), hidden: value.hidden === true, minutes };
         }
         case "time": {
             const off = cleanMinutes(value.off, true);

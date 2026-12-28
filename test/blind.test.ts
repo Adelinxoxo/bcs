@@ -27,10 +27,10 @@ function adjacent(): boolean {
 }
 const value = (id: string): unknown => rules.peekRuleState(id).settings.value;
 
-test("the harshest presets blind completely, the milder ones as before", () => {
-    for (const [id, wanted] of [["complete", "Total"], ["unheard", "Total"], ["immersive", "Heavy"]] as const) {
+test("in every preset with a blindfold in mind, blind means seeing nothing at all", () => {
+    for (const id of ["immersive", "doll", "complete", "unheard"]) {
         command(OWNER, "applyPreset", "", { id });
-        assert.equal(value(SENS), wanted, id);
+        assert.equal(value(SENS), "Total", id);
     }
 });
 

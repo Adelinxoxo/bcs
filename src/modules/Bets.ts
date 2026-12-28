@@ -9,14 +9,22 @@ import {
 import { getChatroomCharacter } from "@/utils/BCSCharacter";
 import { RemoteRuleAccess } from "@/system/rules/RuleAccess";
 import type { BCSCharacter } from "@/utils/BCSCharacter";
-import { InfoBeep, jsonClone } from "@/utils/BCUtils";
+import { CHANGED_BY_OTHERS, InfoBeep, jsonClone } from "@/utils/BCUtils";
 import { modalAsk } from "@/gui/Modal";
 import { hex, sha256 } from "@/utils/Crypto";
 import { DAY, MINUTE, duration } from "@/utils/Duration";
+import { peopleInSight } from "@/utils/MemberSelect";
 import { placeName } from "@/utils/Places";
+import { BCSVersionCompare, parseBCSVersion } from "@/utils/Version";
 import { curseSleeps, hasOwnCurse, looksCursed } from "@/system/bets/Lscg";
-import { LONGEST, MAX_STAKES, cleanItems, cleanStake, countedRules, howLong, stakeText, timeText, timeWon, toss } from "@/system/bets/BetTypes";
+import {
+    LONGEST, MAX_STAKES, cleanClothes, cleanItems, cleanStake, countedRules, howLong, isPersonal, stakeText, timeText, timeWon, tooMuch, toss,
+} from "@/system/bets/BetTypes";
 import type { Game, Outcome, RestraintSet, SetItem, Stake } from "@/system/bets/BetTypes";
+import { clothesAmong, clothingPlaces, keptOff } from "@/system/bets/Outfit";
+import type { ClothItem, PutAway } from "@/system/bets/Outfit";
+import { outfitsFromFile } from "@/system/bets/OutfitFile";
+import { OutfitStore } from "@/system/bets/OutfitStore";
 import { coverOf, coverOfPick, hiddenUnder, isCovered, listed } from "@/system/bets/Cover";
 import { captureItemSpec, wearSpec } from "@/system/curses/CurseTypes";
 import { clubTime } from "@/modules/Strict";
@@ -49,7 +57,9 @@ export const OWN_WAY_OUT = 7 * DAY;
 const RESTORE_COOLDOWN = 4000;
 const RESTORES_IN_A_ROW = 5;
 const REST = 60_000;
-export const MAX_SETS = 20;
+export const MAX_SETS = 100;
+/** Screens where the player tries things on; what the room sees changes when they are done. */
+const DRESSING: readonly string[] = ["Appearance", "Wardrobe"];
 
 /** How a rule was before the bet. */
 export interface RuleBefore {
@@ -69,6 +79,8 @@ export interface Debt {
     until: number | null;
     rules: Record<string, RuleBefore>;
     items: SetItem[];
+    /** A whole outfit was lost: until this is over the player wears exactly these clothes. None = naked */
+    clothes?: ClothItem[];
     cursed?: AssetGroupItemName;
     /** The cursed piece has brought the others along */
     sprung?: boolean;
@@ -107,7 +119,7 @@ export interface Table {
     rev: number;
 }
 
-export type TableEdit = { add: unknown } | { remove: string } | { game: Game } | { aloud: boolean } | { again: true };
+export type TableEdit = { add: unknown } | { remove: string } | { drop: string; places: unknown } | { game: Game } | { aloud: boolean } | { again: true };
 
 interface Agreement {
     /** What was agreed on */
@@ -119,7 +131,9 @@ interface Agreement {
 export type Phase = "asking" | "open" | "rolling" | "done";
 
 /** Whether this is the lost item itself, and not something of the player's own of the same kind. */
-const isPiece = (worn: Item, piece: SetItem): boolean => worn.Asset.Name === piece.asset && (worn.Craft?.Name ?? "") === (piece.craft?.Name ?? "");
+const isPiece = (worn: Item, piece: SetItem | ClothItem): boolean => worn.Asset.Name === piece.asset && (worn.Craft?.Name ?? "") === (piece.craft?.Name ?? "");
+/** Whether anything of it is still to be paid. */
+const stillOwed = (debt: Debt): boolean => debt.items.length > 0 || debt.clothes !== undefined || Object.keys(debt.rules).length > 0;
 const randomText = (): string => hex(crypto.getRandomValues(new Uint8Array(16)));
 const newId = (): string => randomText().slice(0, 12);
 
@@ -138,7 +152,7 @@ export default class Bets extends ModuleInstance {
         Name: "Bets",
         Version: BCS_VERSION,
         Author: BCS_AUTHOR,
-        Description: "Bet rules, restraints, time or your freedom",
+        Description: "Bet rules, restraints, outfits, time or your freedom",
         Active: true,
         HoverText: "",
         // The saved sets are nobody's business; DataSync shares publicBets() instead
@@ -155,7 +169,7 @@ export default class Bets extends ModuleInstance {
     }
 
     override get Defaults(): Record<string, unknown> {
-        return { debts: [], sets: [], ask: true };
+        return { debts: [], ask: true, putAway: null };
     }
 
     override get HasGUI(): boolean {
@@ -276,9 +290,7 @@ export default class Bets extends ModuleInstance {
 
     /** People here the player can ask for a bet. */
     candidates(): BCSCharacter[] {
-        return ChatRoomCharacter
-            .map((c) => (typeof c.MemberNumber === "number" && c.MemberNumber !== this.me ? getChatroomCharacter(c.MemberNumber) : null))
-            .filter((c): c is BCSCharacter => c !== null && c.BCSData?.["bets"] !== undefined);
+        return peopleInSight().filter((c) => !c.isPlayer() && c.BCSData?.["bets"] !== undefined);
     }
 
     /** Asks somebody to the table. */
@@ -365,7 +377,7 @@ export default class Bets extends ModuleInstance {
         if ("add" in edit && !this.hosting) {
             // Told right here: otherwise it would go off the table again without a word
             const stake = cleanStake({ ...edit.add as object, id: newId(), by: this.me }, this.Table.seats.map((seat) => seat.member));
-            const no = stake && this.stakeRefusal(stake);
+            const no = !stake ? null : tooMuch([...this.Table.stakes, stake]) ? "all of that together is too big for the game" : this.stakeRefusal(stake);
             if (no) {
                 this.Note = `Not possible: ${no}.`;
                 this.changed();
@@ -402,7 +414,23 @@ export default class Bets extends ModuleInstance {
             if (no !== null) {
                 return refuse(`Not possible: ${no}.`);
             }
+            if (tooMuch([...table.stakes, stake])) {
+                return refuse("Not possible: all of that together is too big for the game.");
+            }
             table.stakes.push(stake);
+            const unknown = this.unknownIn(edit.add, stake);
+            if (unknown.length > 0) {
+                refuse(this.leftOut(unknown));
+            }
+        } else if ("drop" in edit) {
+            // The other game does not have these pieces, a clothing add-on for example
+            table.stakes = table.stakes.flatMap((stake) => {
+                if (stake.id !== edit.drop || stake.kind !== "set" || !Array.isArray(edit.places)) {
+                    return [stake];
+                }
+                const stays = (piece: { group: string }): boolean => !(edit.places as unknown[]).includes(piece.group);
+                return cleanStake({ ...stake, items: stake.items.filter(stays), clothes: stake.clothes?.filter(stays) }, table.seats.map((seat) => seat.member)) ?? [];
+            });
         } else if ("remove" in edit) {
             table.stakes = table.stakes.filter((stake) => stake.id !== edit.remove);
         } else if ("game" in edit) {
@@ -416,6 +444,22 @@ export default class Bets extends ModuleInstance {
         table.rev++;
         this.newList(by !== this.me);
         this.send("table", { table });
+    }
+
+    /** Pieces of a set that this game does not know. */
+    private unknownIn(raw: unknown, known: Stake): { group: string; name: string }[] {
+        const sent = raw as { items?: unknown; clothes?: unknown } | null;
+        if (known.kind !== "set" || typeof sent !== "object" || sent === null) {
+            return [];
+        }
+        const there = new Set<string>([...known.items, ...known.clothes ?? []].map((piece) => piece.group));
+        return [sent.items, sent.clothes].flatMap((list) => (Array.isArray(list) ? list as ({ group?: unknown; name?: unknown } | null)[] : []))
+            .flatMap((piece) => (typeof piece?.group === "string" && !there.has(piece.group)
+                ? [{ group: piece.group.slice(0, 100), name: String(piece.name ?? piece.group).slice(0, 60) }] : []));
+    }
+
+    private leftOut(pieces: readonly { name: string }[]): string {
+        return `Left out, because ${this.myName}'s game does not have it: ${listed(pieces.map((piece) => piece.name))}.`.slice(0, 200);
     }
 
     /** The list is another one now, so whatever was agreed no longer counts. */
@@ -442,7 +486,13 @@ export default class Bets extends ModuleInstance {
         const refused = new Map<string, string>();
         table.stakes = value.stakes.slice(0, MAX_STAKES).flatMap((raw: unknown) => {
             const stake = cleanStake(raw, members);
-            if (JSON.stringify(stake) !== JSON.stringify(raw)) {
+            // Only outfits: they came with this, so whoever sends one can leave pieces out of it again
+            const unknown = stake?.kind === "set" && stake.clothes ? this.unknownIn(raw, stake) : [];
+            if (stake && unknown.length > 0) {
+                this.send("edit", { edit: { drop: stake.id, places: unknown.map((piece) => piece.group) } });
+                this.Note = this.leftOut(unknown);
+                this.send("note", { text: this.Note });
+            } else if (JSON.stringify(stake) !== JSON.stringify(raw)) {
                 // Items or rules only the other game knows: they could never agree to the same thing
                 refused.set(String((raw as Stake | null)?.id), `${this.myName}'s game does not know everything in it`);
             }
@@ -473,6 +523,12 @@ export default class Bets extends ModuleInstance {
         if (!other) {
             return "there is no bet";
         }
+        if (stake.kind === "set" && "clothes" in stake && stake.clothes?.length) {
+            const version = parseBCSVersion(getChatroomCharacter(other.member)?.BCSVersion ?? "");
+            if (version && BCSVersionCompare(version, parseBCSVersion("0.3.0")!) < 0) {
+                return `${other.name}'s BCS does not know outfits yet, it needs an update to 0.3.0`;
+            }
+        }
         return stake.who === this.me ? this.myRefusal(stake, other) : this.theirRefusal(stake, other);
     }
 
@@ -485,7 +541,7 @@ export default class Bets extends ModuleInstance {
                         ? `${name}'s owner has locked these rules` : null;
             case "set":
                 return "items" in stake ? this.takenRefusal(name, this.me, stake.items!)
-                    ?? (stake.items!.every((item) => this.blocked(item)) ? `${name} blocked these items` : null) : null;
+                    ?? ([...stake.items!, ...stake.clothes ?? []].every((item) => this.blocked(item)) ? `${name} blocked these items` : null) : null;
             case "time":
                 return this.timed(other.member).length > 0 || (("start" in stake ? stake.start! : 1) > 0 && this.endless(other.member).length > 0)
                     ? null : `there is no time on ${name} to play for`;
@@ -790,8 +846,9 @@ export default class Bets extends ModuleInstance {
     }
 
     /** What others see of a debt. */
-    info({ id, winner, winnerName, text, since, until, fewer, items }: Debt): DebtInfo {
-        const left = fewer && items.length > 0 ? { left: items.map((item) => item.name).join(", ") } : {};
+    info({ id, winner, winnerName, text, since, until, fewer, items, clothes }: Debt): DebtInfo {
+        const on = [...items.map((item) => item.name), ...(clothes ? ["the clothes"] : [])];
+        const left = fewer && on.length > 0 ? { left: on.join(", ") } : {};
         // All of them, so nothing has to be sent again whenever one goes on or comes off
         const pieces = items.length > 0 ? { pieces: items.map((item) => `${item.group}:${item.asset}`) } : {};
         return { id, winner, winnerName, text, since, until, ...left, ...pieces };
@@ -859,6 +916,10 @@ export default class Bets extends ModuleInstance {
         };
         if (stake.kind === "set") {
             debt.items = stake.items.filter((item) => !this.blocked(item) && this.takenBy(this.me, item.group) === null);
+            const clothes = stake.clothes?.filter((item) => !this.blocked(item)) ?? [];
+            if (clothes.length > 0) {
+                debt.clothes = clothes;
+            }
             if (stake.cursed && debt.items.some((item) => item.group === stake.cursed)) {
                 debt.cursed = stake.cursed;
             }
@@ -882,7 +943,7 @@ export default class Bets extends ModuleInstance {
                 });
             }
         }
-        if (debt.items.length > 0 || Object.keys(debt.rules).length > 0) {
+        if (stillOwed(debt)) {
             this.Data.debts = [...this.Debts, debt];
         }
     }
@@ -913,6 +974,7 @@ export default class Bets extends ModuleInstance {
                 this.dirty = true;
             }
         }
+        this.holdClothes();
         this.refreshLooks();
         if (text) {
             BCSNotifyPlayer(text);
@@ -926,7 +988,7 @@ export default class Bets extends ModuleInstance {
         for (const debt of this.Debts) {
             rules.forEach((id) => delete debt.rules[id]);
         }
-        this.Data.debts = this.Debts.filter((debt) => debt.items.length > 0 || Object.keys(debt.rules).length > 0);
+        this.Data.debts = this.Debts.filter(stillOwed);
     }
 
     /** The lost items the player is wearing right now. */
@@ -974,8 +1036,15 @@ export default class Bets extends ModuleInstance {
         this.Data.debts = this.Debts.map((debt) => {
             const off = this.keptByWinner(debt) && !this.mayEnd(debt, by) ? [] : debt.items.filter((item) => places.has(item.group));
             const broken = !debt.sprung && off.some((item) => item.group === debt.cursed);
-            return off.length === 0 ? debt : { ...debt, fewer: true, items: broken ? [] : debt.items.filter((item) => !off.includes(item)) };
-        }).filter((debt) => debt.items.length > 0 || Object.keys(debt.rules).length > 0);
+            if (off.length === 0) {
+                return debt;
+            }
+            const rest: Debt = { ...debt, fewer: true, items: broken ? [] : debt.items.filter((item) => !off.includes(item)) };
+            if (broken) {
+                delete rest.clothes;
+            }
+            return rest;
+        }).filter(stillOwed);
         BCSNotifyPlayer(text);
         this.record(text);
         this.changed();
@@ -1164,7 +1233,7 @@ export default class Bets extends ModuleInstance {
     private readonly putOnBefore = new WeakSet<SetItem>();
     private readonly restores = new Map<string, { at: number; row: number; restUntil: number }>();
 
-    private blocked(item: SetItem): boolean {
+    private blocked(item: SetItem | ClothItem): boolean {
         return InventoryIsPermissionBlocked(Player, item.asset as AssetName, item.group);
     }
 
@@ -1213,8 +1282,13 @@ export default class Bets extends ModuleInstance {
             this.Data.debts = this.Debts
                 .map((debt) => (debt.items.some((item) => replaced.includes(item))
                     ? { ...debt, fewer: true, items: debt.items.filter((item) => !replaced.includes(item)) } : debt))
-                .filter((debt) => debt.items.length > 0 || Object.keys(debt.rules).length > 0);
+                .filter(stillOwed);
             this.changed();
+        }
+        // The same for the clothes it brings: those are worn from now on
+        const dressed = this.outfitNow();
+        if (dressed && this.Data.putAway && !this.wearsOutfit(dressed)) {
+            this.takeOver(dressed);
         }
     }
 
@@ -1230,7 +1304,7 @@ export default class Bets extends ModuleInstance {
         if (debt.cursed === piece.group) {
             delete rest.cursed;
         }
-        const paid = items.length === 0 && Object.keys(debt.rules).length === 0;
+        const paid = !stillOwed(rest);
         this.Data.debts = this.Debts.flatMap((d) => (d !== debt ? [d] : paid ? [] : [rest]));
         if (paid) {
             const text = `"${piece.name}" is on you now, so your bet with ${debt.winnerName} is paid.`;
@@ -1337,11 +1411,164 @@ export default class Bets extends ModuleInstance {
         }
     }
 
-    private putOn(piece: SetItem): boolean {
+    // --- Clothes ---
+
+    private get putAway(): PutAway | null {
+        return this.Data.putAway as PutAway | null;
+    }
+
+    /** The lost outfit the player has to wear right now: the latest one counts. */
+    private outfitNow(): Debt | null {
+        const now = clubTime();
+        return [...this.Debts].reverse().find((debt) => debt.clothes !== undefined && now >= debt.since && (!debt.cursed || debt.sprung)) ?? null;
+    }
+
+    /** Where the outfit has a say; a cursed place is left to its curse. */
+    private openPlaces(): AssetGroupName[] {
+        const curses = this.ModuleManager.getModule<Curses>("curses");
+        const cursed = curses?.activeGroups() ?? [];
+        return (this.putAway?.places ?? []).filter((place) => !cursed.includes(place) && !curses?.bcxCurses(place));
+    }
+
+    /** What belongs in this place; null for nothing, also when this game does not have it. */
+    private clothFor(place: AssetGroupName, clothes: readonly ClothItem[]): ClothItem | null {
+        const piece = clothes.find((item) => item.group === place);
+        return piece && AssetGet(Player.AssetFamily, place, piece.asset as AssetName) ? piece : null;
+    }
+
+    private fitsIn(place: AssetGroupName, clothes: readonly ClothItem[]): boolean {
+        const worn = InventoryGet(Player, place);
+        const piece = this.clothFor(place, clothes);
+        return worn ? piece !== null && isPiece(worn, piece) : piece === null;
+    }
+
+    private wearsOutfit(debt: Debt): boolean {
+        return this.openPlaces().every((place) => this.fitsIn(place, debt.clothes!));
+    }
+
+    /** Changes the player's clothes: everything, or only what is not as it should be. */
+    private dress(clothes: readonly ClothItem[], everything: boolean): void {
+        const places = this.openPlaces().filter((place) => everything || !this.fitsIn(place, clothes));
+        for (const place of places) {
+            if (InventoryGet(Player, place)) {
+                InventoryRemove(Player, place, false);
+                this.dirty = true;
+            }
+        }
+        for (const place of places) {
+            const piece = this.clothFor(place, clothes);
+            if (piece) {
+                this.putOn(piece);
+            }
+        }
+    }
+
+    /** Whether this is a moment to change clothes: not in front of the mirror, and not in the middle of one of the club's own games. */
+    private get mayDress(): boolean {
+        return !DRESSING.includes(CurrentScreen) && OnlineGameAllowChange()
+            && (ServerPlayerIsInChatRoom() || ["MainHall", "ChatSearch"].includes(CurrentScreen));
+    }
+
+    private readonly dressing = { at: 0, row: 0, restUntil: 0 };
+
+    /** Keeps a lost outfit on, and gives the player their own clothes back afterwards. */
+    private holdClothes(): void {
+        const debt = this.outfitNow();
+        if ((!debt && !this.putAway) || !this.mayDress) {
+            return;
+        }
+        if (!debt) {
+            this.dress(this.putAway!.clothes, true);
+            this.Data.putAway = null;
+            this.changed();
+            BCSNotifyPlayer("You have your own clothes back.");
+            return;
+        }
+        const now = Date.now();
+        if (!this.putAway) {
+            const places = clothingPlaces(Player);
+            this.Data.putAway = { places, clothes: clothesAmong(Player.Appearance).filter((piece) => places.includes(piece.group)) };
+            this.dress(debt.clothes!, true);
+            this.dressing.at = now;
+            this.wornFor = debt.id;
+            this.changed();
+            BCSNotifyPlayer(`Your own clothes are put away. They come back when the bet is over. Until then ${this.mayRedress(debt)} can change what you wear.`);
+            return;
+        }
+        if (this.wearsOutfit(debt)) {
+            this.wornFor = debt.id;
+            this.dressing.row = 0;
+            return;
+        }
+        if (now < this.dressing.restUntil || now - this.dressing.at < RESTORE_COOLDOWN) {
+            return;
+        }
+        this.dressing.at = now;
+        if (++this.dressing.row > RESTORES_IN_A_ROW) {
+            Object.assign(this.dressing, { row: 0, restUntil: now + REST });
+            warn("The lost outfit does not hold, trying again in a minute");
+            return;
+        }
+        const again = this.wornFor === debt.id;
+        this.dress(debt.clothes!, !again);
+        this.wornFor = debt.id;
+        if (again) {
+            BCSNotifyPlayer(`You are back in what you have to wear because of your bet with ${debt.winnerName}. Only ${this.mayRedress(debt)} can change that. ${this.howItEnds(debt)}`);
+        }
+    }
+    /** Which outfit was on already: when it has to go on again, the player learns why. */
+    private wornFor: string | null = null;
+
+    private mayRedress(debt: Debt): string {
+        return this.keptByWinner(debt) ? `${debt.winnerName}${this.authority.isOwner(debt.winner) ? "" : " or your owner"}` : "others in the room";
+    }
+
+    /** What the player has on now is what they have to wear. */
+    private takeOver(debt: Debt): void {
+        const places = this.openPlaces();
+        const elsewhere = debt.clothes!.filter((piece) => !places.includes(piece.group));
+        debt.clothes = [...elsewhere, ...clothesAmong(Player.Appearance).filter((piece) => places.includes(piece.group))];
+        this.changed();
+    }
+
+    /** Somebody else changed the player's clothes while they wear a lost outfit. */
+    private redressed(debt: Debt, by: number): void {
+        if (this.keptByWinner(debt) && !this.mayEnd(debt, by)) {
+            const them = ChatRoomCharacter.find((c) => c.MemberNumber === by);
+            if (them && this.explainNow(`${by}:${debt.id}`)) {
+                SendAction(`What ${this.myName} wears goes back on: they lost a bet to ${debt.winnerName}, who decides about their clothes.`, them);
+            }
+            return;
+        }
+        this.takeOver(debt);
+        if (this.explainNow(`redressed:${by}`)) {
+            const who = this.authority.isOwner(by) ? "Your owner" : getChatroomCharacter(by)?.Nickname ?? nameOf(ChatRoomCharacter.find((c) => c.MemberNumber === by) ?? Player);
+            BCSNotifyPlayer(`${who} changed what you wear. It stays like that until your bet with ${debt.winnerName} is over.`);
+        }
+    }
+
+    /** Before BCS forgets everything: the player's own clothes are in its hands. */
+    returnClothes(): void {
+        if (this.putAway) {
+            this.dress(this.putAway.clothes, true);
+            this.Data.putAway = null;
+            this.refreshLooks();
+        }
+    }
+
+    /** For the table: clothes that stay off whoever loses, or null. */
+    clothesNote(member: number, clothes: readonly ClothItem[]): string | null {
+        const C = member === this.me ? Player : FindCharacterInRoom(member, { Name: false, Nickname: false });
+        const off = C ? keptOff(C, clothes) : [];
+        const whose = member === this.me ? "your" : "their";
+        return off.length === 0 ? null : `Without ${listed(off.map((piece) => piece.name))}: ${whose} game settings say that nobody changes ${whose} ears, tail or wings.`;
+    }
+
+    private putOn(piece: SetItem | ClothItem): boolean {
         // Never with the lock of the craft: a password or an owner lock would keep everyone from taking it off
         const item = wearSpec(piece, piece.group, piece.craft && { ...piece.craft, Lock: "" });
         if (!item) {
-            warn(`The lost item ${piece.asset} cannot be worn on ${piece.group}`);
+            warn(`${piece.asset} cannot be worn on ${piece.group}`);
             return false;
         }
         if (!isPiece(item, piece)) {
@@ -1381,7 +1608,7 @@ export default class Bets extends ModuleInstance {
             // Not without the piece itself
             if (InventoryGet(Player, cursed.group)?.Asset.Name === cursed.asset) {
                 debt.sprung = true;
-                this.tellRoom(`The curse on "${cursed.name}" awakens and puts ${this.myName} in a full set of restraints.`);
+                this.tellRoom(`The curse on "${cursed.name}" awakens and puts ${this.myName} in a ${debt.clothes ? "whole new outfit" : "full set of restraints"}.`);
             }
         }
     }
@@ -1394,32 +1621,109 @@ export default class Bets extends ModuleInstance {
 
     // --- Saved sets ---
 
+    private readonly store = new OutfitStore();
+
     get Sets(): RestraintSet[] {
-        return this.Data.sets as RestraintSet[];
+        return this.store.sets;
     }
 
-    /** Saves the restraints somebody here is wearing; null when they wear none. */
-    saveWorn(from: Character, name: string): RestraintSet | null {
-        const items = cleanItems(from.Appearance
-            .filter((item) => item.Asset.Group.Category === "Item")
+    /** Before 0.3.0 they were part of the save itself. */
+    private moveSets(): void {
+        const old = this.Data.sets as RestraintSet[] | undefined;
+        if (Array.isArray(old) && old.length > 0 && this.store.keep([...this.Sets, ...jsonClone(old).filter((set) => !this.Sets.some((other) => other.id === set.id))])) {
+            this.Data.sets = [];
+        }
+    }
+
+    /** For a reset. */
+    forgetSets(): void {
+        this.store.forget();
+    }
+
+    /** Saves what somebody wears: only the restraints, or with their clothes as a complete outfit. The reason when that is not possible. */
+    saveWorn(worn: readonly Item[], name: string, complete: boolean): RestraintSet | string {
+        const parts = this.partsOf(worn, complete);
+        return typeof parts === "string" ? parts : this.saveSet(name, parts.items, parts.clothes);
+    }
+
+    private partsOf(worn: readonly Item[], complete: boolean): { items: SetItem[]; clothes: ClothItem[] } | string {
+        const items = worn.filter((item) => item.Asset.Group.Category === "Item" && !isPersonal(item.Asset))
             .map((item) => ({
                 ...captureItemSpec(item, false), group: item.Asset.Group.Name,
                 once: item.Craft && (item.Craft.MemberNumber === this.me ? hasOwnCurse(item.Craft) : looksCursed(item.Craft)),
-            })));
-        return items ? this.saveSet(name, items) : null;
+            }));
+        const clothes = complete ? clothesAmong(worn) : [];
+        if (items.length === 0 && clothes.length === 0) {
+            return complete ? "There is nothing to save." : "There are no restraints to save.";
+        }
+        const [cleanedItems, cleanedClothes] = [cleanItems(items), cleanClothes(clothes)];
+        return (items.length > 0 && !cleanedItems) || (clothes.length > 0 && !cleanedClothes) ? "That is too much for one set."
+            : { items: cleanedItems ?? [], clothes: cleanedClothes ?? [] };
     }
 
-    saveSet(name: string, items: SetItem[]): RestraintSet | null {
+    saveSet(name: string, items: SetItem[], clothes: ClothItem[] = []): RestraintSet | string {
         if (this.Sets.length >= MAX_SETS) {
-            return null;
+            return `You have ${MAX_SETS} sets already. Delete one first.`;
         }
-        const set: RestraintSet = { id: newId(), name: name.trim().slice(0, 60) || "My set", items };
-        this.Data.sets = [...this.Sets, set];
+        const set: RestraintSet = {
+            id: newId(), name: name.trim().slice(0, 60) || (clothes.length > 0 ? "My outfit" : "My set"), items, ...(clothes.length > 0 ? { clothes } : {}),
+        };
+        if (!this.store.keep([...this.Sets, set])) {
+            return "There is no room for more. Delete a set first.";
+        }
+        this.changed();
         return set;
     }
 
-    changeSet(id: string, change: Partial<Pick<RestraintSet, "name" | "items" | "cursed">> | null): void {
-        this.Data.sets = this.Sets.flatMap((set) => {
+    /** Adds the outfits of a file or a code to the saved ones; null when it is something else. Nothing that is there already is replaced. */
+    addOutfits(text: string): { added: RestraintSet[]; known: number; broken: number; noRoom: string[] } | null {
+        const found = outfitsFromFile(text);
+        if (!found) {
+            return null;
+        }
+        const contents = ({ items, clothes, cursed }: Pick<RestraintSet, "items" | "clothes" | "cursed">): string => JSON.stringify([items, clothes ?? [], cursed]);
+        const there = new Set(this.Sets.map(contents));
+        const names = new Set(this.Sets.map((set) => set.name));
+        const result = { added: [] as RestraintSet[], known: 0, broken: found.broken, noRoom: [] as string[] };
+        for (const outfit of found.outfits) {
+            const parts = "worn" in outfit ? this.partsOf(outfit.worn, true) : outfit;
+            if (typeof parts === "string") {
+                result.broken++;
+                continue;
+            }
+            const { items, clothes = [], cursed } = parts as { items: SetItem[]; clothes?: ClothItem[]; cursed?: AssetGroupItemName };
+            const set: RestraintSet = { id: newId(), name: outfit.name || "My outfit", items, ...(clothes.length > 0 ? { clothes } : {}), ...(cursed ? { cursed } : {}) };
+            if (there.has(contents(set))) {
+                result.known++;
+                continue;
+            }
+            for (let n = 2; names.has(set.name); n++) {
+                set.name = `${(outfit.name || "My outfit").slice(0, 54)} (${n})`;
+            }
+            there.add(contents(set));
+            names.add(set.name);
+            result.added.push(set);
+        }
+        // As many as there is room for
+        let [fits, tooMany] = [0, Math.min(result.added.length, MAX_SETS - this.Sets.length) + 1];
+        for (let count = tooMany - 1; count > fits; count = Math.floor((fits + tooMany) / 2)) {
+            if (this.store.hasRoomFor([...this.Sets, ...result.added.slice(0, count)])) {
+                fits = count;
+            } else {
+                tooMany = count;
+            }
+        }
+        result.noRoom = result.added.splice(fits).map((set) => set.name);
+        if (fits > 0) {
+            this.store.keep([...this.Sets, ...result.added]);
+        }
+        this.changed();
+        return result;
+    }
+
+    /** Changes a saved set, or deletes it. False when there is no room for that. */
+    changeSet(id: string, change: Partial<Pick<RestraintSet, "name" | "items" | "clothes" | "cursed">> | null): boolean {
+        const kept = this.store.keep(this.Sets.flatMap((set) => {
             if (set.id !== id) {
                 return [set];
             }
@@ -1427,8 +1731,13 @@ export default class Bets extends ModuleInstance {
             if (next && !next.items.some((item) => item.group === next.cursed)) {
                 delete next.cursed;
             }
-            return next && next.items.length > 0 ? [next] : [];
-        });
+            if (next && !next.clothes?.length) {
+                delete next.clothes;
+            }
+            return next && (next.items.length > 0 || next.clothes) ? [next] : [];
+        }));
+        this.changed();
+        return kept;
     }
 
     /** The player's own crafted items that can be worn as restraints. */
@@ -1566,11 +1875,13 @@ export default class Bets extends ModuleInstance {
         }
         this.remind();
         this.springCurses();
+        this.holdClothes();
         this.holdRestraints();
     }
 
     override Load(): void {
-        for (const name of ["ChatRoomSyncItem", "ChatRoomSyncSingle"] as const) {
+        this.moveSets();
+        for (const name of CHANGED_BY_OTHERS) {
             this.addHook(name, 0, (args, next) => {
                 const data = args[0] as { Source?: number; SourceMemberNumber?: number } | undefined;
                 const from = data?.Source ?? data?.SourceMemberNumber;
@@ -1578,7 +1889,12 @@ export default class Bets extends ModuleInstance {
                     return next(args);
                 }
                 const held = this.heldNow();
+                const outfit = this.putAway && this.outfitNow();
+                const dressed = outfit && this.wearsOutfit(outfit) ? JSON.stringify(clothesAmong(Player.Appearance)) : null;
                 const result = next(args);
+                if (outfit && dressed !== null && this.outfitNow() === outfit && dressed !== JSON.stringify(clothesAmong(Player.Appearance))) {
+                    this.redressed(outfit, from);
+                }
                 this.takenOff(held.filter((item) => !this.heldNow().includes(item)), from);
                 return result;
             });

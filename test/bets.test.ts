@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { OWN_WAY_OUT, SHOW_MS } from "@/modules/Bets";
 import type { TableEdit } from "@/modules/Bets";
-import { cleanStake, countedRules, stakeText, toss } from "@/system/bets/BetTypes";
+import { cleanStake, countedRules, stakeText, tooMuch, toss } from "@/system/bets/BetTypes";
+import { outfitFromCode } from "@/system/bets/Outfit";
 import { RULE_PRESETS } from "@/system/rules/RulePresets";
 import type { Stake } from "@/system/bets/BetTypes";
 import { curseSleeps, hasOwnCurse } from "@/system/bets/Lscg";
@@ -31,6 +32,12 @@ const later = (ms: number): void => { g.CurrentTime = (g.CurrentTime as number) 
 
 interface Worn { Asset: { Name: string; Group: { Name: string } }; Property?: object; Craft?: object }
 let worn: Map<string, Worn>;
+const CLOTHES = ["Cloth", "Hat", "Shoes", "TailStraps"];
+/** Groups as the game has them: clothes, a tail that counts as cosplay, and what belongs to the face and body. */
+const groupOf = (name: string): object => ({
+    Name: name, Category: name.startsWith("Item") ? "Item" : "Appearance", Clothing: [...CLOTHES, "EyeShadow"].includes(name),
+    AllowNone: name !== "HairFront", BodyCosplay: name === "TailStraps",
+});
 let blocked: string[];
 
 /** What the player was asked before a toss, and how they answer; no answer unless a test gives one. */
@@ -55,11 +62,12 @@ beforeEach(() => {
     player().Appearance = [];
     Object.assign(g, {
         AssetGet: (_f: string, group: string, name: string) => (name.startsWith("No") ? null
-            : { Name: name, Description: name, IsLock: name.endsWith("Padlock"), Group: { Name: group, Category: group.startsWith("Item") ? "Item" : "Appearance" } }),
+            : { Name: name, Description: name, IsLock: name.endsWith("Padlock"), OwnerOnly: name === "SlaveCollar", Group: groupOf(group) }),
+        AssetGroup: ["ItemArms", "ItemMouth", "ItemNeck", ...CLOTHES, "EyeShadow", "HairFront"].map(groupOf), OnlineGameAllowChange: () => true, CurrentScreen: "ChatRoom",
         InventoryGet: (_c: unknown, group: string) => worn.get(group) ?? null,
         // As in the game: what the item itself is worth comes on top
         InventoryWear: (_c: unknown, name: string, group: string, _col: unknown, difficulty: number | null, _m: unknown, craft: object) => {
-            const item = { Asset: { Name: name, Group: { Name: group } }, Craft: craft, Difficulty: 2 + (difficulty ?? 0) };
+            const item = { Asset: { Name: name, Group: groupOf(group) }, Craft: craft, Color: _col, Difficulty: 2 + (difficulty ?? 0) };
             worn.set(group, item);
             return item;
         },
@@ -1066,4 +1074,261 @@ test("a bet names the rules it really is about, whatever it is called", async ()
     assert.ok(question.includes(`- "Something nice" (${Object.keys(doll).length} rules), for 5 minutes: ${name(Object.keys(doll)[0]!)}`));
     assert.ok(question.includes(`and ${Object.keys(doll).length - 5} more`));
     assert.ok(question.includes(`: ${countedRules(two).join(", ")}`));
+});
+
+// --- Outfits ---
+
+const piece = (group: string, asset: string, more: object = {}): object => ({ group, asset, name: asset, ...more });
+const outfit = (who: number, more: object = {}): TableEdit => ({
+    add: {
+        kind: "set", name: "Doll", who, minutes: 60, items: [piece("ItemArms", "Rope")],
+        clothes: [piece("Cloth", "DollDress", { color: ["#FFF"] }), piece("Hat", "Bow"), piece("TailStraps", "FoxTail")], ...more,
+    },
+});
+const putOnNow = (group: string, asset: string, color?: string): void => { worn.set(group, { Asset: { Name: asset, Group: groupOf(group) as { Name: string } }, Color: color } as never); };
+const dressedIn = (): string[] => [...worn].map(([group, item]) => `${group}:${item.Asset.Name}`).sort();
+/** The player's looks are what they wear in these tests, and they come in jeans. */
+function ownClothes(): void {
+    Object.defineProperty(player(), "Appearance", { configurable: true, get: () => [...worn.values()] });
+    putOnNow("Cloth", "Jeans", "#00F");
+    putOnNow("Shoes", "Boots");
+    putOnNow("EyeShadow", "Cat");
+    putOnNow("HairFront", "Long");
+}
+const OWN = ["Cloth:Jeans", "EyeShadow:Cat", "HairFront:Long", "Shoes:Boots"];
+const DOLL = ["Cloth:DollDress", "EyeShadow:Cat", "HairFront:Long", "Hat:Bow", "ItemArms:Rope", "TailStraps:FoxTail"];
+/** Time passes for the computer too, so something that came off may go on again. */
+function soon(ms = 5000): void {
+    const real = Date.now;
+    const late = real() + (waited += ms);
+    Date.now = () => late;
+    bets.tick();
+    Date.now = real;
+}
+let waited = 0;
+beforeEach(() => { waited = 0; });
+/** Somebody else changes how the player looks. */
+const changedBy = (member: number, change: () => void): boolean => runHook("ChatRoomSyncCharacter", [{ SourceMemberNumber: member }], change);
+async function loseOutfit(more: object = {}): Promise<void> {
+    await sitDown();
+    await put(outfit(ME, more));
+    await play(false);
+    later(SHOW_MS);
+    bets.tick();
+}
+
+test("a lost outfit replaces all clothes, leaves face and hair alone, and the own clothes come back", async () => {
+    ownClothes();
+    await loseOutfit();
+    assert.deepEqual(dressedIn(), DOLL);
+    assert.deepEqual((worn.get("Cloth") as unknown as { Color: unknown }).Color, ["#FFF"]);
+    later(HOUR);
+    bets.tick();
+    assert.deepEqual(dressedIn(), OWN);
+    assert.equal((worn.get("Cloth") as unknown as { Color: unknown }).Color, "#00F");
+    assert.equal(bets.Data.putAway, null);
+    assert.equal(bets.Debts.length, 0);
+});
+
+test("an own piece of the same kind gets the colour of the outfit, and its own back", async () => {
+    ownClothes();
+    putOnNow("Cloth", "DollDress", "#111");
+    await loseOutfit();
+    assert.deepEqual((worn.get("Cloth") as unknown as { Color: unknown }).Color, ["#FFF"]);
+    later(HOUR);
+    bets.tick();
+    assert.equal((worn.get("Cloth") as unknown as { Color: unknown }).Color, "#111");
+});
+
+test("the player cannot change out of a lost outfit, and is left alone in front of the mirror", async () => {
+    ownClothes();
+    await loseOutfit();
+    g.CurrentScreen = "Appearance";
+    worn.delete("Hat");
+    putOnNow("Shoes", "Heels");
+    soon();
+    assert.equal(worn.has("Hat"), false, "nothing changes while they are dressing");
+    g.CurrentScreen = "ChatRoom";
+    soon();
+    assert.deepEqual(dressedIn(), DOLL);
+    g.OnlineGameAllowChange = () => false;
+    worn.delete("Hat");
+    soon();
+    assert.equal(worn.has("Hat"), false, "a game of the club comes first");
+});
+
+test("others can dress whoever lost an outfit, and that is what they wear until it is over", async () => {
+    ownClothes();
+    await loseOutfit();
+    changedBy(STRANGER, () => { worn.delete("Hat"); putOnNow("Cloth", "MaidDress"); });
+    soon();
+    assert.ok(dressedIn().includes("Cloth:MaidDress") && !worn.has("Hat"));
+    putOnNow("Cloth", "Jeans");
+    soon();
+    assert.ok(dressedIn().includes("Cloth:MaidDress"), "their own change does not count");
+    changedBy(STRANGER, () => { CLOTHES.forEach((place) => worn.delete(place)); });
+    soon();
+    assert.deepEqual(dressedIn(), ["EyeShadow:Cat", "HairFront:Long", "ItemArms:Rope"]);
+    later(HOUR);
+    bets.tick();
+    assert.deepEqual(dressedIn(), OWN);
+});
+
+test("clothes lost to the owner are the owner's business only", async () => {
+    ownClothes();
+    await loseOutfit();
+    bets.Debts[0]!.winner = OWNER;
+    changedBy(STRANGER, () => { worn.delete("Hat"); });
+    soon();
+    assert.deepEqual(dressedIn(), DOLL);
+    changedBy(OWNER, () => { worn.delete("Hat"); });
+    soon();
+    assert.equal(worn.has("Hat"), false);
+});
+
+test("two lost outfits: the later one first, then the other, then the own clothes", async () => {
+    ownClothes();
+    await loseOutfit({ minutes: 120, items: [] });
+    bets.leave();
+    await loseOutfit({ name: "Maid", items: [], clothes: [piece("Cloth", "MaidDress")] });
+    soon();
+    assert.deepEqual(dressedIn(), ["Cloth:MaidDress", "EyeShadow:Cat", "HairFront:Long"]);
+    later(HOUR);
+    soon();
+    assert.deepEqual(dressedIn(), DOLL.filter((item) => item !== "ItemArms:Rope"));
+    later(HOUR);
+    soon();
+    assert.deepEqual(dressedIn(), OWN);
+});
+
+test("a cursed piece brings the whole outfit, and without it nothing comes", async () => {
+    ownClothes();
+    await loseOutfit({ cursed: "ItemArms" });
+    assert.deepEqual(dressedIn(), [...OWN, "ItemArms:Rope"].sort());
+    later(6000);
+    bets.tick();
+    assert.deepEqual(dressedIn(), DOLL);
+    assert.ok(roomHeard("whole new outfit"));
+
+    bets.leave();
+    later(HOUR);
+    bets.tick();
+    assert.deepEqual(dressedIn(), OWN);
+    await loseOutfit({ cursed: "ItemArms" });
+    soon();
+    assert.ok(worn.has("ItemArms"));
+    changedBy(STRANGER, () => { worn.delete("ItemArms"); });
+    later(6000);
+    soon();
+    assert.deepEqual(dressedIn(), OWN);
+    assert.equal(bets.Debts.length, 0);
+});
+
+test("ears and tail stay as they are for those who say so in the game, and blocked clothes stay away", async () => {
+    ownClothes();
+    putOnNow("TailStraps", "CatTail");
+    (g.Player as { OnlineSharedSettings: object }).OnlineSharedSettings = { BlockBodyCosplay: true };
+    blocked = ["Bow"];
+    await sitDown();
+    await put(outfit(ME));
+    const { clothes } = bets.Table!.stakes[0] as Stake & { kind: "set" };
+    assert.match(bets.clothesNote(ME, clothes!)!, /FoxTail/);
+    await play(false);
+    later(SHOW_MS);
+    bets.tick();
+    assert.deepEqual(dressedIn(), ["Cloth:DollDress", "EyeShadow:Cat", "HairFront:Long", "ItemArms:Rope", "TailStraps:CatTail"]);
+    later(HOUR);
+    bets.tick();
+    assert.deepEqual(dressedIn(), [...OWN, "TailStraps:CatTail"].sort());
+});
+
+test("an outfit is told as one, and a mystery stays one", async () => {
+    const stake = (more: object = {}): Stake => cleanStake({ ...(outfit(ME, more) as { add: object }).add, id: "a", by: ME }, [ME, STRANGER])!;
+    assert.equal(stakeText(stake(), false), 'the outfit "Doll" (3 pieces of clothing and 1 restraint: Rope), for 1 hour');
+    assert.equal(stakeText(stake({ items: [] }), false), 'the outfit "Doll" (3 pieces of clothing), for 1 hour');
+    assert.equal(stakeText(stake({ hidden: true, items: [] }), false), "a mystery outfit, for 1 hour");
+    assert.match(stakeText(stake({ cursed: "ItemArms" }), true), /^the cursed "Rope", which brings the whole outfit "Doll" along/);
+    assert.equal(cleanStake({ ...(outfit(ME) as { add: object }).add, items: [], clothes: [piece("HairFront", "Long"), piece("EyeShadow", "Cat")], id: "a", by: ME }, [ME, STRANGER]), null, "no hair, no face");
+    assert.deepEqual((stake({ items: [piece("ItemNeck", "SlaveCollar"), piece("ItemArms", "Rope")] }) as Stake & { kind: "set" }).items.map((item) => item.asset), ["Rope"], "nobody could take that collar off again");
+});
+
+test("pieces the other game does not have are left out, on both sides", async () => {
+    // As the guest: the list comes from the other one
+    (bets as unknown as { sit(t: unknown, p: string): void }).sit({ id: "t", seats: [{ member: STRANGER, name: "S" }, { member: ME, name: "Me" }], game: "coin", aloud: true, stakes: [], rev: 0 }, "open");
+    const stake = cleanStake({ ...(outfit(ME) as { add: object }).add, id: "a", by: STRANGER }, [ME, STRANGER]) as Stake & { kind: "set" };
+    const strange = { ...stake, clothes: [...stake.clothes!, { ...stake.clothes![0]!, group: "Shoes", asset: "NoSuchShoes", name: "Moon boots" }] };
+    await receive({ action: "table", id: "t", table: { ...bets.Table, stakes: [strange], rev: 1 } });
+    assert.deepEqual(last("edit").edit, { drop: "a", places: ["Shoes"] });
+    assert.match(bets.Note, /Moon boots/);
+
+    // As the host: the other one asks for the same
+    bets.leave();
+    await sitDown();
+    await put(outfit(STRANGER));
+    await receive({ action: "edit", edit: { drop: bets.Table!.stakes[0]!.id, places: ["Hat", "ItemArms"] } });
+    const left = bets.Table!.stakes[0] as Stake & { kind: "set" };
+    assert.deepEqual([left.items.length, left.clothes!.map((item) => item.group)], [0, ["Cloth", "TailStraps"]]);
+    await receive({ action: "edit", edit: { drop: left.id, places: ["Cloth", "TailStraps"] } });
+    assert.equal(bets.Table!.stakes.length, 0);
+});
+
+test("no message gets too big for the game's server", async () => {
+    await sitDown();
+    const big = { description: "x".repeat(30_000) };
+    for (let i = 0; i < 6; i++) {
+        await put(outfit(STRANGER, { items: [], clothes: [piece("Cloth", "DollDress", { property: big })] }));
+    }
+    assert.ok(bets.Table!.stakes.length >= 2 && !tooMuch(bets.Table!.stakes));
+    assert.match(bets.Note, /too big/);
+});
+
+test("what somebody wears is saved with or without clothes, never with their owner's collar", () => {
+    ownClothes();
+    putOnNow("ItemArms", "Rope");
+    putOnNow("ItemNeck", "SlaveCollar");
+    const look = player().Appearance;
+    const complete = bets.saveWorn(look, "Doll", true);
+    assert.ok(typeof complete !== "string");
+    assert.deepEqual([complete.items.map((item) => item.asset), complete.clothes!.map((item) => item.asset)], [["Rope"], ["Jeans", "Boots"]]);
+    const restraints = bets.saveWorn(look, "Ropes", false);
+    assert.ok(typeof restraints !== "string" && restraints.clothes === undefined);
+    assert.equal(bets.saveWorn([], "", true), "There is nothing to save.");
+    bets.changeSet(complete.id, { items: [] });
+    assert.ok(bets.Sets.some((set) => set.id === complete.id), "still an outfit without restraints");
+    bets.changeSet(complete.id, { clothes: [] });
+    assert.equal(bets.Sets.some((set) => set.id === complete.id), false);
+});
+
+test("outfit codes of other add-ons are read, and anything else is not", () => {
+    g.ServerBundledItemToAppearanceItem = (_family: string, raw: { Group?: string; Name?: string; Craft?: object }) =>
+        (raw.Group && raw.Name ? { Asset: { Name: raw.Name, Description: raw.Name, Group: groupOf(raw.Group) }, Craft: raw.Craft } : null);
+    const code = JSON.stringify([{ Group: "Cloth", Name: "DollDress" }, { Group: "ItemArms", Name: "Rope", Craft: { Name: 5 } }, null, 7, { Group: "HairFront", Name: "Long" }]);
+    const items = outfitFromCode(` \`${code}\` `)!;
+    assert.deepEqual(items.map((item) => item.Asset.Name), ["DollDress", "Rope", "Long"]);
+    assert.equal(items[1]!.Craft, undefined);
+    for (const wrong of ["", "hello", "{}", "[]", "[1,2]", "BCS1:rules:abc"]) {
+        assert.equal(outfitFromCode(wrong), null, wrong);
+    }
+});
+
+test("before a reset the player gets their own clothes back", async () => {
+    ownClothes();
+    await loseOutfit();
+    bets.returnClothes();
+    assert.deepEqual(dressedIn().filter((item) => !item.startsWith("Item")), OWN);
+});
+
+test("outfits are not offered to somebody whose BCS cannot read them", async () => {
+    await sitDown();
+    const them = getChatroomCharacter(STRANGER)!;
+    const before = them.BCSVersion;
+    const stake = { kind: "set" as const, who: STRANGER, items: [], clothes: [{ group: "Cloth", asset: "DollDress", name: "Dress", strict: false }] } as never;
+    try {
+        them.BCSVersion = "0.2.2";
+        assert.match(bets.stakeRefusal(stake)!, /needs an update to 0\.3\.0/);
+        them.BCSVersion = "0.3.0";
+        assert.equal(bets.stakeRefusal(stake), null);
+    } finally {
+        them.BCSVersion = before;
+    }
 });

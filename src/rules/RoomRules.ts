@@ -69,6 +69,41 @@ export const RestrictRoomEntry: RuleDefinition = {
     },
 };
 
+export const ForbidAdminPowers: RuleDefinition = {
+    id: "rooms.adminPowers",
+    name: "Forbid using admin powers",
+    description: "Also as an admin of the room, the player cannot kick, ban, move or promote anyone, or change the room.",
+    category: "Rooms",
+    load(ctx) {
+        // The game changes the room by itself too: a room that is opened again after a crash, and GGTS
+        let byItself = false;
+        for (const fn of ["ChatRoomRecreate", "AsylumGGTSAutomaticTask"] as const) {
+            ctx.hook(fn, 0, (args, next) => {
+                byItself = true;
+                try {
+                    return next(args);
+                } finally {
+                    byItself = false;
+                }
+            });
+        }
+        ctx.hook("ServerSend", 5, (args, next) => {
+            const [event, data] = args as unknown as [string, { MemberNumber?: number; Action?: string }];
+            if (event !== "ChatRoomAdmin" || byItself || !ctx.inEffect()) {
+                return next(args);
+            }
+            const target = data.Action === "Update" ? null : data.MemberNumber ?? null;
+            if (ctx.isEnforced()) {
+                ctx.triggerAttempt(target);
+                ctx.notify("A rule forbids you from using your powers as an admin.");
+                return;
+            }
+            ctx.trigger(target);
+            return next(args);
+        });
+    },
+};
+
 export const ForbidRoomAdminUI: RuleDefinition = {
     id: "rooms.adminUI",
     name: "Forbid room admin UI while blind",

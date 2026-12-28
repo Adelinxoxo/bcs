@@ -7,9 +7,10 @@ import { RuleDefinition } from "@/system/rules/RuleTypes";
 export const ForbidBeepMessages: RuleDefinition = {
     id: "social.forbidBeepMessages",
     name: "Forbid beep messages",
-    description: "The player cannot write anything in a beep.",
+    description: "The player cannot write anything in a beep, except to whoever is in charge of them.",
     category: "Social",
     bcxEquivalent: "speech_restrict_beep_send",
+    inCharge: "Can always be written to",
     announceAttempt: "{Name} tried to send a beep message, which a rule forbids.",
     announceViolation: "{Name} sent a beep message, which a rule forbids.",
     settings: [{
@@ -21,7 +22,7 @@ export const ForbidBeepMessages: RuleDefinition = {
     load(ctx) {
         ctx.hook("ServerSendBeepMessage", 5, (args, next) => {
             const [target, msg] = args;
-            if (typeof target === "number" && ctx.isOwner(target)) {
+            if (ctx.isInCharge(target)) {
                 return next(args);
             }
             const isPlain = msg === undefined || msg === "";

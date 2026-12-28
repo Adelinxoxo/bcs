@@ -6,12 +6,14 @@ import ModuleManager from "@/system/ModuleManager";
 import StorageManager from "@/system/StorageManager";
 import { EventBus } from "@/system/EventBus";
 import { parseBCSVersion } from "@/utils/Version";
+import { watchForProblems } from "@/system/Problems";
 
 export class BCS {
     private readonly sdk: SDK = new SDK();
     private readonly events: EventBus = new EventBus();
     private readonly storage: StorageManager = new StorageManager();
     private readonly moduleManager: ModuleManager = new ModuleManager(this);
+    private readonly stopWatching = watchForProblems();
 
     get SDK(): SDK {
         return this.sdk;
@@ -60,6 +62,7 @@ export class BCS {
         this.moduleManager.unload();
         this.sdk.unload();
         this.storage.close();
+        this.stopWatching();
         delete window.BCS;
     }
 

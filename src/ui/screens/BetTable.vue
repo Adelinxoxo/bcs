@@ -2,11 +2,13 @@
 import { computed, ref } from "vue";
 import { modalConfirm } from "@/gui/Modal";
 import { useBcsVersion, useNow } from "@/ui/composables";
+import OutfitPicture from "@/ui/components/OutfitPicture.vue";
 import AddStake from "@/ui/screens/AddStake.vue";
 import RestraintSets from "@/ui/screens/RestraintSets.vue";
 import { SHOW_MS } from "@/modules/Bets";
 import { GAMES, countedRules, stakeText } from "@/system/bets/BetTypes";
-import type { Game } from "@/system/bets/BetTypes";
+import type { Game, SetItem, Stake } from "@/system/bets/BetTypes";
+import type { ClothItem } from "@/system/bets/Outfit";
 import type Bets from "@/modules/Bets";
 import SwitchBox from "@/ui/components/SwitchBox.vue";
 
@@ -48,20 +50,25 @@ const hint = computed(() => {
         return "";
     }
     const lost = stakes.filter((stake) => (stake.who === me) !== result.value!.won).map((stake) => stake.kind);
-    const [set, rules] = [lost.includes("set"), lost.includes("rules")];
+    const sets = stakes.filter((stake) => stake.kind === "set" && (stake.who === me) !== result.value!.won);
+    const [set, rules, outfit] = [sets.some((stake) => stake.kind === "set" && stake.items.length > 0), lost.includes("rules"), sets.some((stake) => stake.kind === "set" && stake.clothes)];
     if (result.value.won) {
-        const ways = [set ? "take the restraints off them in the game" : "", set || rules ? "open Bets in your BCS and click \"Let them off\"" : ""].filter((way) => way !== "");
+        const ways = [set ? "take the restraints off them in the game" : "", sets.length > 0 || rules ? "open Bets in your BCS and click \"Let them off\"" : ""].filter((way) => way !== "");
         return ways.length > 0 ? `Want to let them go earlier? You can ${ways.join(", or ")}.` : "";
     }
-    return [set || rules ? "How long it lasts is listed under Bets in your BCS." : "", set ? "Others can take the restraints off you." : ""].filter((line) => line !== "").join(" ");
+    return [sets.length > 0 || rules ? "How long it lasts is listed under Bets in your BCS." : "", set ? "Others can take the restraints off you." : "",
+        outfit ? "Your own clothes come back when it is over." : ""].filter((line) => line !== "").join(" ");
 });
+/** An outfit both may see before they agree; a mystery only shows for whoever suggested it. */
+const lookOf = (stake: Stake): { items: SetItem[]; clothes: ClothItem[]; name: string } | null =>
+    (stake.kind === "set" && stake.clothes && (!stake.hidden || stake.by === me) ? { items: stake.items, clothes: stake.clothes, name: stake.name } : null);
 const sides = computed(() => [
     { member: me, title: "If you lose" },
     { member: other.member, title: `If ${other.name} loses` },
 ].map((side) => ({
     ...side,
     stakes: (table.value?.stakes ?? []).filter((stake) => stake.who === side.member)
-        .map((stake) => ({ id: stake.id, kind: stake.kind, text: stakeText(stake, stake.by === me, stake.who === me), outlook: stake.kind === "time" ? bets.timeOutlook(stake) : "", rules: countedRules(stake), by: stake.by === me ? "you" : other.name })),
+        .map((stake) => ({ id: stake.id, kind: stake.kind, text: stakeText(stake, stake.by === me, stake.who === me), outlook: stake.kind === "time" ? bets.timeOutlook(stake) : "", rules: countedRules(stake), look: lookOf(stake), by: stake.by === me ? "you" : other.name })),
 })));
 
 /** The stake whose rules are listed right now. */
@@ -174,6 +181,7 @@ const FILL = "background: var(--bcs-fill); color: var(--bcs-on-accent);";
                                 {{ open === stake.id ? "Hide the rules" : `Show the ${stake.rules.length} rules` }}
                             </button>
                             <p v-if="open === stake.id" class="text-sm">{{ stake.rules.join(" \u00b7 ") }}</p>
+                            <OutfitPicture v-if="stake.look" class="my-2" :who="side.member" v-bind="stake.look" />
                             <p class="text-sm text-fg-dim">Suggested by {{ stake.by }}</p>
                         </div>
                         <button class="shrink-0 text-sm text-fg-dim underline underline-offset-2 hover:text-fg" @click="bets.edit({ remove: stake.id }); touch()">Remove</button>

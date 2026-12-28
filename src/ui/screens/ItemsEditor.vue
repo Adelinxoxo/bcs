@@ -9,6 +9,8 @@ import type { SetItem } from "@/system/bets/BetTypes";
 const props = defineProps<{
     items: SetItem[];
     cursed?: SetItem["group"];
+    /** There are clothes with it, so even one piece can bring something along */
+    outfit?: boolean;
     /** What is in a place already, or null when something can go there */
     taken?: (group: SetItem["group"]) => string | null;
 }>();
@@ -54,10 +56,10 @@ function curse(event: Event): void {
                 <button class="text-sm text-fg-dim underline underline-offset-2 hover:text-fg" :aria-label="`Remove ${item.name}`" @click="change(items.filter((i) => i !== item))">Remove</button>
             </li>
         </ul>
-        <label v-if="items.length > 1" class="flex flex-wrap items-center gap-2" title="It goes on alone. A moment later it brings all the others.">
+        <label v-if="items.length > (outfit ? 0 : 1)" class="flex flex-wrap items-center gap-2" title="It goes on alone. A moment later it brings all the rest.">
             <span>Cursed piece</span>
             <select :value="cursed ?? ''" @change="curse($event)">
-                <option value="">None, all go on together</option>
+                <option value="">None, everything goes on together</option>
                 <option v-for="item in items" :key="item.group" :value="item.group">{{ item.name }}</option>
             </select>
         </label>

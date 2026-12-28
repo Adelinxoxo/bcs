@@ -16,8 +16,9 @@ export const ReadyToBeSummoned: RuleDefinition = {
     description: "Whoever may summon the player can call them from anywhere in the club: send them a beep "
         + "that starts with the summon text (or just \"summon\"), with the room attached. After a moment "
         + "the player is pulled into that room, whatever leash or locked door is in the way. If the "
-        + "room is full, they end up in the lobby. Their owner may always do it.",
+        + "room is full, they end up in the lobby. Whoever is in charge of them may always do it.",
     category: "Other",
+    inCharge: "May always summon them",
     bcxEquivalent: "alt_forced_summoning",
     settings: [
         {
@@ -57,7 +58,7 @@ export const ReadyToBeSummoned: RuleDefinition = {
                 if (!ctx.isEnforced()) {
                     return disqualified("rule is not enforced (or paused by its conditions)");
                 }
-                if (!ctx.isOwner(data.MemberNumber) && !membersValue(ctx.setting<unknown>("allowedMembers")).includes(data.MemberNumber)) {
+                if (!ctx.isInCharge(data.MemberNumber) && !membersValue(ctx.setting<unknown>("allowedMembers")).includes(data.MemberNumber)) {
                     return disqualified("sender is not on the allowed members list");
                 }
                 // The game hangs its own hidden data on the message

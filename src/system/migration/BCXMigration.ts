@@ -54,8 +54,6 @@ const BCX_UNMAPPED_RULES: readonly { id: string; name: string }[] = [
     { id: "speech_mandatory_words_in_emotes", name: "Establish mandatory words in emotes" },
     { id: "speech_limit_open_talking", name: "Limit talking openly" },
     { id: "speech_limit_emotes", name: "Limit using emotes" },
-    { id: "speech_restrict_whisper_receive", name: "Restrict receiving whispers" },
-    { id: "speech_restrict_beep_receive", name: "Restrict receiving beeps" },
     { id: "speech_greet_order", name: "Order to greet club" },
     { id: "greet_new_guests", name: "Greet new guests" },
     { id: "speech_using_honorifics", name: "Using honorifics" },
@@ -66,13 +64,10 @@ const BCX_UNMAPPED_RULES: readonly { id: string; name: string }[] = [
     { id: "block_using_unowned_items", name: "Prevent using items of others" },
     { id: "block_using_ggts", name: "Forbid using GGTS" },
     { id: "block_ui_icons_names", name: "Force-hide UI elements" },
-    { id: "block_antiblind", name: "Forbid the antiblind command" },
     { id: "block_action", name: "Forbid the action command" },
     { id: "block_BCX_permissions", name: "Prevent using BCX permissions" },
     { id: "block_curses_self_by_others", name: "Prevent accessing curses by others" },
     { id: "block_rules_self_by_others", name: "Prevent accessing rules by others" },
-    { id: "alt_eyes_fullblind", name: "Fully blind when eyes are closed" },
-    { id: "alt_blindfolds_fullblind", name: "Fully blind when blindfolded" },
     { id: "alt_field_of_vision", name: "Field of vision for eyes" },
     { id: "alt_always_slow", name: "Always leave rooms slowly" },
     { id: "alt_set_leave_slowing", name: "Set slowed leave time" },
@@ -166,6 +161,11 @@ const TRANSLATORS: Record<string, Translator> = {
     alt_hearing_whitelist: (d) => (isNumberArray(d.whitelistedMembers)
         ? { members: d.whitelistedMembers, includeGagged: d.ignoreGaggedMembersToggle === true }
         : null),
+    // Ours only knows people, so a role other than "owner" has to be looked at
+    speech_restrict_whisper_receive: (d) => (bcxRoleToOurs(d.minimumPermittedRole) === Role.BCOwner
+        ? { answer: text(d.autoreplyText, 1) !== null } : null),
+    speech_restrict_beep_receive: (d) => (isNumberArray(d.whitelistedMemberNumbers) && d.onlyWhenBound !== true
+        ? { allowedMembers: d.whitelistedMemberNumbers, answer: text(d.autoreplyText, 1) !== null } : null),
     alt_seeing_whitelist: (d) => (isNumberArray(d.whitelistedMembers) ? { members: d.whitelistedMembers } : null),
     alt_forced_summoning: (d) => {
         const result: Record<string, unknown> = {};

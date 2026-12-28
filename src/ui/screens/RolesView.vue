@@ -267,7 +267,7 @@ function setAddRole(event: Event): void {
                 <option v-for="role in assignable" :key="roleKey(role)" :value="roleKey(role)">{{ roleLabel(role) }}</option>
             </select>
             <input
-                v-model="addDraft" type="text" inputmode="numeric" class="w-36"
+                v-model="addDraft" type="text" inputmode="numeric" class="w-44"
                 placeholder="Member number"
                 @keydown.enter.prevent="addFromInput()"
             >

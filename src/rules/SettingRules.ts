@@ -24,7 +24,10 @@ function preferenceSync(): void {
         OnlineSettings: Player.OnlineSettings,
         OnlineSharedSettings: Player.OnlineSharedSettings,
         GraphicsSettings: Player.GraphicsSettings,
+        // The server only tells the room when it gets the old name, so the game sends both
+        ItemPermission: Player.AllowedInteractions,
         AllowedInteractions: Player.AllowedInteractions,
+        RestrictionSettings: Player.RestrictionSettings,
     });
 }
 
@@ -324,6 +327,63 @@ export const ForceSensDepSetting = forcedSettingRule<string>({
     load: followSenses,
 });
 
+export const ForceHideMessages = forcedSettingRule<boolean>({
+    id: "settings.hideMessages",
+    setting: "Hide others' messages",
+    description: "Decides whether the player still reads what others say and do with each other while they are completely "
+        + "deaf and blind. The game always lets (brackets) through.",
+    choices: TOGGLE("Hidden while deaf and blind", "Always shown"),
+    defaultChoice: "Hidden while deaf and blind",
+    get: () => Player.ImmersionSettings?.SenseDepMessages,
+    set: (value) => {
+        Player.ImmersionSettings!.SenseDepMessages = value;
+    },
+});
+
+export const ForceUngarbled = forcedSettingRule<boolean>({
+    id: "settings.ungarbled",
+    setting: "Show ungarbled contents of messages if available",
+    description: "Decides whether the player can read what a gagged person really wanted to say, however deaf the player is. Only some people's "
+        + "games send that along.",
+    choices: TOGGLE("Shown", "Hidden"),
+    defaultChoice: "Hidden",
+    get: () => Player.ImmersionSettings?.ShowUngarbledMessages,
+    set: (value) => {
+        Player.ImmersionSettings!.ShowUngarbledMessages = value;
+    },
+});
+
+export const ForceBlindExamine = forcedSettingRule<boolean>({
+    id: "settings.blindExamine",
+    setting: "Disable examining when blind",
+    description: "Decides whether the player can still click other people and look at them while they see nothing.",
+    choices: TOGGLE("Not while blind", "Always possible"),
+    defaultChoice: "Not while blind",
+    get: () => Player.GameplaySettings?.BlindDisableExamine,
+    set: (value) => {
+        Player.GameplaySettings.BlindDisableExamine = value;
+    },
+});
+
+const BYPASSES = ["BypassStruggle", "SlowImmunity", "BypassNPCPunishments", "NoSpeechGarble"] as const;
+
+/** The four under "Restrictions" as one value: the names of those that are on. */
+export const ForceNoBypass = forcedSettingRule<string>({
+    id: "settings.noBypass",
+    setting: "Restrictions",
+    description: "The game lets players on the easiest difficulty skip things: struggling, being slowed down when they leave, "
+        + "punishments, and their own gag. With this rule all four are off.",
+    choices: [{ label: "Nothing is skipped", value: "" }],
+    defaultChoice: "Nothing is skipped",
+    canKeep: true,
+    get: () => Player.RestrictionSettings && BYPASSES.filter((name) => Player.RestrictionSettings[name]).join(),
+    set: (value) => {
+        for (const name of BYPASSES) {
+            Player.RestrictionSettings[name] = value.split(",").includes(name);
+        }
+    },
+});
+
 export const ForceHideNonAdjacent = forcedSettingRule<boolean>({
     id: "settings.hideNonAdjacent",
     setting: "Hide non-adjacent players while partially blind",
@@ -463,6 +523,7 @@ export const SETTING_RULES: readonly RuleDefinition[] = [
     ForceItemPermission,
     ForceLockpickingSelf,
     ForceSPRoomLock,
+    ForceNoBypass,
     ForceSafewordSetting,
     ForceArousalMeter,
     ForceArousalStutter,
@@ -471,7 +532,10 @@ export const SETTING_RULES: readonly RuleDefinition[] = [
     ForceBodyModAccess,
     ForceCosplayLock,
     ForceSensDepSetting,
+    ForceHideMessages,
+    ForceUngarbled,
     ForceHideNonAdjacent,
+    ForceBlindExamine,
     ForceBlindRoomGarbling,
     ForceRelogRestraints,
     ForceLeashedRoomChange,

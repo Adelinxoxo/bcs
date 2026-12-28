@@ -173,7 +173,7 @@ test("only a complete slave starts without being asked about presets", () => {
 test("the harshest presets leave out nothing the milder ones have, and every edge keeps its meter", () => {
     const of = (id: string) => RULE_PRESETS.find((p) => p.id === id)!.rules;
     // What only makes sense while the rest is still allowed
-    const covered = ["speech.gaggedOOC", "items.wardrobeRestrained", "control.leash"];
+    const covered = ["speech.gaggedOOC", "items.wardrobeRestrained", "control.leash", "sensory.fullClosedEyes"];
     for (const mild of ["doll", "immersive", "owned"]) {
         assert.deepEqual(Object.keys(of(mild)).filter((id) => !(id in of("complete")) && !covered.includes(id)), [], mild);
     }

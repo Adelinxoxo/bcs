@@ -15,8 +15,11 @@ import type { BCSCharacter } from "@/utils/BCSCharacter";
 import appLogo from "@/images/logo.svg";
 import { Role, RoleNames } from "@/system/Roles";
 import { planPermissions, setupById } from "@/system/setup/Setups";
-import { MAX_OWN_PRESETS, presetPayload } from "@/system/rules/RulePresets";
-import type { ActivePreset, RulePreset } from "@/system/rules/RulePresets";
+import {
+    MAX_OWN_PRESETS, OWN_PRESET, freePresetName, presetPayload, receivePreset, resolvePreset, sameRules, sharePreset,
+} from "@/system/rules/RulePresets";
+import type { ActivePreset, RulePreset, SharedPreset } from "@/system/rules/RulePresets";
+import type { RuleDefinition } from "@/system/rules/RuleTypes";
 import type { SetupId, SetupPlan } from "@/system/setup/Setups";
 import { modalAsk, modalConfirm, modalInfo } from "@/gui/Modal";
 import type Authority from "@/modules/Authority";
@@ -404,8 +407,10 @@ export default class Core extends ModuleInstance {
             if (withdrawn?.aborted) {
                 return "it was taken back";
             }
+            const first = question.split("\n")[0]!, who = `${nameOf(sender)} (#${senderNumber})`;
+            const about = first.startsWith(`${who} `) ? `, who ${first.slice(who.length + 1)}` : `: ${first}`;
             this.ModuleManager.getModule<Logging>("logging")
-                ?.log("authority", `You said ${yes ? "yes" : "no"} to ${nameOf(sender)} (#${senderNumber}): ${question.split("\n")[0]}`);
+                ?.log("authority", `You said ${yes ? "yes" : "no"} to ${who}${about}`);
             if (yes) {
                 return null;
             }
@@ -435,6 +440,47 @@ export default class Core extends ModuleInstance {
         }
     }
 
+    /** The rules a preset can hold here. */
+    private get ruleDefinitions(): readonly RuleDefinition[] {
+        return this.ModuleManager.getModule<Rules>("rules")?.Definitions ?? [];
+    }
+
+    /** Presets the player saved, as they are given to somebody else (all of them without a name). */
+    sharedRulePresets(name?: string): SharedPreset[] {
+        const definitions = this.ruleDefinitions;
+        return this.OwnRulePresets
+            .map((raw) => resolvePreset(raw, (id) => definitions.some((d) => d.id === id)))
+            .filter((preset): preset is RulePreset => preset?.id === OWN_PRESET && (name === undefined || preset.name === name))
+            .map((preset) => sharePreset(preset, definitions));
+    }
+
+    /** Saves presets somebody shared. Nothing is switched on by that, and nothing the player has is replaced. */
+    addSharedPresets(raw: unknown): { added: RulePreset[]; known: RulePreset[]; leftOut: number; noRoom: number } {
+        const result = { added: [] as RulePreset[], known: [] as RulePreset[], leftOut: 0, noRoom: 0 };
+        for (const one of (Array.isArray(raw) ? raw : [raw]).slice(0, MAX_OWN_PRESETS)) {
+            const received = receivePreset(one, this.ruleDefinitions);
+            if (!received) {
+                continue;
+            }
+            const { preset, leftOut } = received;
+            const mine = this.sharedRulePresets().map((p) => receivePreset(p, this.ruleDefinitions)?.preset);
+            const same = mine.find((p) => p !== undefined && sameRules(p.rules, preset.rules));
+            if (same) {
+                result.known.push(same);
+                continue;
+            }
+            if (this.OwnRulePresets.length >= MAX_OWN_PRESETS) {
+                result.noRoom++;
+                continue;
+            }
+            const named = { ...preset, name: freePresetName(preset.name, this.OwnRulePresets.map((p) => p.name ?? "")) };
+            this.saveOwnRulePreset(named);
+            result.added.push(named);
+            result.leftOut += leftOut;
+        }
+        return result;
+    }
+
     deleteOwnRulePreset(name: string): void {
         this.Data.rulePresets = this.OwnRulePresets.filter((p) => p.name !== name);
     }
@@ -442,10 +488,14 @@ export default class Core extends ModuleInstance {
     /** Wipes BCS and starts over. When this may happen is up to strict mode's reset. */
     async factoryReset(): Promise<boolean> {
         const lockedOut = this.isLockedOut();
-        if (!await this.Storage.confirmWipe() || this.resetRefusal() !== null) {
+        const bets = this.ModuleManager.getModule<Bets>("bets");
+        const outfits = bets?.Sets.some((set) => set.clothes) ? "Your saved outfits are deleted too. Save them as a file first if you want to keep them: Bets, Your outfits and restraints.\n\n" : "";
+        if (!await this.Storage.confirmWipe(outfits) || this.resetRefusal() !== null) {
             return false;
         }
         await this.ModuleManager.getModule<Overlap>("overlap")?.giveBack();
+        bets?.returnClothes();
+        bets?.forgetSets();
         this.Storage.wipe();
         if (ServerPlayerIsInChatRoom()) {
             SendAction(`${Player.Nickname || Player.Name} has wiped their BCS${lockedOut ? " to get their control back" : ""}.`);
@@ -857,6 +907,7 @@ export default class Core extends ModuleInstance {
         const save = this.Storage.Data;
         const savedVersion = parseBCSVersion(save.version);
         const current = parseBCSVersion(BCS_VERSION);
+        const rules = this.ModuleManager.getModule<Rules>("rules");
         if (savedVersion === null || current === null) {
             warn(`Could not compare versions (save: ${save.version}, current: ${BCS_VERSION})`);
             // Still re-stamp an unparsable saved version, or this warning
@@ -870,6 +921,7 @@ export default class Core extends ModuleInstance {
             this.queueChatNotice([
                 `&#128276; ${BCS_APP_NAME} updated to v${BCS_VERSION}.`,
                 ...(CHANGES.find((c) => c.version === BCS_VERSION)?.changes ?? []).slice(0, 5).map((line) => `- ${EscapeHtml(line)}`),
+                ...(rules?.PresetIsOld ? [`Your preset "${EscapeHtml(rules.ActivePreset!.name)}" has got more rules. For you nothing changes until it is put on again.`] : []),
             ]);
             if (!ServerPlayerIsInChatRoom()) {
                 InfoBeep(`${BCS_APP_NAME} updated to v${BCS_VERSION}!`, 8000);

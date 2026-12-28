@@ -142,7 +142,7 @@ button {
     border: none;
     cursor: pointer;
 }
-input, select {
+input, select, textarea {
     font: inherit;
     color: var(--bcs-text);
     background: var(--bcs-bg);
@@ -150,9 +150,12 @@ input, select {
     border-radius: 6px;
     padding: 4px 8px;
 }
-input:focus, select:focus {
+input:focus, select:focus, textarea:focus {
     outline: 2px solid var(--bcs-accent);
     outline-offset: -1px;
+}
+textarea {
+    resize: vertical;
 }
 input::placeholder {
     color: color-mix(in srgb, var(--bcs-text) 45%, transparent);

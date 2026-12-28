@@ -228,9 +228,9 @@ export default class StorageManager {
     }
 
     /** Asks for the member number before a wipe; whether it was right. */
-    async confirmWipe(): Promise<boolean> {
+    async confirmWipe(also = ""): Promise<boolean> {
         return await modalPrompt(
-            "Are you sure you want to wipe all BCS data?\nThis cannot be undone!\nEnter your member number to confirm:",
+            `${also}Are you sure you want to wipe all BCS data?\nThis cannot be undone!\nEnter your member number to confirm:`,
         ) === Player.MemberNumber?.toString();
     }
 

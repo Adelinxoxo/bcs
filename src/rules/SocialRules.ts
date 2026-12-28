@@ -1,5 +1,6 @@
 import { RuleDefinition } from "@/system/rules/RuleTypes";
 import { membersValue } from "@/system/gui/Settings";
+import { isRuleSend } from "@/rules/speechUtils";
 
 /**
  * Social rules batch 2: full beep blocking and friend-list protection.
@@ -11,9 +12,10 @@ import { membersValue } from "@/system/gui/Settings";
 export const ForbidBeeps: RuleDefinition = {
     id: "social.forbidBeeps",
     name: "Forbid sending beeps",
-    description: "The player cannot send any beeps, except to the people picked below. Being leashed or "
-        + "summoned still works.",
+    description: "The player cannot send any beeps, except to whoever is in charge of them and to the people picked "
+        + "below. Being leashed or summoned still works.",
     category: "Social",
+    inCharge: "Can always be beeped",
     announceAttempt: "{Name} tried to send a beep, which a rule forbids.",
     announceViolation: "{Name} sent a beep, which a rule forbids.",
     settings: [{
@@ -24,7 +26,7 @@ export const ForbidBeeps: RuleDefinition = {
     }],
     load(ctx) {
         const allowed = (target: number | null): boolean =>
-            target !== null && (ctx.isOwner(target) || membersValue(ctx.setting("allowedMembers")).includes(target));
+            target !== null && (ctx.isInCharge(target) || membersValue(ctx.setting("allowedMembers")).includes(target));
         // Set while the message-level hook forwards an allowed beep to
         // ServerSend, so the backstop below does not inspect it twice
         let forwarding = false;
@@ -56,7 +58,7 @@ export const ForbidBeeps: RuleDefinition = {
         // Backstop for mods that send plain beeps directly
         ctx.hook("ServerSend", 6, (args, next) => {
             const [event, data] = args as unknown as [string, { BeepType?: string; MemberNumber?: number }];
-            if (forwarding || event !== "AccountBeep"
+            if (forwarding || isRuleSend() || event !== "AccountBeep"
                 || (typeof data?.BeepType === "string" && data.BeepType !== "")) {
                 return next(args);
             }
@@ -77,8 +79,10 @@ export const ForbidBeeps: RuleDefinition = {
 export const ForbidFriendListChanges: RuleDefinition = {
     id: "social.friendListChanges",
     name: "Forbid friend-list changes",
-    description: "The player cannot add or remove friends. Pick below which of the two.",
+    description: "The player cannot add or remove friends. Pick below which of the two. Whoever is in charge of them can "
+        + "always be added, because the game only delivers beeps from friends.",
     category: "Social",
+    inCharge: "Can still be added as a friend",
     announceAttempt: "{Name} tried to change the friend list, which a rule forbids.",
     announceViolation: "{Name} changed the friend list, which a rule forbids.",
     settings: [
@@ -101,7 +105,7 @@ export const ForbidFriendListChanges: RuleDefinition = {
         ctx.hook("ChatRoomListUpdate", 6, (args, next) => {
             const [list, adding, memberNumber] = args;
             if (list === Player.FriendList
-                && ((adding && ctx.setting<boolean>("blockAdding"))
+                && ((adding && ctx.setting<boolean>("blockAdding") && !ctx.isInCharge(memberNumber))
                     || (!adding && ctx.setting<boolean>("blockRemoving")))) {
                 const target = typeof memberNumber === "number" ? memberNumber : null;
                 if (ctx.isEnforced()) {

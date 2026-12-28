@@ -164,7 +164,7 @@ export class UIWindow {
             err("Something in the window broke:", error);
             if (!this.broke) {
                 this.broke = true;
-                TellPlayer("Something in the BCS window does not work, sorry. Please tell adelinxoxo on Discord what you clicked, so it can be fixed.");
+                TellPlayer("Something in the BCS window does not work, sorry. Type /bcs report to copy a report, and send it to adelinxoxo on Discord with what you clicked, so it can be fixed.");
             }
         };
         this.vueApp.provide(BCS_KEY, this.core);

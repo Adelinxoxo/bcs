@@ -92,17 +92,20 @@ beforeEach(async () => {
     g.window = globalThis;
     g.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
     g.Player = {
-        MemberNumber: ME, Name: "Sub", Nickname: "", BlackList: [], GhostList: [], WhiteList: [], FriendList: [], Lovership: [],
+        MemberNumber: ME, Name: "Sub", Nickname: "", ExtensionSettings: {}, BlackList: [], GhostList: [], WhiteList: [], FriendList: [], Lovership: [],
         Ownership: { MemberNumber: OWNER, Name: "Owner", Stage: 1, Start: 0 },
     };
     g.ChatRoomCharacter = [];
     g.ChatRoomData = null;
     g.ServerPlayerIsInChatRoom = () => false;
+    g.ServerPlayerExtensionSettingsSync = () => {};
     g.ServerIsConnected = true;
     g.CurrentTime = 1_800_000_000_000;
     g.LZString = { compressToBase64: (s: string) => s, decompressFromBase64: (s: string) => s };
     g.ServerSend = (event: string, d: { Dictionary?: unknown }) => { sent.push({ event, data: d }); };
     g.ChatRoomSendLocal = () => {};
+    g.ChatRoomMessageHandlers = [];
+    g.ChatRoomRegisterMessageHandler = (handler: unknown) => { (g.ChatRoomMessageHandlers as unknown[]).push(handler); };
     g.ServerShowBeep = (text: string) => { beeps.push(text); };
     g.CurrentScreen = "ChatRoom";
     g.CurrentCharacter = null;
@@ -116,7 +119,7 @@ beforeEach(async () => {
         },
         SDK: {
             addHook: (_owner: string, name: string, _priority: number, hook: Hook) => { (hooks[name] ??= []).push(hook); return () => {}; },
-            removeHooks: () => {}, patchFunction: () => {}, bcxInstalled: () => bcx.rule !== null || bcx.own !== null,
+            otherMods: () => ["Other 1.2.3"], removeHooks: () => {}, patchFunction: () => {}, bcxInstalled: () => bcx.rule !== null || bcx.own !== null,
             bcxAPI: () => (bcx.own ? ownBCX : { getRuleState: () => bcx.rule }),
         },
         Events: { emit: () => {}, on: () => () => {} },

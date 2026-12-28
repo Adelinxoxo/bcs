@@ -2,9 +2,11 @@
 import { computed, inject, ref } from "vue";
 import { NAV_KEY } from "@/ui/nav";
 import { useBcsVersion } from "@/ui/composables";
+import OutfitFiles from "@/ui/components/OutfitFiles.vue";
 import Migration from "@/ui/screens/Migration.vue";
 import { copyExportCode, decodeExport, encodeExport } from "@/utils/ExportImport";
 import { jsonClone } from "@/utils/BCUtils";
+import type Core from "@/modules/Core";
 import type Curses from "@/modules/Curses";
 import type Relationships from "@/modules/Relationships";
 import type Rules from "@/modules/Rules";
@@ -12,6 +14,7 @@ import type Rules from "@/modules/Rules";
 const nav = inject(NAV_KEY)!;
 const { version, touch, core } = useBcsVersion();
 
+const coreModule = core.ModuleManager.getModule<Core>("core")!;
 const rules = core.ModuleManager.getModule<Rules>("rules");
 const curses = core.ModuleManager.getModule<Curses>("curses");
 const relationships = core.ModuleManager.getModule<Relationships>("relationships");
@@ -32,7 +35,7 @@ function importAll(code: string): number {
     if (typeof payload !== "object" || payload === null) {
         return 0;
     }
-    const parts = payload as { rules?: unknown; curses?: unknown; relationships?: unknown };
+    const parts = payload as { rules?: unknown; curses?: unknown; relationships?: unknown; presets?: unknown };
     let applied = 0;
     if (parts.rules !== undefined && rules?.canEdit()) {
         applied += rules.importCode(encodeExport("rules", parts.rules));
@@ -43,7 +46,13 @@ function importAll(code: string): number {
     if (parts.relationships !== undefined && relationships) {
         applied += relationships.importCode(encodeExport("relationships", parts.relationships));
     }
-    return applied;
+    return applied + importPresets(parts.presets);
+}
+
+/** How many of the presets are there afterwards. */
+function importPresets(raw: unknown): number {
+    const result = coreModule.addSharedPresets(raw);
+    return result.added.length + result.known.length;
 }
 
 const sections = computed<Section[]>(() => {
@@ -70,6 +79,16 @@ const sections = computed<Section[]>(() => {
             doImport: (code) => curses!.importCode(code),
         },
         {
+            key: "presets",
+            label: "Saved presets",
+            unit: "preset",
+            info: `${coreModule.sharedRulePresets().length} of your own. To share a single one: Rules, then All about presets`,
+            canExport: coreModule.sharedRulePresets().length > 0,
+            canImport: true,
+            doExport: () => copyExportCode(encodeExport("presets", coreModule.sharedRulePresets())),
+            doImport: (code) => importPresets(decodeExport(code, "presets")),
+        },
+        {
             key: "relationships",
             label: "Names",
             unit: "custom name",
@@ -90,6 +109,7 @@ const sections = computed<Section[]>(() => {
                 rules: rules!.exportPayload(),
                 curses: jsonClone(curses!.Data.slots),
                 relationships: jsonClone(relationships!.Data.entries),
+                presets: coreModule.sharedRulePresets(),
             })),
             doImport: (code) => importAll(code),
         },
@@ -135,7 +155,7 @@ function openMigration(): void {
 <template>
     <div class="flex max-w-3xl flex-col">
         <p class="pb-3 text-fg-dim">
-            Export copies a code you can keep or give to someone. Import takes such a code, also one from BC+.
+            Export copies a code you can keep or give to someone. Import takes such a code.
         </p>
         <div
             v-for="section in sections"
@@ -167,7 +187,7 @@ function openMigration(): void {
                 <input
                     v-model="importDraft"
                     type="text" class="flex-1"
-                    placeholder="Paste a code from BCS or BC+"
+                    placeholder="Paste a code from BCS"
                     @keydown.enter.prevent="applyImport(section)"
                 >
                 <button
@@ -177,6 +197,14 @@ function openMigration(): void {
                 >Apply</button>
             </div>
             <p v-if="importOpen === section.key && importResult" class="pt-1 text-sm text-fg-dim">{{ importResult }}</p>
+        </div>
+
+        <div class="flex flex-col gap-2 px-1 py-3" style="border-top: 1px solid var(--bcs-border);">
+            <span>
+                <span class="block font-semibold">Outfits and restraints</span>
+                <span class="block text-sm text-fg-dim">What you saved under Bets. Too big for a code, so it is a file. Backups of BCOM can be loaded as well.</span>
+            </span>
+            <OutfitFiles />
         </div>
 
         <div v-if="bcxInstalled" class="flex items-center gap-3 px-1 py-3" style="border-top: 1px solid var(--bcs-border);">

@@ -8,7 +8,7 @@ const NEEDS: Record<string, { settings: string[]; text: string }> = {
     "speech.wordReplace": { settings: ["replacements"], text: "Fill in at least one word and what it becomes." },
     "rooms.entry": { settings: ["allowedRooms"], text: "Fill in at least one room." },
     "other.listenToMyVoice": { settings: ["sentences"], text: "Fill in at least one sentence." },
-    "sensory.hearingWhitelist": { settings: ["members"], text: "Pick at least one person." },
+    "sensory.hearingWhitelist": { settings: ["members", "inCharge"], text: "Pick at least one person." },
     "sensory.seeingWhitelist": { settings: ["members"], text: "Pick at least one person." },
     "body.forbiddenPoses": { settings: ["poses"], text: "Fill in at least one pose." },
     "body.forcedPosition": { settings: ["fullPose", "armsPose", "legsPose"], text: "Pick at least one pose." },

@@ -1,5 +1,38 @@
 # BCS change log
 
+## 0.3.0
+
+- Whoever is in charge of the player gets through the rules: their owner in the game, whoever has their keys, and whoever put the preset on them that a rule belongs to. The last one ends with the preset. Until now only the owner did. It counts for sending whispers, beeps and beep messages, clicking others, profiles, being summoned and being put on a leash. The page of each of these rules names the people, and the Rules tab shows them under the preset
+- Doll: at the mercy of the whole room. Everyone who is not on the blacklist can use items on them (before: whoever could already) and change their clothes, body, ears and tail. Comes when summoned, can't change friends or lovers, can't use admin powers. On their own body only a wiggle is left. Whispers from whoever is in charge are always understood
+- Complete Submission: no longer blind and deaf by itself. They can do nothing at all, but notice everything. Whispers and beeps only arrive from whoever is in charge
+- Unheard: blind and deaf, and cut off from the room. Nothing others say or do among themselves arrives, not even in brackets, only what is done to the player, and whispers and beeps from whoever is in charge
+- Immersive: sensory deprivation "Total" instead of "Heavy", completely blind with any blindfold or with closed eyes, being led away on a leash, back into the same room after a relog
+- Immersive, Doll, Complete Submission and Unheard: everything worn counts in full, and any blindfold takes all of the sight. The game showed the deaf what gagged people really wanted to say, let the blind examine others, and lets players on the easiest difficulty skip struggling and their own gag. BCX's .antiblind is off as well
+- Owner's property and Pet: the game's shortcuts for struggling and gags are off. Pet: others can swap their ears and tail, and beeps can't have words
+- Presets that are on already stay as they are. The Rules tab says that there is a newer version and puts it on with one click. When an old Complete Submission ends, the blindness and deafness it brought end too
+- New rules: "Restrict receiving whispers", "Restrict receiving beeps", "Cut off from the room", "Forbid the antiblind command", "Fully blind when blindfolded", "Fully blind when eyes are closed", "Forbid using admin powers", and the settings "Hide others' messages", "Show ungarbled contents of messages if available", "Disable examining when blind" and "Restrictions"
+- "Forbid activities" can leave all, only small, or only a wiggle on the own body. "Hearing whitelist" can include whoever is in charge, and only count for whispers
+- "Forbid friend-list changes" lets the player add whoever is in charge, because the game only delivers beeps from friends. They can't be put on the blacklist or ghostlist while "Prevent blacklisting" is on
+- "Forbid touching others" also covers "Change clothes" in the menu for a right click
+- "Force 'Item permission'": others in the room notice the change at once. Until now their game kept the old value until the player joined a room again
+- "Hearing whitelist": understanding gagged people works again, for those whose game sends along what they meant
+- Own presets can be shared: "Copy as a code" on a saved preset, and a place to paste a code, both under Rules, All about presets. The code holds the rules and their settings, no lists of people, and fits into one chat message. Adding one switches nothing on, never replaces a preset, and says how many rules are left out when it comes from a newer BCS. "Export and import" does all saved presets at once, and "Everything" has them too
+- Bets: outfits. Under Bets, "Your outfits and restraints", the complete outfit of anybody in the room can be saved, clothes and restraints, or only the restraints. At the table it is a stake of its own, with a picture of how it would look on whoever loses, or as a mystery. Body, face and hair never change, and nothing goes where something is cursed or worn already
+- A lost outfit: the player's own clothes are put away and come back when the bet is over, also after a relog. Until then they cannot change what they wear. Others in the room can, and that stays. When the winner is the owner or the only one in control, only they can. Things that only owners, lovers or family can use, like a slave collar, are never saved in an outfit
+- Outfits are saved with the account in the game, apart from the rest, up to 100 of them. They are packed small, so that a big backup of BCOM fits. "Keep a copy" saves all as a file and loads one, a backup of BCOM too. A single one can be copied as a code, the same kind that BCX, WCE and BCOM use, and their codes can be pasted
+- A full reset gives the player their own clothes back first, and says that the saved outfits go
+- Lost restraints stay off when somebody else takes them off by changing everything at once, like in the wardrobe. Whoever does that to a cursed place is told about the curse again. Both had stopped working because the game changed how it passes this on
+- "Report a problem" on Home and in the help, and `/bcs report`, also with tied hands in hardcore mode: a text with the versions, the other add-ons, the setup and the last errors of BCS. The names and numbers of the player, their friends and everybody in the room are taken out. BCS sends nothing itself, the player copies it
+- A mistake in BCS no longer stops the game from drawing or from taking messages in: what BCS hooks into goes on without it, and the mistake is in the report
+- Codes can be read when a chat program broke them into lines, and a code pasted in the wrong place says where it belongs
+- A saved preset that turns the game's safeword off says so on its card
+- Copying from BCX: its rules for receiving whispers and beeps for .antiblind, and for being fully blind have a counterpart now
+- Whoever sees nothing cannot tell from a list who is in the room any more: under Bets, and with `/bcs who` and `/bcs debug`
+- Somebody with the Dominant setup reads under Rules and Curses that nothing applies to them, and where to put rules on others. Before, a click on a preset did nothing, without a word
+- On somebody whose BCS is older, the Rules tab says that they get the older version of a preset. An outfit cannot be bet with them, and it says why
+- A page always opens at its top, and going back finds the one before where it was left
+- The log says "You said yes to Anna (#1), who wants to bet with you" instead of the name twice
+
 ## 0.2.2
 
 - Messages from rules: the same one at most every 3 minutes, and at most 3 different ones in half a minute. Where a rule comes from and who can lift it is said once an hour for everything with the same answer, not for each rule of a preset. Missing buttons are explained at most every 10 minutes, and each rule once until the next login. With a menu open, where the chat is not in sight, the pop-up still comes. Ten minutes of trying things as a Doll: 26 lines instead of 75

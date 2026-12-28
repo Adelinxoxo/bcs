@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef } from "vue";
 import { useBcsVersion } from "@/ui/composables";
-import { LENGTHS, lengthText, pickedName } from "@/system/bets/BetTypes";
+import { LENGTHS, lengthText, pickedName, piecesText } from "@/system/bets/BetTypes";
 import type { SetItem, StakeKind } from "@/system/bets/BetTypes";
 import { RULE_PRESETS } from "@/system/rules/RulePresets";
 import { describeRule } from "@/system/rules/RuleTypes";
 import { listed } from "@/system/bets/Cover";
+import OutfitPicture from "@/ui/components/OutfitPicture.vue";
+import SaveWorn from "@/ui/components/SaveWorn.vue";
 import { MemberNumberToName } from "@/utils/Messaging";
 import { unfinished } from "@/system/rules/Unfinished";
 import ItemsEditor from "@/ui/screens/ItemsEditor.vue";
@@ -26,16 +28,18 @@ const NOTES: Partial<Record<Choice, string>> = {
     preset: `${mine ? "You get" : "They get"} a whole set of rules when ${mine ? "you lose" : "they lose"}.`,
     craft: `One of your crafted items goes on ${mine ? "you" : "them"} and comes back when ${mine ? "you take" : "they take"} it off.`,
     set: `Restraints go on ${mine ? "you" : "them"} and come back when ${mine ? "you take" : "they take"} them off. Others can take them off.`,
+    outfit: `${mine ? "Your clothes come off and you wear" : "Their clothes come off and they wear"} this outfit until the bet is over. Then ${mine ? "you get your" : "they get their"} own clothes back.`,
 };
 const AMOUNTS = LENGTHS.map((length) => length.minutes).filter((m) => m > 0);
 
-type Choice = "rule" | "preset" | "craft" | Exclude<StakeKind, "rules">;
+type Choice = "rule" | "preset" | "craft" | "outfit" | Exclude<StakeKind, "rules">;
 const KINDS: { id: Choice; label: string; kind: StakeKind }[] = [
     { id: "time", label: mine ? "Your time" : "Their time", kind: "time" },
     { id: "rule", label: "Rules", kind: "rules" },
     { id: "preset", label: "A preset", kind: "rules" },
     { id: "craft", label: "Crafted item", kind: "set" },
     { id: "set", label: "Restraints", kind: "set" },
+    { id: "outfit", label: "Outfit", kind: "set" },
     { id: "double", label: "Double or nothing", kind: "double" },
     { id: "freedom", label: "Freedom", kind: "freedom" },
 ];
@@ -82,10 +86,24 @@ const preset = ref(0);
 
 const sets = computed(() => {
     version.value;
-    return bets.Sets;
+    return bets.Sets.filter((s) => !s.clothes);
 });
-/** Which set; -1 = picked right here. */
-const set = ref(bets.Sets.length > 0 ? 0 : -1);
+/** Which set; nothing = picked right here. */
+const set = ref(sets.value[0]?.id ?? "");
+const outfits = computed(() => {
+    version.value;
+    return bets.Sets.filter((s) => s.clothes);
+});
+const outfit = ref(outfits.value[0]?.id ?? "");
+/** Whether to save another outfit right here; without any there is nothing else to do. */
+const saving = ref(false);
+/** The saved one that is chosen. */
+const saved = computed(() => {
+    const id = kind.value === "outfit" ? outfit.value : kind.value === "set" ? set.value : "";
+    version.value;
+    return bets.Sets.find((s) => s.id === id);
+});
+const clothes = computed(() => saved.value?.clothes ?? []);
 const picked = shallowRef<{ items: SetItem[]; cursed?: SetItem["group"] }>({ items: [] });
 const hidden = ref(false);
 
@@ -95,7 +113,7 @@ const craftSearch = ref("");
 const foundCrafts = computed(() => crafts.filter((item) => item.name.toLocaleLowerCase().includes(craftSearch.value.trim().toLocaleLowerCase())));
 const craft = shallowRef<SetItem | null>(null);
 
-const wanted = computed(() => (kind.value === "craft" ? craft.value ? [craft.value] : [] : kind.value === "set" ? (sets.value[set.value] ?? picked.value).items : []));
+const wanted = computed(() => (kind.value === "craft" ? craft.value ? [craft.value] : [] : kind.value === "set" ? (saved.value ?? picked.value).items : saved.value?.items ?? []));
 /** Nothing goes where something is already: that could be a present, or their owner's. */
 const there = (group: SetItem["group"]): string | null => bets.takenBy(props.who, group);
 const items = computed(() => {
@@ -105,10 +123,10 @@ const items = computed(() => {
 const takenNote = computed(() => {
     const out = wanted.value.filter((item) => !items.value.includes(item));
     return out.length === 0 ? null : `${mine ? "You have" : "They have"} something on there already: ${listed(out.map((item) => there(item.group) ?? item.name))}. `
-        + `${items.value.length === 0 ? "Pick something for a free place." : `Left out: ${listed(out.map((item) => item.name))}.`} What ${mine ? "you wear" : "they wear"} is never part of a bet.`;
+        + `${items.value.length === 0 && clothes.value.length === 0 ? "Pick something for a free place." : `Left out: ${listed(out.map((item) => item.name))}.`} What ${mine ? "you wear" : "they wear"} is never part of a bet.`;
 });
 /** An LSCG curse is paid the moment it is on, so it needs no time. */
-const timeless = computed(() => items.value.length > 0 && items.value.every((item) => item.once));
+const timeless = computed(() => clothes.value.length === 0 && items.value.length > 0 && items.value.every((item) => item.once));
 const curseNote = computed(() => {
     version.value;
     return items.value.some((item) => item.once) ? bets.curseNote(props.who) : null;
@@ -117,14 +135,19 @@ const curseNote = computed(() => {
 /** Why the rest cannot be bet either, like an LSCG curse on somebody with an unlocked collar. */
 const refusal = computed(() => {
     version.value;
-    return items.value.length > 0 ? bets.stakeRefusal({ kind: "set", who: props.who, items: items.value }) : null;
+    return items.value.length + clothes.value.length > 0 ? bets.stakeRefusal({ kind: "set", who: props.who, items: items.value, clothes: clothes.value }) : null;
 });
 const coverNote = computed(() => {
     version.value;
     return items.value.length > 0 ? bets.coverNote(props.who, items.value) : null;
 });
 
-const ready = computed(() => kind.value !== null && (kind.value !== "rule" || chosen.value.length > 0) && (!["craft", "set"].includes(kind.value) || (items.value.length > 0 && refusal.value === null)));
+const clothesNote = computed(() => {
+    version.value;
+    return bets.clothesNote(props.who, clothes.value);
+});
+
+const ready = computed(() => kind.value !== null && (kind.value !== "rule" || chosen.value.length > 0) && (!["craft", "set", "outfit"].includes(kind.value) || (items.value.length + clothes.value.length > 0 && refusal.value === null)));
 
 function done(): void {
     const base = { who: props.who, minutes: Number(minutes.value) };
@@ -144,11 +167,14 @@ function done(): void {
             emit("add", { ...base, minutes: timeless.value ? 60 : base.minutes, kind: "set", name: craft.value!.name.slice(0, 60), items: items.value, hidden: hidden.value });
             break;
         case "set": {
-            const { cursed } = sets.value[set.value] ?? picked.value;
-            const name = sets.value[set.value]?.name ?? pickedName(items.value.map((item) => item.name));
+            const { cursed } = saved.value ?? picked.value;
+            const name = saved.value?.name ?? pickedName(items.value.map((item) => item.name));
             emit("add", { ...base, kind: "set", name, items: items.value, cursed, hidden: hidden.value });
             break;
         }
+        case "outfit":
+            emit("add", { ...base, kind: "set", name: saved.value!.name, items: items.value, clothes: clothes.value, cursed: saved.value!.cursed, hidden: hidden.value });
+            break;
         case "time":
             emit("add", { ...time.value, kind: "time" });
             break;
@@ -217,10 +243,19 @@ function done(): void {
         </template>
         <template v-else-if="kind === 'set'">
                 <select v-if="sets.length > 0" v-model="set" aria-label="Set of restraints">
-                    <option :value="-1">Pick items now</option>
-                    <option v-for="(s, i) in sets" :key="s.id" :value="i">{{ s.name }} ({{ s.items.length }} items{{ s.cursed ? ", cursed" : "" }})</option>
+                    <option value="">Pick items now</option>
+                    <option v-for="s in sets" :key="s.id" :value="s.id">{{ s.name }} ({{ s.items.length }} items{{ s.cursed ? ", cursed" : "" }})</option>
                 </select>
-                <ItemsEditor v-if="set === -1" :items="picked.items" :cursed="picked.cursed" :taken="there" @change="(items, cursed) => picked = { items, cursed }" />
+                <ItemsEditor v-if="!saved" :items="picked.items" :cursed="picked.cursed" :taken="there" @change="(items, cursed) => picked = { items, cursed }" />
+        </template>
+        <template v-else-if="kind === 'outfit'">
+            <select v-if="outfits.length > 0" v-model="outfit" aria-label="Outfit">
+                <option v-for="s in outfits" :key="s.id" :value="s.id">{{ s.name }} ({{ piecesText(s.clothes!.length) }}{{ s.items.length > 0 ? `, ${s.items.length} restraint${s.items.length === 1 ? "" : "s"}` : "" }}{{ s.cursed ? ", cursed" : "" }})</option>
+            </select>
+            <p v-else>You have no saved outfit yet. Save what somebody here is wearing:</p>
+            <OutfitPicture v-if="saved" :who="who" :items="items" :clothes="clothes" :name="saved.name" />
+            <SaveWorn v-if="saving || outfits.length === 0" outfit-only @saved="outfit = $event.id; saving = false" />
+            <button v-else class="self-start text-sm text-fg-dim underline underline-offset-2 hover:text-fg" @click="saving = true">Save a new one from somebody here</button>
         </template>
         <template v-else-if="kind === 'time'">
             <p class="text-fg-dim">Play for how long {{ mine ? "you stay" : `${bets.Other!.name} stays` }} as {{ mine ? "you are" : "they are" }}.</p>
@@ -250,10 +285,11 @@ function done(): void {
         <p v-else-if="kind === 'double'" class="text-fg-dim">What {{ mine ? "you still owe" : "they still owe you" }} from earlier bets lasts twice as long when {{ mine ? "you lose" : "they lose" }}, and is over when {{ mine ? "you win" : "they win" }}.</p>
         <p v-else-if="kind === 'freedom'" style="color: var(--bcs-owner);">{{ mine ? "If you lose, you become their submissive." : "If they lose, they become your submissive." }} It starts as a trial, as always in the club.</p>
 
-        <label v-if="kind === 'craft' || kind === 'set'" class="flex cursor-pointer items-center gap-3">
+        <label v-if="kind === 'craft' || kind === 'set' || (kind === 'outfit' && saved)" class="flex cursor-pointer items-center gap-3">
             <input v-model="hidden" type="checkbox" role="switch">
             <span>Keep it a mystery until it is lost</span>
         </label>
+        <p v-if="clothesNote" class="text-sm text-fg-dim">{{ clothesNote }}</p>
         <p v-if="takenNote" class="text-sm" style="color: var(--bcs-owner);">{{ takenNote }}</p>
         <p v-if="refusal" class="text-sm" style="color: var(--bcs-owner);">Not possible: {{ refusal }}.</p>
         <p v-if="coverNote" class="text-sm text-fg-dim">{{ coverNote }}</p>

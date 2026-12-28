@@ -86,6 +86,16 @@ export const ForbidCommands: RuleDefinition = {
     },
 };
 
+/** What is left of the activities on the player's own body, by the name of the option; undefined = everything. */
+const OWN_BODY: Record<string, readonly string[] | undefined> = {
+    "All of them": undefined,
+    "Small sounds and movements": [
+        "Wiggle", "Nod", "StruggleArms", "StruggleLegs",
+        "MoanGag", "MoanGagTalk", "MoanGagWhimper", "MoanGagGroan", "MoanGagAngry", "MoanGagGiggle",
+    ],
+    "Only a wiggle": ["Wiggle"],
+};
+
 /** The activities button disappears from the player's item dialogs. */
 export const ForbidActivities: RuleDefinition = {
     id: "control.activities",
@@ -101,6 +111,12 @@ export const ForbidActivities: RuleDefinition = {
         name: "allowSelf",
         label: "Still allow activities on their own body",
         default: false,
+    }, {
+        type: "option",
+        name: "ownBody",
+        label: "Which ones on their own body",
+        options: Object.keys(OWN_BODY),
+        default: "All of them",
     }],
     load(ctx) {
         ctx.hook("DialogMenuButtonBuild", 2, (args, next) => {
@@ -114,6 +130,19 @@ export const ForbidActivities: RuleDefinition = {
                 }
             }
             return result;
+        });
+        // Outside of what other add-ons put into the list
+        ctx.hook("ActivityAllowedForGroup", 20, (args, next) => {
+            const all = next(args);
+            const kinds = OWN_BODY[ctx.setting<string>("ownBody")];
+            if (!kinds || !args[0]?.IsPlayer() || !ctx.isEnforced()) {
+                return all;
+            }
+            const left = all.filter(({ Activity }) => kinds.includes(Activity.Name));
+            if (left.length < all.length) {
+                ctx.hides();
+            }
+            return left;
         });
     },
 };
@@ -148,9 +177,10 @@ const LEASH_ROLE_OPTIONS = ["BC Owner", "Co-Owner", "Lover", "Mistress", "Whitel
 export const RestrictLeashing: RuleDefinition = {
     id: "control.leash",
     name: "Restrict who may leash",
-    description: "Only people with the role picked below, or a higher one, can put the player on a leash. For "
-        + "everyone else it slips off.",
+    description: "Only whoever is in charge of the player, and people with the role picked below or a higher one, can put "
+        + "them on a leash. For everyone else it slips off.",
     category: "Protection",
+    inCharge: "Their leash always holds",
     bcxEquivalent: "alt_restrict_leashability",
     settings: [{
         type: "option",
@@ -167,7 +197,7 @@ export const RestrictLeashing: RuleDefinition = {
                 return next(args);
             }
             const threshold = roleFromName(ctx.setting<string>("minimumRole")) ?? Role.Owner;
-            if (ctx.highestRoleOf(sourceMemberNumber) <= threshold) {
+            if (ctx.isInCharge(sourceMemberNumber) || ctx.highestRoleOf(sourceMemberNumber) <= threshold) {
                 return next(args);
             }
             ctx.triggerAttempt(sourceMemberNumber);

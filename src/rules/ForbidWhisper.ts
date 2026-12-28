@@ -9,9 +9,10 @@ import { Role } from "@/system/Roles";
 export const ForbidWhisper: RuleDefinition = {
     id: "speech.forbidWhisper",
     name: "Forbid whispering",
-    description: "The player cannot send whispers to other people in the room, except their owner.",
+    description: "The player cannot whisper to anyone in the room, except to whoever is in charge of them.",
     category: "Speech",
     bcxEquivalent: "speech_restrict_whisper_send",
+    inCharge: "Can always be whispered to",
     announceAttempt: "{Name} tried to whisper, which a rule forbids.",
     announceViolation: "{Name} whispered, which a rule forbids.",
     settings: [{
@@ -30,7 +31,7 @@ export const ForbidWhisper: RuleDefinition = {
                 return next(args);
             }
             const target = typeof data.Target === "number" ? data.Target : null;
-            if (target !== null && (ctx.isOwner(target)
+            if (target !== null && (ctx.isInCharge(target)
                 || (ctx.setting<boolean>("allowLover") && ctx.highestRoleOf(target) <= Role.Lover))) {
                 return next(args);
             }

@@ -2,7 +2,8 @@
 import { placeName } from "@/utils/Places";
 import { computed, inject } from "vue";
 import { NAV_KEY } from "@/ui/nav";
-import { useBcsVersion } from "@/ui/composables";
+import { isDominant, useBcsVersion } from "@/ui/composables";
+import DominantNote from "@/ui/components/DominantNote.vue";
 import CurseSlot from "@/ui/screens/CurseSlot.vue";
 import SlotGrid from "@/ui/screens/SlotGrid.vue";
 import { LocalCurseAccess, RemoteCurseAccess } from "@/system/curses/CurseAccess";
@@ -32,6 +33,10 @@ const canEdit = computed(() => {
     return access.canEdit();
 });
 
+const dominant = computed(() => {
+    version.value;
+    return isDominant(core, props.member);
+});
 const slots = computed(() => {
     version.value;
     return Object.values(access.slots());
@@ -101,7 +106,7 @@ function toggleAnnounce(): void {
     <div v-else class="flex h-full flex-col gap-3">
         <div class="flex flex-wrap items-center gap-4">
             <button
-                v-if="canEdit"
+                v-if="canEdit && !dominant"
                 class="rounded-lg px-4 py-2 font-semibold"
                 style="background: var(--bcs-fill); color: var(--bcs-on-accent);"
                 @click="addCurse()"
@@ -118,9 +123,10 @@ function toggleAnnounce(): void {
             </label>
             <span v-if="!canEdit" class="text-sm text-fg-dim">You can look, but not change anything here.</span>
         </div>
+        <DominantNote v-if="dominant" what="Curses" :local="local" />
         <p v-if="slots.length === 0" class="max-w-3xl pt-1 text-fg-dim">
             Nothing is cursed yet.
-            <template v-if="canEdit">Pick a body part, and what is worn there now has to stay. After that you can allow other items too, add a lock, or set conditions for when it is in effect.</template>
+            <template v-if="canEdit && !dominant">Pick a body part, and what is worn there now has to stay. After that you can allow other items too, add a lock, or set conditions for when it is in effect.</template>
         </p>
 
         <div class="@container min-h-0 flex-1 overflow-y-auto">

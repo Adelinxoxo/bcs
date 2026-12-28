@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, onMounted, provide, ref } from "vue";
+import { computed, inject, nextTick, onMounted, provide, ref, watch } from "vue";
 import { NAV_KEY, WINDOW_KEY } from "@/ui/nav";
 import { useBcsVersion } from "@/ui/composables";
 import HelpPage from "@/ui/screens/HelpPage.vue";
@@ -65,7 +65,7 @@ const intro = computed(() => {
         home: "This is your own BCS. To control somebody else, open their profile in the game and click the heart lock on the left.",
         rules: "What you must do or cannot do. These rules are on you.",
         curses: "A cursed place on your body keeps what belongs there: when it is taken off, it comes back.",
-        bets: "Play for rules, restraints or time. What you won and what you lost is listed here too.",
+        bets: "Play for rules, restraints, outfits or time. What you won and what you lost is listed here too.",
         statistics: "How long you were tied, gagged and more, and which rules you broke.",
         logs: "What happened to you: broken rules, changes, bets and more.",
     };
@@ -324,6 +324,23 @@ function bet(): void {
 }
 
 const current = computed(() => nav.stack[nav.stack.length - 1]);
+
+/** A new page starts at the top; going back finds the page where it was left. */
+const body = ref<HTMLElement | null>(null);
+const left = new Map<number, number>();
+watch(() => [member.value, tab.value, nav.depth] as const, ([who, page, depth], [whoBefore, pageBefore, before]) => {
+    if (who !== whoBefore || page !== pageBefore) {
+        left.clear();
+    } else if (depth > before) {
+        left.set(before, body.value?.scrollTop ?? 0);
+    }
+    const to = depth < before ? left.get(depth) ?? 0 : 0;
+    void nextTick(() => {
+        if (body.value) {
+            body.value.scrollTop = to;
+        }
+    });
+});
 </script>
 
 <template>
@@ -437,7 +454,7 @@ const current = computed(() => nav.stack[nav.stack.length - 1]);
                         <h2 class="min-w-0 truncate text-lg font-semibold">{{ current?.title }}</h2>
                     </div>
                 </template>
-                <main v-show="!win.minimized.value" class="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 pt-4">
+                <main v-show="!win.minimized.value" ref="body" class="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 pt-4">
                     <p v-if="intro && !welcome && nav.depth === 1" class="max-w-3xl shrink-0 pb-3 text-sm text-fg-dim">{{ intro }}</p>
                     <div class="bcs-page">
                         <component :is="current.component" v-bind="current.props" v-if="current" :key="`${member}:${tab}:${nav.depth}`" />

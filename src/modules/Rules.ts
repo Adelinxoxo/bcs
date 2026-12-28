@@ -3,7 +3,7 @@ import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig, PermissionDefinition } from "@/system/module/ModuleTypes";
 import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
 import { Role } from "@/system/Roles";
-import { RuleContext, RuleDefinition, RuleStateData, UNHEARD, defaultRuleState } from "@/system/rules/RuleTypes";
+import { InCharge, RuleContext, RuleDefinition, RuleStateData, UNHEARD, defaultRuleState, inChargeOf } from "@/system/rules/RuleTypes";
 import { RULE_DEFINITIONS } from "@/rules/index";
 import { BCSMessageContent, BCSNotifyPlayer, chatInSight, nameOf, NotifyRefused, SendAction, SendBCSMessage, TellPlayer } from "@/utils/Messaging";
 import { decodeExport, encodeExport } from "@/utils/ExportImport";
@@ -13,7 +13,8 @@ import { debug, warn } from "@/system/Console";
 import type { Originator } from "@/system/module/ModuleTypes";
 import type Roles from "@/modules/Roles";
 import { Limiter } from "@/system/rules/Limiter";
-import { presetPayload, resolvePreset } from "@/system/rules/RulePresets";
+import { settingFits } from "@/system/gui/Settings";
+import { ONCE_PART, SAFEWORD_OFF, presetIsOld, presetPayload, resolvePreset } from "@/system/rules/RulePresets";
 import type { ActivePreset, RulePreset } from "@/system/rules/RulePresets";
 import type Core from "@/modules/Core";
 import type Authority from "@/modules/Authority";
@@ -39,7 +40,6 @@ const clashes = (id: string): boolean => CLASHING.has(id) || id.startsWith("sett
 type RemoteCommandResult = { ok: true; notify: string; log: string; label: string; note?: string } | { ok: false; reason: string };
 
 const SAFEWORD = "settings.safeword";
-const SAFEWORD_OFF = "It turns the game's safeword off.";
 /** Switching on this many rules in one go is as big a step as a preset. */
 const MANY_RULES = 5;
 const MINUTE = 60_000;
@@ -346,6 +346,35 @@ export default class Rules extends ModuleInstance {
         return preset && Object.keys(preset.rules).some((id) => this.peekRuleState(id).active) ? preset : null;
     }
 
+    /** Whether the preset has got more rules since it was put on. */
+    get PresetIsOld(): boolean {
+        return presetIsOld(this.ActivePreset, this.Data.presetBy);
+    }
+
+    /** Who put the preset on the player, or null when they did it themselves. */
+    get PresetGiver(): Originator | null {
+        const by = this.Data.presetBy as Originator | null | undefined;
+        if (by !== undefined) {
+            return by;
+        }
+        // Put on before 0.3.0, when only the rules knew who switched them on
+        return Object.keys(this.ActivePreset?.rules ?? {}).map((id) => this.peekRuleState(id))
+            .find((state) => state.active && state.addedBy && state.addedBy.member !== Player.MemberNumber)?.addedBy ?? null;
+    }
+
+    /**
+     * Who is in charge of the player as far as this rule goes: their owner, whoever has their keys, and
+     * whoever put the preset on them that the rule belongs to. Rules leave the way to these people open.
+     */
+    inCharge(id: string): InCharge[] {
+        const authority = this.ModuleManager.getModule<Authority>("authority");
+        const owner = Player.Ownership?.MemberNumber;
+        return inChargeOf(
+            typeof owner === "number" && authority?.isOwner(owner) ? { member: owner, name: Player.Ownership!.Name } : null,
+            authority?.KeyHolder, this.ActivePreset?.rules[id] ? this.PresetGiver : null,
+        );
+    }
+
     /** Whether the change being made right now may not touch this rule at all. */
     private presetMaySkip(id: string): boolean {
         return this.sealedByOwner(id) || this.sealedByBet(id) || this.isRuleCollarLocked(id);
@@ -363,7 +392,14 @@ export default class Rules extends ModuleInstance {
         if ((preset === null && raw !== null) || (preset !== null && this.Preset === "Dominant")) {
             return null;
         }
-        const old = this.ActivePreset?.rules ?? {}, next = preset?.rules ?? {};
+        const current = this.ActivePreset, next = preset?.rules ?? {};
+        const old = { ...current?.rules };
+        if (current && this.Data.presetBy === undefined) {
+            ONCE_PART[current.id]?.forEach((id) => { old[id] ??= {}; });
+        }
+        // Putting the changes back does not hand the player to somebody else
+        const giver = (current?.id === preset?.id && current?.name === preset?.name ? this.PresetGiver : null)
+            ?? (by && by.member !== Player.MemberNumber ? { member: by.member, name: by.name } : null);
         const before = Object.keys(old).length === 0 ? {} : { ...this.Data.beforePreset as Record<string, BeforePreset> };
         // A lost rule stays as the bet has it. The preset is under it, for when the bet is over
         const below = (id: string): RuleBefore | null =>
@@ -408,6 +444,7 @@ export default class Rules extends ModuleInstance {
         }
         this.Data.beforePreset = before;
         this.Data.preset = preset === null ? null : presetPayload(preset);
+        this.Data.presetBy = preset === null ? null : giver;
         if (this.ownerActing) {
             this.bets?.letGo(Object.keys(preset?.rules ?? {}));
         }
@@ -675,20 +712,7 @@ export default class Rules extends ModuleInstance {
         if (!setting || this.sealedByBet(id) || this.sealedByOwner(id)) {
             return false;
         }
-        // Legacy string shapes stay accepted for members/stringList: older
-        // clients (and old saves) still hold/send the comma-string form
-        const valid = (setting.type === "checkbox" && typeof value === "boolean")
-            || (setting.type === "option" && typeof value === "string" && setting.options.includes(value))
-            || (setting.type === "text" && typeof value === "string" && value.length <= (setting.maxChars ?? 256))
-            || (setting.type === "members" && (
-                (Array.isArray(value) && value.length <= 100
-                    && value.every((m) => typeof m === "number" && Number.isInteger(m) && m >= 0))
-                || (typeof value === "string" && value.length <= 500)))
-            || (setting.type === "stringList" && (
-                (Array.isArray(value) && value.length <= (setting.maxEntries ?? 50)
-                    && value.every((s) => typeof s === "string" && s.length <= (setting.maxChars ?? 200)))
-                || (typeof value === "string" && value.length <= 1000)));
-        if (!valid) {
+        if (!settingFits(setting, value)) {
             return false;
         }
         this.ruleState(id).settings[name] = value;
@@ -917,8 +941,8 @@ export default class Rules extends ModuleInstance {
                     TellPlayer(`${message} It is "${definition.name}": ${this.reasonFor(definition.id)}`);
                 }
             },
-            isOwner: (memberNumber: number) =>
-                this.ModuleManager.getModule<Authority>("authority")?.isOwner(memberNumber) === true,
+            inCharge: () => this.inCharge(definition.id).map(({ member }) => member),
+            isInCharge: (memberNumber) => this.inCharge(definition.id).some(({ member }) => member === memberNumber),
             highestRoleOf: (memberNumber: number) => {
                 const roles = this.ModuleManager.getModule<Roles>("roles");
                 return roles?.highestRole(memberNumber) ?? Role.Public;
@@ -1285,9 +1309,8 @@ export default class Rules extends ModuleInstance {
             for (const { action, value } of commands) {
                 const preset = action === "applyPreset" ? resolvePreset(value, (id) => this.registry.has(id)) : null;
                 if (preset !== null) {
-                    const about = preset.description || (SAFEWORD in preset.rules ? SAFEWORD_OFF : "");
                     return `${nameOf(sender)} (#${senderNumber}) wants to put you in the preset "${preset.name}" `
-                        + `(${Object.keys(preset.rules).length} rules).\n\n${about ? `${about}\n\n` : ""}Do you let them?`;
+                        + `(${Object.keys(preset.rules).length} rules).\n\n${preset.description ? `${preset.description}\n\n` : ""}Do you let them?`;
                 }
             }
         }

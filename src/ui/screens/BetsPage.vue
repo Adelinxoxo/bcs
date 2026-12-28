@@ -55,7 +55,7 @@ function until(debt: DebtInfo): string {
 /** Their winner and their owner can end it any time. */
 const mayLetOff = (debt: DebtInfo): boolean => character !== null && (debt.winner === Player.MemberNumber || authority.isOwnerOf(character));
 async function letOff(debt: DebtInfo, from: BCSCharacter | null = character): Promise<void> {
-    if (from && await modalConfirm(`Let ${from.Nickname} off?\n\n${debt.text}`)) {
+    if (from && await modalConfirm(`Let ${from.Nickname} off?\n\n${debt.text[0].toLocaleUpperCase()}${debt.text.slice(1)}`)) {
         bets.letOff(from, debt.id);
     }
 }
@@ -107,7 +107,7 @@ function flipAsk(): void {
             <h2 class="text-lg font-semibold">Make a bet</h2>
             <ol class="flex list-decimal flex-col gap-1 pl-5 text-fg-dim">
                 <li>Click who you want to play with. They get a yes or no question.</li>
-                <li>You both add what the loser pays: rules, restraints, time or freedom.</li>
+                <li>You both add what the loser pays: rules, restraints, an outfit, time or freedom.</li>
                 <li>When you both agree, a coin or dice decide. The loser pays automatically.</li>
             </ol>
             <div v-if="people.length > 0" class="flex flex-wrap gap-2">
@@ -121,7 +121,7 @@ function flipAsk(): void {
                     @click="ask(person.member)"
                 >{{ person.name }}</button>
             </div>
-            <p v-else>Nobody else in this room has BCS.</p>
+            <p v-else>You see nobody else with BCS in this room.</p>
             <p v-if="note" style="color: var(--bcs-owner);">{{ note }}</p>
             <label class="flex cursor-pointer items-center gap-3">
                 <SwitchBox role="switch" :on="asks" @flip="flipAsk()" />
@@ -131,7 +131,7 @@ function flipAsk(): void {
 
         <section v-if="local" class="flex flex-col gap-2">
             <h2 class="text-lg font-semibold">What you won</h2>
-            <p v-if="won.length === 0" class="text-fg-dim">Nobody in this room owes you anything. People you won from show up here while they are in the room with you.</p>
+            <p v-if="won.length === 0" class="text-fg-dim">Nobody you see here owes you anything. People you won from show up here while they are in the room with you.</p>
             <div
                 v-for="{ from, debt } in won"
                 :key="debt.id"

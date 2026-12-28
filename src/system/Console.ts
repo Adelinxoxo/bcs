@@ -1,4 +1,5 @@
 import { BCS_SHORT_NAME } from "@/system/Constants";
+import { noteProblem } from "@/system/Problems";
 
 const STYLES = {
     INFO: "color: #32CCCC",
@@ -26,7 +27,9 @@ export function warn(...args: unknown[]): void {
     emit("warn", STYLES.LOG, args);
 }
 
+/** Also remembered for the report a player can send. */
 export function err(...args: unknown[]): void {
+    noteProblem(...args);
     emit("error", STYLES.LOG, args);
 }
 

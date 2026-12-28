@@ -1,9 +1,9 @@
-import { RuleDefinition, RuleStateData, defaultRuleState } from "@/system/rules/RuleTypes";
+import { InCharge, RuleDefinition, RuleStateData, defaultRuleState, inChargeOf } from "@/system/rules/RuleTypes";
 import { COLLAR_RULES, readCollar } from "@/modules/Eternal";
 import { SendBCSMessage } from "@/utils/Messaging";
 import { jsonClone } from "@/utils/BCUtils";
 import type { ConditionData } from "@/system/conditions/Conditions";
-import { presetPayload, resolvePreset } from "@/system/rules/RulePresets";
+import { hasOldPresets, presetIsOld, presetPayload, resolvePreset } from "@/system/rules/RulePresets";
 import type { RulePreset } from "@/system/rules/RulePresets";
 import type Rules from "@/modules/Rules";
 import type { BCXEquivalentStatus } from "@/modules/Rules";
@@ -41,6 +41,12 @@ export interface RuleAccess {
     setOwnerLock(id: string, value: boolean): void;
     /** The rule preset in use, or null. */
     preset(): RulePreset | null;
+    /** Whether that preset has got more rules since it was put on. */
+    presetIsOld(): boolean;
+    /** The version of their BCS, when it is one that still has the old presets. */
+    oldPresets(): string | null;
+    /** Who the rule never cuts them off from. */
+    inCharge(id: string): InCharge[];
     /** Applies a rule preset right away (null switches the current one off). */
     applyPreset(preset: RulePreset | null): void;
     /**
@@ -147,6 +153,18 @@ export class LocalRuleAccess implements RuleAccess {
 
     preset(): RulePreset | null {
         return this.rules.ActivePreset;
+    }
+
+    presetIsOld(): boolean {
+        return this.rules.PresetIsOld;
+    }
+
+    oldPresets(): string | null {
+        return null;
+    }
+
+    inCharge(id: string): InCharge[] {
+        return this.rules.inCharge(id);
     }
 
     applyPreset(preset: RulePreset | null): void {
@@ -336,6 +354,27 @@ export class RemoteRuleAccess implements RuleAccess {
     preset(): RulePreset | null {
         const preset = resolvePreset(this.character.BCSData?.["rules"]?.["preset"], (id) => this.rules.getDefinition(id) !== undefined);
         return preset && Object.keys(preset.rules).some((id) => this.state(id).active) ? preset : null;
+    }
+
+    presetIsOld(): boolean {
+        return this.character.BCSVersion !== null && this.oldPresets() === null
+            && presetIsOld(this.preset(), this.character.BCSData?.["rules"]?.["presetBy"]);
+    }
+
+    oldPresets(): string | null {
+        return hasOldPresets(this.character.BCSVersion) ? this.character.BCSVersion : null;
+    }
+
+    /** As their own BCS sees it; it sends along who has the keys and who put the preset on. */
+    inCharge(id: string): InCharge[] {
+        if (this.oldPresets() !== null) {
+            // That way through is new
+            return [];
+        }
+        const owner = this.character.Character.Ownership;
+        const keys = this.authority?.remoteKeyHolder(this.character);
+        const giver = this.preset()?.rules[id] ? this.character.BCSData?.["rules"]?.["presetBy"] as Partial<InCharge> | null | undefined : null;
+        return inChargeOf(typeof owner?.MemberNumber === "number" ? { member: owner.MemberNumber, name: owner.Name } : null, keys, giver);
     }
 
     /** Switches one rule on or off at once, past the edits that are still waiting. */

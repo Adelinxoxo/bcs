@@ -11,6 +11,7 @@ import Statistics from "@/modules/Statistics";
 import TypingIndicator from "@/modules/TypingIndicator";
 import type { ModuleInstance } from "@/system/module/ModuleInstance";
 import { EventBus } from "@/system/EventBus";
+import { discardPendingRuleEdits } from "@/system/rules/RuleAccess";
 import { BCS_KEY, NAV_KEY, Navigator, WINDOW_KEY } from "@/ui/nav";
 import { PICKER_KEY } from "@/ui/picker";
 import WindowFrame from "@/ui/App.vue";
@@ -40,6 +41,7 @@ import RolesView from "@/ui/screens/RolesView.vue";
 import RoomsView from "@/ui/screens/RoomsView.vue";
 import RulePresets from "@/ui/screens/RulePresets.vue";
 import RulesPage from "@/ui/screens/RulesPage.vue";
+import ReportPage from "@/ui/screens/ReportPage.vue";
 import Setup from "@/ui/screens/Setup.vue";
 import SlotGrid from "@/ui/screens/SlotGrid.vue";
 import StatsView from "@/ui/screens/StatsView.vue";
@@ -53,10 +55,11 @@ import { getChatroomCharacter } from "@/utils/BCSCharacter";
 // empty in the club without a word, and nothing else here would notice.
 
 const group = (Name: string, Description: string): unknown => ({ Name, Description, Category: "Item", Family: "Female3DCG", Asset: [], Zone: [[0, 0, 1, 1]] });
-const GROUPS = [group("ItemArms", "Arms"), group("ItemMouth", "Mouth"), group("ItemMouth2", "Mouth")];
+const GROUPS = [group("ItemArms", "Arms"), group("ItemMouth", "Mouth"), group("ItemMouth2", "Mouth"),
+    { ...group("Cloth", "Clothes") as object, Category: "Appearance", Clothing: true, AllowNone: true }];
 const asset = (Name: string, of: number): Record<string, unknown> =>
     ({ Name, Description: `The ${Name}`, Group: GROUPS[of], Enable: true, Wear: true, Random: true, Visible: true, Effect: [], Value: 0 });
-const ASSETS = [asset("Rope", 0), asset("Gag", 1), asset("Tape", 2)];
+const ASSETS = [asset("Rope", 0), asset("Gag", 1), asset("Tape", 2), asset("Dress", 3)];
 
 const conditions = { removeLabel: "Switch off", get: () => ({}), set: () => {}, canEdit: () => true };
 const TWICE = (component: Component, props: Record<string, unknown> = {}): [Component, Record<string, unknown>][] =>
@@ -84,6 +87,7 @@ export const SCREENS: Record<string, [Component, Record<string, unknown>][]> = {
     ModuleSettings: ["core", "logging", "typing"].flatMap((slug) => TWICE(ModuleSettings, { slug })),
     Relationships: TWICE(RelationshipsView),
     RestraintSets: [[RestraintSets, {}]],
+    ReportPage: [[ReportPage, {}]],
     RolesView: TWICE(RolesView),
     RoomsView: [[RoomsView, {}]],
     RuleConfig: [],
@@ -146,14 +150,16 @@ export async function useAll(name: string, component: Component, props: Record<s
 }
 
 beforeEach(async () => {
+    // What the random clicks left unsent, which the window throws away when it closes
+    discardPendingRuleEdits(STRANGER);
     Object.defineProperty(globalThis, "navigator", { configurable: true, value: { clipboard: { writeText: () => Promise.resolve(), readText: () => Promise.resolve("") } } });
     const player = g.Player as Record<string, unknown>;
     Object.assign(player, {
         AssetFamily: "Female3DCG", Appearance: [{ Asset: ASSETS[0], Color: "Default" }], Crafting: [{ Item: "Gag", Name: "My gag", Property: "Normal", Color: "" }],
-        IsPlayer: () => true, GetBlindLevel: () => 0, ID: 0, ItemPermission: 2, OnlineSettings: {}, ExtensionSettings: {},
+        IsPlayer: () => true, IsBlind: () => false, GetBlindLevel: () => 0, ID: 0, ItemPermission: 2, OnlineSettings: {}, ExtensionSettings: {},
     });
     const them = {
-        MemberNumber: STRANGER, Name: "Stranger", Nickname: "", ID: 7, IsPlayer: () => false, CanInteract: () => true, Appearance: [], AssetFamily: "Female3DCG",
+        MemberNumber: STRANGER, Name: "Stranger", Nickname: "", ID: 7, IsPlayer: () => false, CanInteract: () => true, Appearance: [{ Asset: ASSETS[3], Color: "#FFF" }], AssetFamily: "Female3DCG",
     };
     // The real one, so screens hear about changes as they do in the club; before the modules listen to it
     const events = new EventBus();
@@ -167,6 +173,15 @@ beforeEach(async () => {
         Asset: ASSETS, AssetGroup: GROUPS, ChatRoomCharacter: [player, them],
         AssetGet: (_family: string, of: string, name: string) => ASSETS.find((a) => a.Name === name && (a.Group as { Name: string }).Name === of) ?? null,
         AssetGroupGet: (_family: string, name: string) => GROUPS.find((x) => (x as { Name: string }).Name === name) ?? null,
+        ServerBundledItemFromAppearanceItem: ({ Asset: { Name, Group } }: Item) => ({ Name, Group: Group.Name }),
+        ServerBundledItemToAppearanceItem: (_family: string, raw: { Name: string; Group: string }) => {
+            const known = ASSETS.find((a) => a.Name === raw.Name && (a.Group as { Name: string }).Name === raw.Group);
+            return known ? { Asset: known } : null;
+        },
+        // Nothing is drawn here, but everything around it runs
+        CharacterLoadSimple: () => ({ Appearance: [], MustDraw: false, Canvas: null }), InventoryReplaceAppearance: () => {}, CharacterRefresh: () => {},
+        CharacterDelete: () => {}, ServerAppearanceBundle: () => [],
+        OnlineGameAllowChange: () => true,
         AssetGetPreviewPath: () => "", InventoryAvailable: () => true, InventoryIsPermissionBlocked: () => false, InventoryGet: () => null, InventoryGetRandom: () => null,
     });
     for (const Module of [Curses, Logging, Relationships, RoomTemplates, Statistics, TypingIndicator]) {
@@ -177,7 +192,7 @@ beforeEach(async () => {
     }
     // The other one has BCS as well, with everything the player has
     const other = getChatroomCharacter(STRANGER)!;
-    other.BCSVersion = "0.1.0";
+    other.BCSVersion = "0.3.0";
     openToAll();
     other.BCSData = Object.fromEntries(Object.values(modules).map((module) => [module.Slug, structuredClone(module.Data)]));
 });

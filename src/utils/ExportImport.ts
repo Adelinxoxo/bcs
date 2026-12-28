@@ -17,7 +17,8 @@ export function encodeExport(type: string, payload: unknown): string {
 
 /** Decodes a `BCS1:` code; null when malformed or not of the expected type. */
 export function decodeExport(code: string, expectedType: string): unknown | null {
-    const trimmed = code.trim();
+    // Chat programs break long lines, and codes get pasted with what was around them
+    const trimmed = code.replace(/[\s`]+/g, "");
     if (trimmed.length > MAX_CODE_LENGTH) {
         return null;
     }
@@ -36,6 +37,39 @@ export function decodeExport(code: string, expectedType: string): unknown | null
     }
 }
 
+const KINDS: Record<string, string> = { rules: "rules", curses: "curses", relationships: "names", presets: "presets", all: "everything" };
+
+/** What a code holds that was pasted in the wrong place, in the player's words; null when it is no code of ours. */
+export function codeKind(code: string): string | null {
+    return KINDS[/^\s*`*BCS1:([a-z]+):/.exec(code)?.[1] ?? ""] ?? null;
+}
+
+/** Puts text on the clipboard; false when the browser does not let us. */
+export async function copyText(text: string): Promise<boolean> {
+    try {
+        await navigator.clipboard.writeText(text);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+/** Gives the player a file to keep; false when the browser does not let us. */
+export function saveAsFile(name: string, text: string): boolean {
+    try {
+        const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = name;
+        link.click();
+        // The browser needs it until the file is written
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
 /** Copies a code to the clipboard, falling back to a copyable modal. */
 export function copyExportCode(code: string): void {
     // decodeExport rejects oversized codes - handing out one nobody can
@@ -44,19 +78,7 @@ export function copyExportCode(code: string): void {
         BCSNotifyPlayer("This export is too large to be imported - trim some data (e.g. export categories separately) and try again.");
         return;
     }
-    const clipboard = navigator.clipboard;
-    if (clipboard?.writeText) {
-        clipboard.writeText(code).then(
-            () => BCSNotifyPlayer("Export code copied to clipboard."),
-            () => void modalPrompt("Copy the export code:", code, 40_000),
-        );
-    } else {
-        void modalPrompt("Copy the export code:", code, 40_000);
-    }
-}
-
-/** Asks the player to paste a code; null when cancelled/empty. */
-export async function promptImportCode(): Promise<string | null> {
-    const code = await modalPrompt("Paste a BCS code:", "", 40_000);
-    return code && code.trim().length > 0 ? code.trim() : null;
+    void copyText(code).then((copied) => (copied
+        ? BCSNotifyPlayer("Export code copied to clipboard.")
+        : void modalPrompt("Copy the export code:", code, 40_000)));
 }
