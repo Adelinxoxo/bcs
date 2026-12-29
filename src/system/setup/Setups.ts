@@ -1,9 +1,11 @@
 import { Role, RoleNames } from "@/system/Roles";
+import { BCSVersionCompare, parseBCSVersion } from "@/utils/Version";
 import type { PermissionDefinition } from "@/system/module/ModuleTypes";
+import type { BCSCharacter } from "@/utils/BCSCharacter";
 
 /**
- * Setups: who controls the player's BCS. A setup only fills in permissions
- * (and whether rules apply at all), so everything stays adjustable under
+ * Setups: who controls the player's BCS. A setup only fills in permissions,
+ * so everything stays adjustable under
  * Authority - by whoever still holds that permission. Pure data and logic.
  *
  * Whatever a setup says, the BC Owner always passes, except in the Dominant
@@ -35,7 +37,7 @@ export const SETUPS: readonly Setup[] = [
     {
         id: "Dominant",
         name: "Dominant",
-        blurb: "You control others, and nobody controls you, not even your owner. Rules and curses never apply to you.",
+        blurb: "You control others, and nobody controls you, not even your owner. You can still put rules and curses on yourself, and allow others whatever you like.",
         plan: { who: Role.BCOwner, scope: "everything", self: true, see: Role.BCOwner },
     },
     {
@@ -126,6 +128,14 @@ export function asksFirst(plan: SetupPlan): boolean {
 /** The player's owner in the game: "in control" of their BCS before the setup is chosen, "left out" by a Dominant one, or "new" to it. */
 export type OwnerStand = "none" | "new" | "in control" | "left out";
 
+const OWN_IN_DOMINANT = parseBCSVersion("0.3.1")!;
+
+/** Whether nothing at all can be on somebody else: until 0.3.0 that was so for everyone Dominant, also for what they did themselves. */
+export function takesNothing(character: BCSCharacter): boolean {
+    const theirs = parseBCSVersion(character.BCSVersion ?? "");
+    return character.BCSData?.["bets"]?.["dominant"] === true && (theirs === null || BCSVersionCompare(theirs, OWN_IN_DOMINANT) < 0);
+}
+
 /** What a plan means, in plain sentences for the last page before it is applied. */
 export function describePlan(plan: SetupPlan, dominant: boolean, owner: OwnerStand): string[] {
     const hasOwner = owner !== "none";
@@ -148,8 +158,11 @@ export function describePlan(plan: SetupPlan, dominant: boolean, owner: OwnerSta
     lines.push(plan.who === Role.Public || plan.see === Role.Public
         ? "Everyone can see your BCS settings."
         : `Your BCS settings can be seen by: ${RoleNames[Math.max(plan.who, plan.see)]} and higher.`);
+    if (dominant && !kept) {
+        lines.push("Letting somebody in is up to you: under Permissions, or by giving them your keys.");
+    }
     if (dominant) {
-        lines.push(kept ? "Their rules and curses still apply to you." : "Rules and curses never apply to you.");
+        lines.push(kept ? "Their rules and curses still apply to you." : "Rules and curses that others put on you go off. Your own stay, and you can put on yourself whatever you like.");
     }
     if (plan.self) {
         lines.push("You can change everything yourself, and pick another setup at any time.");

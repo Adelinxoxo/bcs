@@ -1,3 +1,4 @@
+import { takesNothing } from "@/system/setup/Setups";
 import { Ref, inject, onMounted, onUnmounted, ref } from "vue";
 import { BCS_KEY } from "@/ui/nav";
 import { getChatroomCharacter } from "@/utils/BCSCharacter";
@@ -38,10 +39,16 @@ export function bcsCharacter(member: number | undefined): BCSCharacter | null {
  * bump after local mutations. Read `version.value` inside a computed and it
  * re-evaluates whenever the underlying data may have changed.
  */
-/** Whether nothing can be put on somebody: the Dominant setup, and no owner in control. No `member` is the player. */
+/** Whether somebody has the Dominant setup, and no owner in control. No `member` is the player. */
 export function isDominant(core: BCS, member?: number): boolean {
     return member === undefined ? core.ModuleManager.getModule<Rules>("rules")?.Preset === "Dominant"
         : bcsCharacter(member)?.BCSData?.["bets"]?.["dominant"] === true;
+}
+
+/** Whether nothing at all can be on somebody, because their BCS is too old for their Dominant setup. */
+export function isClosed(member?: number): boolean {
+    const character = bcsCharacter(member);
+    return character !== null && takesNothing(character);
 }
 
 export function useBcsVersion(): { version: ReturnType<typeof ref<number>>; touch: () => void; core: BCS } {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { bcsCharacter, useBcsVersion } from "@/ui/composables";
+import { bcsCharacter, isDominant, useBcsVersion } from "@/ui/composables";
 import { RoleNames } from "@/system/Roles";
 import { SendBCSMessage } from "@/utils/Messaging";
 import type Authority from "@/modules/Authority";
@@ -45,6 +45,15 @@ const groups = computed(() => {
         .filter((group) => group.items.length > 0);
 });
 
+/** With the Dominant setup the owner has no control either, so "BC Owner" is nobody at all. Looking they always may. */
+const dominant = computed(() => {
+    version.value;
+    return isDominant(core, props.member);
+});
+function roleLabel(role: string, id: string): string {
+    return dominant.value && role === "BC Owner" && !id.endsWith(".view") ? "Nobody" : role;
+}
+
 function get(name: string): unknown {
     version.value;
     if (remote) {
@@ -87,7 +96,8 @@ function toggleSelf(id: string): void {
 <template>
     <div class="@container flex flex-col gap-4">
         <p class="max-w-3xl text-fg-dim">
-            The menu on the right says who may do it: people with that role, and everyone above it. Public means everyone. The switch says whether {{ remote ? "they" : "you" }} may do it {{ remote ? "themselves" : "yourself" }}. The owner always may.
+            The menu on the right says who may do it: people with that role, and everyone above it. Public means everyone. The switch says whether {{ remote ? "they" : "you" }} may do it {{ remote ? "themselves" : "yourself" }}. Whoever may change {{ remote ? "their" : "your" }} rules or curses can look into {{ remote ? "their" : "your" }} BCS too. {{ !dominant ? "The owner always may."
+                : remote ? "Their setup is Dominant, so most of it says Nobody until they allow more." : `Your setup is Dominant, so most of it says Nobody until you allow more.${authority.OwnerLeftOut ? " For your owner, there is a button at the top of your BCS." : ""}` }}
         </p>
         <div class="gap-x-11 @3xl:columns-2">
             <section
@@ -109,7 +119,7 @@ function toggleSelf(id: string): void {
                 >
                     <span class="min-w-0 flex-1">{{ labelOf(def.label) }}</span>
                     <select class="w-40" :aria-label="labelOf(def.label)" :disabled="!canEdit" :value="roleOf(def.id)" @change="setRole(def.id, $event)">
-                        <option v-for="name in RoleNames" :key="name" :value="name">{{ name }}</option>
+                        <option v-for="name in RoleNames" :key="name" :value="name">{{ roleLabel(name, def.id) }}</option>
                     </select>
                     <span class="flex w-12 justify-center">
                         <SwitchBox role="switch" :aria-label="`${labelOf(def.label)}, ${remote ? 'themselves' : 'myself'}`"

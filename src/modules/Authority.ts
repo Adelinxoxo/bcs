@@ -8,6 +8,7 @@ import { BCSNotifyPlayer, nameOf, SafeReasonSuffix, SendBCSMessage } from "@/uti
 import { modalAsk } from "@/gui/Modal";
 import type Bets from "@/modules/Bets";
 import type Core from "@/modules/Core";
+import type Curses from "@/modules/Curses";
 import type Eternal from "@/modules/Eternal";
 import type Logging from "@/modules/Logging";
 import type Roles from "@/modules/Roles";
@@ -57,7 +58,13 @@ function readKeys(raw: unknown): KeyHolder | null {
 
 /** How often a new owner is looked for, and how long the question about them stays open. */
 const TICK_MS = 5000;
+/** Looks before an owner counts as gone, so that a hiccup of the connection does not free anybody. */
+const GONE_AFTER = 3;
 const ASK_LASTS = 5 * 60_000;
+
+/** Whoever may change one of these in somebody's BCS may look into it as well, or they could not get there. */
+const LOOK = "gui.view";
+const NEEDS_A_LOOK = ["rules.edit", "curses.edit", "authority.edit", "roles.assign", "roles.revoke", "core.modules"];
 
 /** Looking stays as it was while one person keeps someone to themselves; everything else is theirs. */
 const isLooking = (permissionId: string): boolean => permissionId.endsWith(".view");
@@ -245,7 +252,6 @@ export default class Authority extends ModuleInstance {
             return;
         }
         const name = Player.Ownership?.Name ?? "Your owner";
-        this.ModuleManager.getModule<Rules>("rules")?.applyPreset();
         this.refreshWindow();
         BCSNotifyPlayer(`${name} controls your BCS now.`);
         this.ModuleManager.getModule<Logging>("logging")?.log("authority", `You gave your owner ${name} (#${owner}) control of your BCS`);
@@ -287,15 +293,38 @@ export default class Authority extends ModuleInstance {
         }
         if (rules) {
             rules.Data.ownerLocks = [];
-            rules.applyPreset();
         }
         this.tell(sender, `${nameOf(sender)} gave you control of your BCS back. You use the Dominant setup, so nobody controls you now.`);
+        this.freeFromOthers();
+    }
+
+    /** Whether somebody may still do this to the player, or it was the player themselves. */
+    hasSay(member: number | undefined, permissionId: string, scope: string): boolean {
+        return member === undefined || member === Player.MemberNumber || this.hasPermission(member, permissionId, scope);
+    }
+
+    /**
+     * From now on nobody controls the player: they chose the Dominant setup, or their owner let go of them.
+     * What others put on them goes off. Their own stays, and so does what comes from people they allow by hand.
+     */
+    freeFromOthers(): void {
+        const parts = ([["rule", this.ModuleManager.getModule<Rules>("rules")], ["curse", this.ModuleManager.getModule<Curses>("curses")]] as const)
+            .map(([what, module]) => [what, module?.dropOthers() ?? 0] as const).filter(([, count]) => count > 0)
+            .map(([what, count]) => `${count} ${what}${count === 1 ? "" : "s"}`);
+        if (parts.length > 0) {
+            const text = `Nobody controls you now, so what others put on you was switched off: ${parts.join(" and ")}.`;
+            this.refreshWindow();
+            BCSNotifyPlayer(text);
+            this.ModuleManager.getModule<Logging>("logging")?.log("authority", text);
+        }
     }
 
     /** Shows the question about a new owner; replaceable, so the tests can answer. */
     askAboutOwner: (text: string, withdrawn: AbortSignal) => Promise<boolean> =
         (text, withdrawn) => modalAsk(text, ASK_LASTS, withdrawn, false, ["Give them control", "No"]);
     private question: AbortController | null = null;
+    /** Looks in a row in which the owner with control was not the owner any more. */
+    private missed = 0;
 
     tick(): void {
         const core = this.ModuleManager.getModule<Core>("core");
@@ -303,13 +332,27 @@ export default class Authority extends ModuleInstance {
         if (this.question && (owner === null || this.OwnerControls)) {
             this.question.abort();
         }
-        if (!core || core.isFirstRun() || core.getPreset() !== "Dominant" || owner === null) {
+        if (!core || core.isFirstRun() || core.getPreset() !== "Dominant") {
+            this.missed = 0;
+            return;
+        }
+        // Whoever had control does not own them any more
+        const gone = typeof this.Data.ownerControl === "number" && this.Data.ownerControl !== owner && !this.OwnerControls;
+        this.missed = gone ? this.missed + 1 : 0;
+        if (this.missed >= GONE_AFTER) {
+            this.missed = 0;
+            this.Data.ownerControl = this.Data.ownerAsked = null;
+            this.freeFromOthers();
+        }
+        if (owner === null) {
             return;
         }
         if (this.Data.ownerControl === undefined) {
             this.Data.ownerControl = this.heldBy(owner) ? owner : null;
-            this.ModuleManager.getModule<Rules>("rules")?.applyPreset();
             this.refreshWindow();
+            if (!this.OwnerControls) {
+                this.freeFromOthers();
+            }
         }
         if (!this.OwnerControls && this.Data.ownerAsked !== owner && !this.question) {
             void this.askAbout(owner);
@@ -407,17 +450,12 @@ export default class Authority extends ModuleInstance {
         if (this.OwnerOnly) {
             return "only their owner controls their BCS right now";
         }
-        if (this.KeyHolder) {
-            return "someone else has their keys";
-        }
-        return this.Preset === "Dominant"
-            ? "nobody controls them in their Dominant setup"
-            : null;
+        return this.KeyHolder ? "someone else has their keys" : null;
     }
 
     /** The player hands someone their keys. Only ever after the player said yes. */
     giveKeys(member: number, name: string): boolean {
-        if (this.keysRefusal() !== null || member === Player.MemberNumber || this.isOwner(member)) {
+        if (this.keysRefusal() !== null || member === Player.MemberNumber || member === this.gameOwner) {
             return false;
         }
         this.Data.keys = { member, name, only: false };
@@ -442,7 +480,8 @@ export default class Authority extends ModuleInstance {
         if (!core || this.isOwner(senderNumber) || !this.hasPermission(senderNumber, "gui.view")) {
             return;
         }
-        const refusal = this.keysRefusal() ?? await core.askFirst(sender, senderNumber,
+        // Somebody Dominant is not bothered with it: they can hand their keys over themselves
+        const refusal = this.keysRefusal() ?? (this.Preset === "Dominant" ? "their setup is Dominant, so they decide themselves who gets their keys" : null) ?? await core.askFirst(sender, senderNumber,
             `${nameOf(sender)} (#${senderNumber}) asks for the keys of your BCS.\n\n${this.keysQuestion()}\n\nDo you give them?`);
         if (refusal !== null || !this.giveKeys(senderNumber, nameOf(sender))) {
             SendBCSMessage({ message: "KeysAnswer", ok: false, reason: refusal ?? this.keysRefusal() }, senderNumber);
@@ -582,8 +621,15 @@ export default class Authority extends ModuleInstance {
         if (this.KeyHolder?.member === memberNumber && !NOT_WITH_KEYS.includes(permissionId)) {
             return true;
         }
+        return this.granted(memberNumber, permissionId, scope)
+            || (permissionId === LOOK && NEEDS_A_LOOK.some((id) => this.granted(memberNumber, id)));
+    }
+
+    /** Whether the roles of somebody else are enough for this, whoever has the say right now. */
+    private granted(memberNumber: number, permissionId: string, scope?: string): boolean {
+        const def = this.registry.get(permissionId);
         const roles = this.ModuleManager.getModule<Roles>("roles");
-        if (!roles) {
+        if (!def || !roles) {
             return false;
         }
         const storedRole = roleFromName(this.getSetting<string>(`${permissionId}.role`));
@@ -607,8 +653,7 @@ export default class Authority extends ModuleInstance {
         if (character.isPlayer()) {
             return this.hasPermission(Player.MemberNumber ?? -1, permissionId, scope);
         }
-        const def = this.registry.get(permissionId);
-        if (!def) {
+        if (!this.registry.has(permissionId)) {
             return false;
         }
         if (!this.isOwnerOf(character)) {
@@ -620,6 +665,16 @@ export default class Authority extends ModuleInstance {
             if (mine && !NOT_WITH_KEYS.includes(permissionId)) {
                 return true;
             }
+        }
+        return this.remoteGranted(character, permissionId, scope)
+            || (permissionId === LOOK && NEEDS_A_LOOK.some((id) => this.remoteGranted(character, id)));
+    }
+
+    /** The same as `granted`, for the player's own roles with somebody else. */
+    private remoteGranted(character: BCSCharacter, permissionId: string, scope?: string): boolean {
+        const def = this.registry.get(permissionId);
+        if (!def) {
+            return false;
         }
         const authorityData = character.BCSData?.["authority"];
         const storedName = authorityData?.[`${permissionId}.role`];

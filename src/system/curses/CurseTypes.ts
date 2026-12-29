@@ -40,6 +40,11 @@ export interface CurseSlotData {
     addedBy?: import("@/system/module/ModuleTypes").Originator;
 }
 
+/** Whether the player with this number put the curse on themselves. Without a name on it nobody else did. */
+export function isOwnCurse(slot: CurseSlotData, member: number | undefined): boolean {
+    return slot.addedBy === undefined || slot.addedBy.member === member;
+}
+
 /** Padlocks a cursed slot can enforce (validated again target-side on remote edits). */
 export const CURSE_LOCKS: readonly { asset: string; label: string }[] = [
     { asset: "", label: "No lock" },
@@ -101,8 +106,21 @@ export function stripLockState(property: ItemProperties | undefined): ItemProper
     return Object.keys(copy).length === 0 ? undefined : (copy as ItemProperties);
 }
 
+/**
+ * What a curse keeps of an item's settings: no lock, and not the look on somebody's face. The game stores that one
+ * with the eyes and the mouth, so a curse on them would undo every smile and open closed eyes again.
+ */
+export function cursedProperty(property: ItemProperties | undefined): ItemProperties | undefined {
+    const copy = stripLockState(property) as Record<string, unknown> | undefined;
+    // On an item it is a list of what it does to the face, which stays
+    if (copy && !Array.isArray(copy["Expression"])) {
+        delete copy["Expression"];
+    }
+    return !copy || Object.keys(copy).length === 0 ? undefined : copy as ItemProperties;
+}
+
 function comparableProperty(property: ItemProperties | undefined): Record<string, unknown> {
-    const stripped = stripLockState(property);
+    const stripped = cursedProperty(property);
     if (!stripped) {
         return {};
     }
@@ -127,7 +145,7 @@ function sameJSON(a: unknown, b: unknown): boolean {
     return canonicalJSON(a) === canonicalJSON(b);
 }
 
-/** Captures the currently worn item as an allowed spec (lock state excluded by design). */
+/** Captures the currently worn item as an allowed spec (lock state and expression excluded by design). */
 export function captureItemSpec(item: Item, strict: boolean): CurseItemSpec {
     return {
         asset: item.Asset.Name,
@@ -135,7 +153,7 @@ export function captureItemSpec(item: Item, strict: boolean): CurseItemSpec {
         strict,
         color: jsonClone(item.Color) ?? undefined,
         difficulty: item.Difficulty,
-        property: stripLockState(jsonClone(item.Property) ?? undefined),
+        property: cursedProperty(jsonClone(item.Property) ?? undefined),
         craft: jsonClone(item.Craft) ?? undefined,
     };
 }
@@ -148,7 +166,7 @@ export function captureItemSpec(item: Item, strict: boolean): CurseItemSpec {
 export function adoptRestoredState(spec: CurseItemSpec, item: Item): void {
     spec.color = jsonClone(item.Color) ?? undefined;
     spec.difficulty = item.Difficulty;
-    spec.property = stripLockState(jsonClone(item.Property) ?? undefined);
+    spec.property = cursedProperty(jsonClone(item.Property) ?? undefined);
     spec.craft = jsonClone(item.Craft) ?? undefined;
 }
 

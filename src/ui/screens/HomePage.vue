@@ -70,9 +70,7 @@ async function giveKeys(): Promise<void> {
     }
     if (authority.keysRefusal() !== null) {
         await modalInfo(authority.KeyHolder ? `${authority.KeyHolder.name} already has your keys.`
-            : authority.OwnerOnly ? "You are completely at your owner's mercy, so you have no keys to give."
-                : `With the Dominant setup nobody controls you, so your keys would do nothing. Pick another setup first.${
-                    authority.OwnerLeftOut ? "\n\nYour owner doesn't need your keys: you can give them control at the top of your BCS." : ""}`);
+            : "You are completely at your owner's mercy, so you have no keys to give.");
         return;
     }
     const member = await picker.pickPerson({ title: "Who gets your keys?" });
@@ -80,9 +78,9 @@ async function giveKeys(): Promise<void> {
     if (member === null) {
         return;
     }
-    if (!person || person.isPlayer() || person.BCSVersion === null || authority.isOwner(member)) {
-        await modalInfo(member === Player.Ownership?.MemberNumber
-            ? "Your owner doesn't need your keys: they can always change everything."
+    const toOwner = member === Player.Ownership?.MemberNumber;
+    if (!person || person.isPlayer() || person.BCSVersion === null || toOwner) {
+        await modalInfo(toOwner ? `Your owner doesn't need your keys: ${authority.OwnerLeftOut ? "you can give them control at the top of your BCS." : "they can always change everything."}`
             : "They have to be in this room and use BCS.");
         return;
     }
@@ -118,7 +116,7 @@ function rulesState(): State {
 }
 function cursesState(): State {
     const access = !curses ? null : character ? new RemoteCurseAccess(curses, authority, character) : new LocalCurseAccess(curses);
-    const cursed = Object.keys(access?.slots() ?? {}).length;
+    const cursed = Object.values(access?.slots() ?? {}).filter((slot) => access!.isOn(slot)).length;
     return cursed === 0 ? { status: "None" } : { status: `${cursed} on`, lit: "on" };
 }
 function betsState(): State {

@@ -146,12 +146,9 @@ export default class Strict extends ModuleInstance {
         this.Data.strict = { since: clubTime(), by, name, permanent };
     }
 
-    /** Why strict mode makes no sense for the player, or null. */
+    /** Why strict mode is not possible for the player, or null. */
     startRefusal(): string | null {
-        if (this.main.isFirstRun()) {
-            return "BCS is not set up yet";
-        }
-        return this.Preset === "Dominant" ? "nobody controls anything in the Dominant setup" : null;
+        return this.main.isFirstRun() ? "BCS is not set up yet" : null;
     }
 
     /** The player's own switch for strict mode: asks or explains, and then does it. */
@@ -285,6 +282,7 @@ export default class Strict extends ModuleInstance {
         const slots = Object.values(this.ModuleManager.getModule("curses")?.Data.slots ?? {}) as CurseSlotData[];
         return this.State !== null || this.main.isHeld() || this.authority.KeyHolder !== null
             || (this.ModuleManager.getModule<Bets>("bets")?.Debts.length ?? 0) > 0
+            // Somebody Dominant can take off whatever is on them anyway
             || (this.Preset !== "Dominant" && (rules.some((rule) => rule.active) || slots.some((slot) => slot.active)));
     }
 

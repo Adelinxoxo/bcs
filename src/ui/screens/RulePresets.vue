@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { bcsCharacter, isDominant, useBcsVersion } from "@/ui/composables";
+import { bcsCharacter, isClosed, isDominant, useBcsVersion } from "@/ui/composables";
 import DominantNote from "@/ui/components/DominantNote.vue";
 import { LocalRuleAccess, RemoteRuleAccess } from "@/system/rules/RuleAccess";
 import { MAX_OWN_PRESETS, RULE_PRESETS, isBehind, presetChanges, resolvePreset, snapshotPreset } from "@/system/rules/RulePresets";
@@ -33,6 +33,10 @@ const canEdit = computed(() => {
 const dominant = computed(() => {
     version.value;
     return isDominant(core, props.member);
+});
+const closed = computed(() => {
+    version.value;
+    return isClosed(props.member);
 });
 const active = computed(() => {
     version.value;
@@ -134,7 +138,7 @@ function remove(preset: RulePreset): void {
             Every rule can still be changed afterwards. Whoever puts a preset on somebody else can always reach them, for as long as it is on. A new preset replaces the old one, and rules that were on before come back when it ends. The first ones are mild, the last ones are harsh.
         </p>
         <p v-if="!canEdit" class="text-fg-dim">You may look, but not change anything here.</p>
-        <DominantNote v-if="dominant" what="Rules" :local="props.member === undefined" />
+        <DominantNote v-if="dominant" what="Rules" :local="props.member === undefined" :closed="closed" />
         <p v-if="theirs !== null">Their BCS is not up to date ({{ theirs }}). Until it is, they get the older and milder versions of these presets.</p>
 
         <div class="grid items-start gap-3 @2xl:grid-cols-2">
@@ -153,7 +157,7 @@ function remove(preset: RulePreset): void {
                     v-if="!isActive(preset) || old || changes(preset) > 0"
                     class="rounded-lg px-4 py-1.5 font-semibold disabled:opacity-50"
                     style="background: var(--bcs-fill); color: var(--bcs-on-accent);"
-                    :disabled="!canEdit || dominant"
+                    :disabled="!canEdit || closed"
                     @click="apply(preset)"
                 >{{ !isActive(preset) ? "Use" : old ? "Put the new version on" : "Undo the changes" }}</button>
                 <button

@@ -5,6 +5,7 @@ import type { RestraintSet } from "@/system/bets/BetTypes";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
+import AuthorityPage from "@/ui/screens/Authority.vue";
 import BetTable from "@/ui/screens/BetTable.vue";
 import BetsPage from "@/ui/screens/BetsPage.vue";
 import EternalView from "@/ui/screens/EternalView.vue";
@@ -441,7 +442,7 @@ test("the message about an update shows five whole lines", () => {
     assert.equal(CHANGES[0]!.version, (JSON.parse(readFileSync("package.json", "utf8")) as { version: string }).version);
 });
 
-test("with the Dominant setup nothing can be clicked that would not do anything, and it says why", () => {
+test("with the Dominant setup everything can be put on oneself, and it says that nobody else can", () => {
     const main = core.ModuleManager.getModule("core") as unknown as { getPreset(): string };
     const real = main.getPreset;
     const player = g.Player as { Ownership: unknown };
@@ -454,12 +455,19 @@ test("with the Dominant setup nothing can be clicked that would not do anything,
     try {
         for (const dominant of [false, true]) {
             main.getPreset = () => (dominant ? "Dominant" : "Switch");
-            for (const [component, button] of [[RulesPage, "DollA toy"], [RulePresets, "Use"], [CursesList, "Curse a body part"]] as const) {
+            for (const [component, button] of [[RulesPage, "DollA toy"], [RulePresets, "Use"]] as const) {
                 const { page, close } = open(component, {});
-                assert.equal(clickable(page, button), !dominant, `${button} ${dominant}`);
-                assert.equal(page.textContent.includes("because your setup is Dominant"), dominant, button);
+                assert.equal(clickable(page, button), true, `${button} ${dominant}`);
+                assert.equal(page.textContent.includes("nobody else can put rules on you, unless you allow it"), dominant, button);
                 close();
             }
+            const { page, close } = open(CursesList, {});
+            assert.equal(clickable(page, "Curse a body part"), true);
+            assert.equal(page.textContent.includes("nobody else can curse you"), dominant);
+            close();
+            const permissions = open(AuthorityPage, {});
+            assert.equal(permissions.page.textContent.includes("so most of it says Nobody until you allow more"), dominant);
+            permissions.close();
         }
     } finally {
         main.getPreset = real;

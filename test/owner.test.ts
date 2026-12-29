@@ -96,7 +96,7 @@ test("the Dominant preset and bound hands do not stop an owner in control", () =
     assert.equal(core.hardcoreSenderBlock(OWNER), null);
     assert.notEqual(core.hardcoreSenderBlock(STRANGER), null);
     (g.Player as { Ownership: unknown }).Ownership = null;
-    assert.equal(rules.Preset, "Dominant", "without an owner Dominant refuses rules again");
+    assert.equal(rules.Preset, "Dominant", "without an owner nobody is in control again");
 });
 
 test("locks sleep when the ownership ends", () => {

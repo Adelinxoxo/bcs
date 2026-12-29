@@ -1,11 +1,12 @@
 import { placeName } from "@/utils/Places";
+import { listed } from "@/system/bets/Cover";
 import { ModuleInstance } from "@/system/module/ModuleInstance";
 import { ModuleConfig, PermissionDefinition } from "@/system/module/ModuleTypes";
 import { BCS_AUTHOR, BCS_VERSION } from "@/system/Constants";
 import { Role } from "@/system/Roles";
 import {
-    CURSE_LOCKS, CurseItemSpec, CurseSlotData, adoptRestoredState, captureItemSpec, itemMatchesSpec,
-    lockApplicableFor, stripLockState, wearSpec,
+    isOwnCurse, CURSE_LOCKS, CurseItemSpec, CurseSlotData, adoptRestoredState, captureItemSpec, itemMatchesSpec,
+    lockApplicableFor, cursedProperty, wearSpec,
 } from "@/system/curses/CurseTypes";
 import {
     BCSMessageContent, BCSNotifyPlayer, MemberNumberToName, nameOf, NotifyRefused, SendAction, SendBCSMessage, TellPlayer,
@@ -55,6 +56,8 @@ export default class Curses extends ModuleInstance {
     private tickRemovals: { group: string; itemName: string }[] = [];
     /** Locks snapped back shut during the current enforcement tick. */
     private tickRelocks: { group: string; itemName: string }[] = [];
+    /** What the player is told about it, all at once: a new outfit can break many curses. */
+    private tickNotes: { slot: CurseSlotData; text: string }[] = [];
     /** Whether this tick changed the appearance - flushed as one update at tick end. */
     private tickDirty = false;
     /** Restores since the slot last checked compliant; guards against fight loops. */
@@ -93,7 +96,7 @@ export default class Curses extends ModuleInstance {
     }
 
     override get Defaults(): Record<string, unknown> {
-        return { slots: {}, announce: true };
+        return { slots: {}, announce: true, ownInDominant: false };
     }
 
     override get HasGUI(): boolean {
@@ -110,6 +113,10 @@ export default class Curses extends ModuleInstance {
 
     getSlot(group: string): CurseSlotData | undefined {
         return this.Slots[group];
+    }
+
+    private get self(): Originator {
+        return { member: Player.MemberNumber ?? -1, name: Player.Nickname || Player.Name };
     }
 
     canEdit(): boolean {
@@ -134,7 +141,7 @@ export default class Curses extends ModuleInstance {
             const slot = this.sanitizeSlot(group, raw, validGroups);
             if (slot) {
                 // Imports are attributed to the importer, never the code's author
-                slot.addedBy = { member: Player.MemberNumber ?? -1, name: Player.Nickname || Player.Name };
+                slot.addedBy = this.self;
                 this.Slots[group] = slot;
                 applied++;
             }
@@ -217,7 +224,7 @@ export default class Curses extends ModuleInstance {
             active: true,
             allowEmpty: worn === null,
             items: worn ? [captureItemSpec(worn, true)] : [],
-            addedBy: by ?? { member: Player.MemberNumber ?? -1, name: Player.Nickname || Player.Name },
+            addedBy: by ?? this.self,
         };
         this.Slots[group] = slot;
         this.Events.emit("curseChanged", { group, active: true });
@@ -231,12 +238,26 @@ export default class Curses extends ModuleInstance {
         }
     }
 
-    setActive(group: string, active: boolean): void {
+    setActive(group: string, active: boolean, by?: Originator): void {
         const slot = this.Slots[group];
-        if (slot && slot.active !== active) {
-            slot.active = active;
-            this.Events.emit("curseChanged", { group, active });
+        if (!slot || slot.active === active) {
+            return;
         }
+        slot.active = active;
+        // As with rules: whoever switches it on is who it comes from
+        if (active) {
+            slot.addedBy = by ?? this.self;
+        }
+        this.Events.emit("curseChanged", { group, active });
+    }
+
+    /** Switches off what comes from people who have no say over the player any more, or with `all` everything. Returns how many curses. */
+    dropOthers(all = false): number {
+        const authority = this.ModuleManager.getModule<Authority>("authority");
+        const goes = Object.values(this.Slots)
+            .filter((slot) => slot.active && (all || authority?.hasSay(slot.addedBy?.member, "curses.edit", slot.group) === false));
+        goes.forEach((slot) => this.setActive(slot.group, false));
+        return goes.length;
     }
 
     setAllowEmpty(group: string, value: boolean): void {
@@ -344,10 +365,9 @@ export default class Curses extends ModuleInstance {
     }
 
     /** Where the curse comes from and who can lift it. */
-    private reasonFor(slot: CurseSlotData): string {
-        const by = slot.addedBy;
-        return `${!by || by.member === Player.MemberNumber ? "You cursed it yourself." : `${by.name} cursed it.`} ${this.canEdit()
-            ? "You can lift it under Curses in your BCS." : "Whoever controls your BCS can lift it."}`;
+    private reasonFor(slot: CurseSlotData, it = "it"): string {
+        return `${isOwnCurse(slot, Player.MemberNumber) ? `You cursed ${it} yourself.` : `${slot.addedBy!.name} cursed ${it}.`} ${this.canEdit()
+            ? `You can lift ${it} under Curses in your BCS.` : `Whoever controls your BCS can lift ${it}.`}`;
     }
 
     /** Somebody else took a cursed item off in vain, or put something there. They may not have BCS. */
@@ -363,7 +383,8 @@ export default class Curses extends ModuleInstance {
         const name = Player.Nickname || Player.Name;
         const may = this.ModuleManager.getModule<Authority>("authority")?.hasPermission(member!, "curses.edit", slot.group) === true;
         SendAction(`There is a curse on ${name}'s ${placeName(slot.group).toLocaleLowerCase()}, so what you did does not last. `
-            + (may ? `You can lift the curse in ${name}'s BCS, under Curses.` : `Only the people who control ${name} can lift the curse.`), them);
+            + (may ? `You can lift the curse in ${name}'s BCS, under Curses.`
+                : this.Preset === "Dominant" ? `Only ${name} can lift the curse, or somebody they allow to.` : `Only the people who control ${name} can lift the curse.`), them);
     }
 
     override Load(): void {
@@ -386,6 +407,13 @@ export default class Curses extends ModuleInstance {
             });
         }
         this.migrateCapturedLocks();
+        // Until 0.3.0 no curse was in effect in the Dominant setup. What is still on from then must not suddenly take hold
+        if (this.Data.ownInDominant !== true) {
+            this.Data.ownInDominant = true;
+            if (this.Preset === "Dominant") {
+                this.dropOthers(true);
+            }
+        }
         this.tickTimer = setInterval(() => this.check(), TICK_MS);
 
         this.subscribeBCXCurses();
@@ -413,7 +441,7 @@ export default class Curses extends ModuleInstance {
                     && CURSE_LOCKS.some((l) => l.asset !== "" && l.asset === captured)) {
                     slot.lock = captured;
                 }
-                const stripped = stripLockState(spec.property);
+                const stripped = cursedProperty(spec.property);
                 if (JSON.stringify(stripped) !== JSON.stringify(spec.property)) {
                     spec.property = stripped;
                 }
@@ -445,10 +473,6 @@ export default class Curses extends ModuleInstance {
             reject("no permission for this slot");
             return;
         }
-        if (this.Preset === "Dominant") {
-            reject("their Dominant preset does not accept curses");
-            return;
-        }
 
         let applied = false;
         let verb = "changed the curse on";
@@ -461,7 +485,7 @@ export default class Curses extends ModuleInstance {
             verb = "lifted the curse on";
             applied = true;
         } else if (action === "setActive" && typeof value === "boolean" && this.Slots[group]) {
-            this.setActive(group, value);
+            this.setActive(group, value, { member: senderNumber, name: nameOf(sender) });
             verb = value ? "reactivated the curse on" : "suspended the curse on";
             applied = true;
         } else if (action === "setAllowEmpty" && typeof value === "boolean" && this.Slots[group]) {
@@ -519,8 +543,7 @@ export default class Curses extends ModuleInstance {
 
     /** The slots cursed right now. */
     activeGroups(): string[] {
-        return !this.Config.Active || this.Preset === "Dominant" ? []
-            : Object.values(this.Slots).filter((slot) => slot.active).map((slot) => slot.group);
+        return !this.Config.Active ? [] : Object.values(this.Slots).filter((slot) => slot.active).map((slot) => slot.group);
     }
 
     /** Whether a BCX curse changed this group a moment ago. */
@@ -531,7 +554,7 @@ export default class Curses extends ModuleInstance {
     /** A BCX curse acted on a group; if we curse it too, our curse yields. */
     private onBCXCurseTrigger(group: string): void {
         this.bcxActed.set(group, Date.now());
-        if (!this.Config.Active || !this.getSlot(group)) {
+        if (!this.activeGroups().includes(group)) {
             return;
         }
         this.bcxHolds.add(group);
@@ -572,10 +595,8 @@ export default class Curses extends ModuleInstance {
 
     private check(): void {
         this.subscribeBCXCurses();
-        // Pause enforcement entirely while disconnected/relogging, and never
-        // enforce on a Dominant preset
-        if (typeof Player === "undefined" || !Player.MemberNumber || !Array.isArray(Player.Appearance) || !ServerIsConnected
-            || this.Preset === "Dominant") {
+        // Pause enforcement entirely while disconnected/relogging
+        if (typeof Player === "undefined" || !Player.MemberNumber || !Array.isArray(Player.Appearance) || !ServerIsConnected) {
             return;
         }
         this.tickRestores = [];
@@ -604,7 +625,20 @@ export default class Curses extends ModuleInstance {
                 ServerPlayerAppearanceSync();
             }
         }
+        this.tellTick();
         this.announceTick();
+    }
+
+    private tellTick(): void {
+        const notes = this.tickNotes;
+        this.tickNotes = [];
+        if (notes.length === 0) {
+            return;
+        }
+        const reasons = [...new Set(notes.map(({ slot }) => this.reasonFor(slot, notes.length === 1 ? "it" : "them")))];
+        const what = notes.length === 1 ? notes[0]!.text
+            : `Several of your curses took effect: ${listed(notes.map(({ slot }) => placeName(slot.group).toLocaleLowerCase()))}.`;
+        TellPlayer(`${what} ${reasons.length === 1 ? reasons[0]! : "Curses in your BCS says where they come from."}`);
     }
 
     /** One aggregated room announcement per tick for curse effects. */
@@ -718,7 +752,9 @@ export default class Curses extends ModuleInstance {
             return;
         }
 
-        const spec = slot.items.find((s) => s.asset === worn.Asset.Name);
+        // The same hair may be allowed in two colors
+        const same = slot.items.filter((s) => s.asset === worn.Asset.Name);
+        const spec = same.find((s) => itemMatchesSpec(worn, s)) ?? same[0];
         if (!spec) {
             debug(`Curse violation on ${slot.group}: ${worn.Asset.Name} is not an allowed item`);
             const canBeEmpty = this.groupAllowsNone(slot.group);
@@ -782,8 +818,7 @@ export default class Curses extends ModuleInstance {
         debug(`Curse relocked ${slot.group} with ${slot.lock}`);
         if (now - (this.lastNotify.get(slot.group) ?? 0) >= NOTIFY_COOLDOWN_MS) {
             this.lastNotify.set(slot.group, now);
-            const groupName = placeName(slot.group).toLocaleLowerCase();
-            TellPlayer(`The lock on your cursed ${groupName} snapped shut again. ${this.reasonFor(slot)}`);
+            this.tickNotes.push({ slot, text: `The lock on your cursed ${placeName(slot.group).toLocaleLowerCase()} snapped shut again.` });
             this.Events.emit("curseTriggered", { group: slot.group, action: "relock" });
         }
         this.tellToucher(slot);
@@ -855,11 +890,16 @@ export default class Curses extends ModuleInstance {
             // update at the end of the tick (see check())
             InventoryRemove(Player, slot.group, false);
         } else {
+            const face = InventoryGet(Player, slot.group)?.Property?.Expression;
             const item = wearSpec(spec, slot.group);
             if (item && spec.property !== undefined) {
                 // Old saves may still carry lock props in the capture - never
                 // resurrect a stale lock, the slot's lock setting owns locks
-                item.Property = stripLockState(jsonClone(spec.property)) ?? {};
+                item.Property = cursedProperty(jsonClone(spec.property)) ?? {};
+            }
+            // Eyes that are closed stay closed
+            if (item && typeof face === "string") {
+                item.Property = { ...item.Property, Expression: face };
             }
             // Adopt the as-restored state so the next tick compares equal -
             // default colors/asset properties can differ from the capture and
@@ -884,7 +924,7 @@ export default class Curses extends ModuleInstance {
             this.lastNotify.set(slot.group, now);
             const groupName = placeName(slot.group).toLocaleLowerCase();
             const what = spec === null ? "it has to stay empty" : action === "update" ? `"${spec.name}" has to stay exactly as it was` : `"${spec.name}" came back`;
-            TellPlayer(`There is a curse on your ${groupName}: ${what}. ${this.reasonFor(slot)}`);
+            this.tickNotes.push({ slot, text: `There is a curse on your ${groupName}: ${what}.` });
             this.Events.emit("curseTriggered", { group: slot.group, action });
         }
         this.tellToucher(slot);

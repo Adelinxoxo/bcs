@@ -96,6 +96,9 @@ const RELATIONS: PresetRules = {
     "protect.whitelist": {},
 };
 
+/** What a Doll can still do. In 0.3.0 it could only wiggle. */
+export const DOLL_BODY = "A wiggle and sounds into the gag";
+
 const DOLL: PresetRules = {
     ...HELPLESS,
     ...HANDS_OFF,
@@ -109,7 +112,7 @@ const DOLL: PresetRules = {
     "social.forbidBeepMessages": { allowPlainBeeps: false },
     "control.commands": { blockAll: true },
     "sensory.hearingWhitelist": { inCharge: true, whispersOnly: true },
-    "control.activities": { allowSelf: true, ownBody: "Only a wiggle" },
+    "control.activities": { allowSelf: true, ownBody: DOLL_BODY },
     "control.touchOthers": {},
     "control.profiles": {},
     // Stays exactly as it was put down
@@ -274,7 +277,7 @@ export const RULE_PRESETS: readonly RulePreset[] = [
         tagline: "A toy for the whole room",
         description: "A toy that was put down, at the mercy of the whole room. Everyone who is not on their blacklist can use "
             + "items on them and dress them up, down to body, ears and tail. They stay the way they were put: no talking, no "
-            + "OOC, no emotes, no touching anyone, pose and face frozen. All they can do is wiggle. They come when summoned, "
+            + "OOC, no emotes, no touching anyone, pose and face frozen. All they can do is wiggle, and moan or whimper into a gag. They come when summoned, "
             + "are kept on the edge, and can't change their friends or lovers. Whispers and beeps only go to whoever is in "
             + "charge of them. Turns the game's safeword off.",
         rules: DOLL,

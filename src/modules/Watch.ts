@@ -223,7 +223,7 @@ export default class Watch extends ModuleInstance {
     private note(text: string): void {
         BCSNotifyPlayer(text);
         // For whoever was not looking, or is in no room and so has no chat
-        this.ModuleManager.getModule<Logging>("logging")?.log("other", `Noticed: ${text}`, true);
+        this.ModuleManager.getModule<Logging>("logging")?.log("other", `Noticed: ${text}`);
     }
 
     /** Once, until their BCS runs again. */

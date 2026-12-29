@@ -11,7 +11,7 @@ const showAll = moduleRef(false);
 import { computed, inject, ref } from "vue";
 import { NAV_KEY } from "@/ui/nav";
 import { modalConfirm } from "@/gui/Modal";
-import { bcsCharacter, isDominant, useBcsVersion } from "@/ui/composables";
+import { bcsCharacter, isClosed, isDominant, useBcsVersion } from "@/ui/composables";
 import DominantNote from "@/ui/components/DominantNote.vue";
 import Conditions from "@/ui/screens/Conditions.vue";
 import RuleConfig from "@/ui/screens/RuleConfig.vue";
@@ -51,6 +51,10 @@ const canEdit = computed(() => {
 const dominant = computed(() => {
     version.value;
     return isDominant(core, props.member);
+});
+const closed = computed(() => {
+    version.value;
+    return isClosed(props.member);
 });
 
 // --- Presets ---
@@ -188,7 +192,7 @@ async function takeFromBCX(): Promise<void> {
 }
 
 function fixed(id: string): boolean {
-    return !canEdit.value || (dominant.value && !isOn(id)) || access.collarLocked(id) || (access.ownerLocked(id) && !access.isOwner())
+    return !canEdit.value || (closed.value && !isOn(id)) || access.collarLocked(id) || (access.ownerLocked(id) && !access.isOwner())
         || (local && rules.isRuleBetHeld(id));
 }
 
@@ -293,7 +297,7 @@ function discard(): void {
                     : ''"
                 :aria-pressed="isCurrent(p)"
                 :title="p.description"
-                :disabled="!canEdit || dominant"
+                :disabled="!canEdit || closed"
                 @click="isCurrent(p) ? openPresets() : usePreset(p)"
             >
                 <span class="block font-semibold break-words">{{ p.name }}</span>
@@ -348,9 +352,9 @@ function discard(): void {
 
         <div class="flex min-h-80 flex-1 gap-6">
             <div class="min-w-0 flex-1 overflow-y-auto pr-2" :class="{ 'hidden @3xl:block': opened }">
-                <DominantNote v-if="dominant" class="pb-3" what="Rules" :local="local" />
+                <DominantNote v-if="dominant" class="pb-3" what="Rules" :local="local" :closed="closed" />
                 <p v-if="groups.length === 0" class="text-fg-dim">
-                    {{ search.trim() ? "No rule with that name." : `No rules are on.${canEdit && !dominant ? " Pick a preset above, or open All rules." : ""}` }}
+                    {{ search.trim() ? "No rule with that name." : `No rules are on.${canEdit && !closed ? " Pick a preset above, or open All rules." : ""}` }}
                 </p>
                 <p v-if="groups.length === 0 && !search.trim() && local" class="pt-2 text-fg-dim">
                     New here? The Help button at the top answers the most common questions.

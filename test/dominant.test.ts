@@ -4,7 +4,7 @@ import type Roles from "@/modules/Roles";
 import { setupById, describePlan } from "@/system/setup/Setups";
 import type { SetupId } from "@/system/setup/Setups";
 import { getChatroomCharacter } from "@/utils/BCSCharacter";
-import { CO_OWNER, ME, OWNER, STRANGER, TALK, authority, bets, command, core, eternal, g, modules, openToAll, person, rules, runHook, sent, strict } from "./world";
+import { CO_OWNER, ME, OWNER, STRANGER, SUMMON, TALK, authority, bets, command, core, eternal, g, modules, openToAll, person, rules, runHook, sent, strict } from "./world";
 
 // Dominant and collared at the same time: nobody has control until the player gives it to their owner.
 
@@ -122,9 +122,140 @@ test("an owner who releases a Dominant in the game takes their rules along", () 
     start("Switch");
     use("Dominant");
     ownerCan(true);
+    command(OWNER, "setActive", TALK, true);
+    rules.setRuleActive(SUMMON, true);
+    // Only a hiccup of the connection
+    const { Ownership } = player();
     player().Ownership = null;
-    assert.equal(rules.ruleInEffect(TALK), false);
+    authority.tick();
+    authority.tick();
+    player().Ownership = Ownership;
+    authority.tick();
+    assert.equal(rules.ruleInEffect(TALK), true);
+    ownerCan(true, "still theirs");
+    player().Ownership = null;
+    [1, 2, 3].forEach(() => { authority.tick(); });
     assert.equal(rules.Preset, "Dominant");
+    assert.deepEqual([rules.ruleInEffect(TALK), rules.ruleInEffect(SUMMON)], [false, true], "their own rule stays");
+    // The same owner again is a new start, and asked about like any other
+    let asked = 0;
+    authority.askAboutOwner = () => { asked++; return Promise.resolve(false); };
+    player().Ownership = Ownership;
+    authority.tick();
+    assert.equal(asked, 1);
+    ownerCan(false);
+});
+
+test("somebody Dominant can put anything on themselves, and nobody else can", async () => {
+    start("Dominant");
+    assert.equal(rules.canEdit(), true);
+    rules.setRuleActive(TALK, true);
+    assert.equal(rules.ruleInEffect(TALK), true);
+    assert.equal(rules.applyRulePreset({ id: "doll" }, { member: ME, name: "Me" }), 0);
+    assert.equal(rules.ActivePreset?.id, "doll");
+    for (const member of [STRANGER, CO_OWNER, OWNER]) {
+        assert.equal(command(member, "setActive", SUMMON, true).ok, false, String(member));
+        assert.equal(command(member, "applyPreset", "", null).ok, false, String(member));
+    }
+    assert.equal(rules.applyRulePreset(null), 0);
+    assert.equal(rules.ruleInEffect(TALK), true);
+    rules.setRuleActive(TALK, false);
+    // Strict mode is theirs to choose as well, and it holds
+    assert.equal(strict.startRefusal(), null);
+    strict.startMyself();
+    assert.equal(rules.canEdit(), false);
+    assert.equal(use("Switch"), false);
+});
+
+test("whoever a Dominant allows by hand gets in: by role, for one rule, or with their keys", async () => {
+    const roles = modules.roles as Roles;
+    start("Dominant");
+    roles.Data.owners = [CO_OWNER];
+    assert.equal(command(CO_OWNER, "setActive", TALK, true).ok, false, "a role alone is nothing");
+    authority.setSetting("rules.edit.role", "Co-Owner");
+    assert.equal(command(CO_OWNER, "setActive", TALK, true).ok, true);
+    assert.equal(rules.ruleInEffect(TALK), true);
+    assert.equal(command(STRANGER, "setActive", TALK, false).ok, false);
+    // And they can get there: a permission is worth nothing without a look inside
+    assert.deepEqual([CO_OWNER, STRANGER].map((member) => authority.hasPermission(member, "gui.view")), [true, false]);
+    assert.equal(authority.hasPermission(CO_OWNER, "log.view"), false, "only that");
+
+    start("Dominant");
+    assert.equal(rules.ruleInEffect(TALK), false, "the setup closes everything again");
+    roles.Data.customRoles = { custom1: { id: "custom1", name: "R", members: [STRANGER], grants: [`rules.edit:${SUMMON}`] } };
+    assert.equal(command(STRANGER, "setActive", TALK, true).ok, false);
+    assert.equal(command(STRANGER, "setActive", SUMMON, true).ok, true);
+    start("Dominant");
+    assert.equal(rules.ruleInEffect(SUMMON), true, "they are still allowed that one");
+    roles.Data.customRoles = {};
+
+    // Keys: only offered, never asked for
+    authority.setSetting("gui.view.role", "Public");
+    const asked = answering(true);
+    await (authority as unknown as { onKeysAsk(s: Character, n: number): Promise<void> }).onKeysAsk(person(STRANGER), STRANGER);
+    assert.deepEqual([asked.length, authority.KeyHolder], [0, null]);
+    assert.ok(JSON.stringify(sent).includes("decide themselves who gets their keys"));
+    assert.equal(authority.giveKeys(OWNER, "Owner"), false, "the owner gets control instead");
+    assert.equal(authority.giveKeys(STRANGER, "S"), true);
+    assert.equal(command(STRANGER, "setActive", TALK, true).ok, true);
+    assert.equal(rules.ruleInEffect(TALK), true);
+});
+
+test("becoming Dominant switches off what others put on them, and nothing of their own", () => {
+    player().Ownership = null;
+    start("Switch");
+    openToAll();
+    rules.setRuleActive(TALK, true);
+    rules.setRuleActive("speech.forbidShouting", true);
+    assert.equal(command(STRANGER, "setActive", SUMMON, true).ok, true);
+    core.setSetting("askPresets", false);
+    assert.equal(command(STRANGER, "applyPreset", "", { id: "manners" }).ok, true);
+    assert.notEqual(rules.ActivePreset, null);
+    const mine = Object.keys(rules.ActivePreset!.rules).filter((id) => rules.peekRuleState(id).addedBy?.member === ME);
+    assert.equal(use("Dominant"), true);
+    assert.equal(rules.ActivePreset, null);
+    assert.deepEqual(rules.Definitions.filter((d) => rules.peekRuleState(d.id).active).map((d) => d.id).sort(),
+        [...new Set([TALK, "speech.forbidShouting", ...mine])].sort());
+    // Gone is gone: the next setup does not bring it back
+    use("Switch");
+    assert.equal(rules.ruleInEffect(SUMMON), false);
+});
+
+test("rules from before 0.3.1 do not wake up in the Dominant setup, once and nowhere else", () => {
+    for (const [setup, stays] of [["Dominant", false], ["Switch", true]] as const) {
+        player().Ownership = null;
+        start(setup);
+        rules.applyRulePreset({ id: "doll" });
+        rules.setRuleActive(TALK, true);
+        delete rules.Data.ownInDominant;
+        rules.Unload();
+        rules.Load();
+        assert.equal(rules.ruleInEffect(TALK), stays, setup);
+        assert.equal(rules.ActivePreset?.id, stays ? "doll" : undefined, setup);
+        rules.setRuleActive(TALK, true);
+        rules.Unload();
+        rules.Load();
+        assert.equal(rules.ruleInEffect(TALK), true, `${setup}, the next time`);
+        rules.applyRulePreset(null);
+        rules.setRuleActive(TALK, false);
+    }
+});
+
+test("somebody Dominant can play for rules, once their BCS knows how", () => {
+    start("Dominant");
+    const them = person(STRANGER);
+    Object.assign(them, { IsPlayer: () => false });
+    g.ChatRoomCharacter = [g.Player, them];
+    const character = getChatroomCharacter(STRANGER)!;
+    character.BCSData = { bets: { dominant: true } };
+    (bets as unknown as { table: unknown }).table = null;
+    Object.defineProperty(bets, "Other", { configurable: true, get: () => ({ member: STRANGER, name: "S" }) });
+    const stake = (who: number) => bets.stakeRefusal({ kind: "rules", who });
+    assert.equal(stake(ME), null);
+    character.BCSVersion = "0.3.0";
+    assert.match(stake(STRANGER)!, /once their BCS is updated to 0\.3\.1/);
+    character.BCSVersion = "0.3.1";
+    assert.equal(stake(STRANGER), null);
 });
 
 test("the owner cannot let go while a lost bet is open", () => {
@@ -218,6 +349,8 @@ test("from before 0.2.0: an owner who put something on them stays in control, an
     authority.tick();
     await settle();
     assert.equal(asked, 1, "their own rule does not count");
+    assert.equal(rules.ruleInEffect(TALK), true, "and stays");
+    rules.setRuleActive(TALK, false);
     ownerCan(false);
 });
 
@@ -273,13 +406,22 @@ test("on the owner's side: what they see follows what the other one says", () =>
     assert.deepEqual(seen(), [false, true, false, false, true], "Dominant");
     said(false, ME);
     assert.deepEqual(seen(), [true, false, true, true, true], "Dominant, and gave control");
+    // Somebody they do not belong to, but whom they let change their rules
+    (them as unknown as { Ownership: unknown }).Ownership = undefined;
+    const looks = (role: string, only = false): boolean[] => {
+        character.BCSData = { bets: { dominant: true }, authority: { "rules.edit.role": role, "gui.view.role": "BC Owner", ...(only ? { keys: { member: OWNER, name: "K", only: true } } : {}) } };
+        return ["rules.edit", "gui.view"].map((id) => authority.remoteHasPermission(character, id));
+    };
+    assert.deepEqual(looks("BC Owner"), [false, false]);
+    assert.deepEqual(looks("Public"), [true, true]);
+    assert.deepEqual(looks("Public", true), [false, true], "they still may look while somebody else holds them");
 });
 
 test("the last page before a setup says who controls you", () => {
     const say = (id: SetupId, owner: Parameters<typeof describePlan>[2]): string => describePlan(setupById(id)!.plan, id === "Dominant", owner).join(" ");
     assert.match(say("Dominant", "none"), /Nobody can control you\. If someone collars you/);
     for (const owner of ["new", "left out"] as const) {
-        assert.match(say("Dominant", owner), /not even your owner.*never apply to you/);
+        assert.match(say("Dominant", owner), /not even your owner.*that others put on you go off. Your own stay/);
     }
     assert.match(say("Dominant", "in control"), /except your owner.*still apply to you/);
     assert.match(say("Switch", "left out"), /Your owner gets full control, and keeps it/);

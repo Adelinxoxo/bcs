@@ -528,8 +528,8 @@ export default class Core extends ModuleInstance {
     }
 
     /**
-     * Why this setup cannot be chosen right now, or null. "Dominant" switches
-     * every rule off, so it must not become a way out of what others hold.
+     * Why this setup cannot be chosen right now, or null. "Dominant" switches off
+     * what others put on the player, so it must not become a way out of what they hold.
      */
     setupRefusal(id: SetupId): string | null {
         if (this.ModuleManager.getModule<Authority>("authority")?.OwnerOnly) {
@@ -565,8 +565,10 @@ export default class Core extends ModuleInstance {
         }
         this.setSetting("setup", id);
         this.completeFirstRun();
-        this.ModuleManager.getModule<Rules>("rules")?.applyPreset();
         BCSNotifyPlayer(`Your setup is now: ${id === "Custom" ? "your own" : id}.`);
+        if (this.Preset === "Dominant") {
+            authority.freeFromOthers();
+        }
         return true;
     }
 

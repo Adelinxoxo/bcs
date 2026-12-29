@@ -14,7 +14,7 @@ import type { Originator } from "@/system/module/ModuleTypes";
 import type Roles from "@/modules/Roles";
 import { Limiter } from "@/system/rules/Limiter";
 import { settingFits } from "@/system/gui/Settings";
-import { ONCE_PART, SAFEWORD_OFF, presetIsOld, presetPayload, resolvePreset } from "@/system/rules/RulePresets";
+import { DOLL_BODY, ONCE_PART, SAFEWORD_OFF, presetIsOld, presetPayload, resolvePreset } from "@/system/rules/RulePresets";
 import type { ActivePreset, RulePreset } from "@/system/rules/RulePresets";
 import type Core from "@/modules/Core";
 import type Authority from "@/modules/Authority";
@@ -88,7 +88,7 @@ export default class Rules extends ModuleInstance {
     }
 
     override get Defaults(): Record<string, unknown> {
-        return { rules: {}, ruleOrder: [], ruleSort: "category", globalConditions: {}, bcxRules: {}, ownerLocks: [], preset: null, beforePreset: {}, totalBlind: false };
+        return { rules: {}, ruleOrder: [], ruleSort: "category", globalConditions: {}, bcxRules: {}, ownerLocks: [], preset: null, beforePreset: {}, totalBlind: false, dollSounds: false };
     }
 
     /** The shared conditions set that rules with `useGlobal` follow. Never has a timer. */
@@ -389,7 +389,7 @@ export default class Rules extends ModuleInstance {
      */
     applyRulePreset(raw: unknown, by?: Originator): number | null {
         const preset = resolvePreset(raw, (id) => this.registry.has(id));
-        if ((preset === null && raw !== null) || (preset !== null && this.Preset === "Dominant")) {
+        if (preset === null && raw !== null) {
             return null;
         }
         const current = this.ActivePreset, next = preset?.rules ?? {};
@@ -487,10 +487,6 @@ export default class Rules extends ModuleInstance {
     }
 
     setRuleActive(id: string, active: boolean, by?: Originator): void {
-        if (active && this.Preset === "Dominant") {
-            BCSNotifyPlayer("Your Dominant preset does not accept rules.");
-            return;
-        }
         if (!active && this.isRuleCollarLocked(id)) {
             BCSNotifyPlayer("This rule is held by your eternal collar and cannot be switched off.");
             return;
@@ -524,19 +520,21 @@ export default class Rules extends ModuleInstance {
         this.Events.emit("ruleChanged", { rule: id, active });
     }
 
-    /** Re-applies the preset: Dominant uninstalls everything, others restore active rules. */
-    applyPreset(): void {
-        if (this.Preset === "Dominant") {
-            for (const id of [...this.installed]) {
-                this.uninstallRule(id);
-            }
-        } else {
-            for (const id of this.registry.keys()) {
-                if (this.peekRuleState(id).active) {
-                    this.installRule(id);
-                }
+    /** Switches off what comes from people who have no say over the player any more, or with `all` everything. Returns how many rules. */
+    dropOthers(all = false): number {
+        const authority = this.ModuleManager.getModule<Authority>("authority");
+        const goes = (by: Originator | null | undefined, id: string): boolean => all || authority?.hasSay(by?.member, "rules.edit", id) === false;
+        const on = (): string[] => [...this.registry.keys()].filter((id) => this.peekRuleState(id).active && !this.isRuleBetHeld(id));
+        const before = on().length;
+        if (this.ActivePreset && goes(this.PresetGiver, "_global_")) {
+            this.applyRulePreset(null);
+        }
+        for (const id of on()) {
+            if (goes(this.peekRuleState(id).addedBy, id)) {
+                this.setRuleActive(id, false);
             }
         }
+        return before - on().length;
     }
 
     setRuleEnforce(id: string, value: boolean): void {
@@ -580,10 +578,6 @@ export default class Rules extends ModuleInstance {
 
     /** Whether the rule currently applies (active + conditions met). */
     ruleInEffect(id: string): boolean {
-        // Also when nobody controls them only since a moment ago, because their owner let go
-        if (this.Preset === "Dominant") {
-            return false;
-        }
         // What was lost in a bet counts always: no conditions; BCX only where it would clash
         const deferred = this.ruleDeferredToBCX(id);
         if (this.isRuleBetHeld(id)) {
@@ -650,7 +644,7 @@ export default class Rules extends ModuleInstance {
      * those that only record here while BCX really blocks.
      */
     bcxTwins(): string[] {
-        if (!this.Config.Active || this.Preset === "Dominant") {
+        if (!this.Config.Active) {
             return [];
         }
         const twins: string[] = [];
@@ -753,11 +747,17 @@ export default class Rules extends ModuleInstance {
         }
 
         this.blindInTheHarshest();
-        if (this.Preset !== "Dominant") {
-            for (const id of this.registry.keys()) {
-                if (this.peekRuleState(id).active) {
-                    this.installRule(id);
-                }
+        this.soundsForDolls();
+        // Until 0.3.0 no rule was in effect in the Dominant setup. What is still on from then must not suddenly take hold
+        if (this.Data.ownInDominant !== true) {
+            this.Data.ownInDominant = true;
+            if (this.Preset === "Dominant") {
+                this.dropOthers(true);
+            }
+        }
+        for (const id of this.registry.keys()) {
+            if (this.peekRuleState(id).active) {
+                this.installRule(id);
             }
         }
 
@@ -827,6 +827,19 @@ export default class Rules extends ModuleInstance {
         const wanted = ["complete", "unheard"].includes(this.ActivePreset?.id ?? "") ? this.ActivePreset!.rules[id]!.value : undefined;
         if (wanted !== undefined && this.peekRuleState(id).active && this.peekRuleState(id).settings.value === "Heavy" && !this.isRuleBetHeld(id)) {
             this.ruleState(id).settings.value = wanted;
+        }
+    }
+
+    /** In 0.3.0 a Doll could only wiggle. Whoever is one gets the sounds into the gag back, once. */
+    private soundsForDolls(): void {
+        if (this.Data.dollSounds === true) {
+            return;
+        }
+        this.Data.dollSounds = true;
+        const id = "control.activities";
+        const { active, settings } = this.peekRuleState(id);
+        if (this.ActivePreset?.id === "doll" && active && settings.ownBody === "Only a wiggle" && !this.isRuleBetHeld(id)) {
+            this.ruleState(id).settings.ownBody = DOLL_BODY;
         }
     }
 
@@ -1156,9 +1169,6 @@ export default class Rules extends ModuleInstance {
             if (!authority?.hasPermission(senderNumber, "rules.edit", "_global_")) {
                 return { ok: false, reason: "no permission for their rules" };
             }
-            if (value !== null && this.Preset === "Dominant") {
-                return { ok: false, reason: "their Dominant setup does not accept rules" };
-            }
             const before = this.ActivePreset?.name;
             const skipped = this.applyRulePreset(value ?? null, { member: senderNumber, name: nameOf(sender) });
             if (skipped === null) {
@@ -1176,9 +1186,6 @@ export default class Rules extends ModuleInstance {
         if (action === "setGlobalConditions") {
             if (!authority?.hasPermission(senderNumber, "rules.edit", "_global_")) {
                 return { ok: false, reason: "no permission for when their rules apply" };
-            }
-            if (this.Preset === "Dominant") {
-                return { ok: false, reason: "their Dominant preset does not accept rules" };
             }
             if (this.globalConditionsSealed()) {
                 return { ok: false, reason: "their owner has locked rules that go by it" };
@@ -1215,9 +1222,6 @@ export default class Rules extends ModuleInstance {
         }
         if (this.sealedByOwner(rule)) {
             return { ok: false, reason: "their owner has locked this rule" };
-        }
-        if (this.Preset === "Dominant") {
-            return { ok: false, reason: "their Dominant preset does not accept rules" };
         }
         // Log/announce stay adjustable; everything that could weaken the
         // rule is sealed while the eternal collar is on
@@ -1301,7 +1305,7 @@ export default class Rules extends ModuleInstance {
         const authority = this.ModuleManager.getModule<Authority>("authority");
         const core = this.ModuleManager.getModule<Core>("core");
         if (core?.getSetting<boolean>("askPresets") === false || authority?.isOwner(senderNumber) === true
-            || authority?.KeyHolder?.member === senderNumber || this.Preset === "Dominant" || core?.hardcoreSenderBlock(senderNumber)) {
+            || authority?.KeyHolder?.member === senderNumber || core?.hardcoreSenderBlock(senderNumber)) {
             return null;
         }
         // Whoever may not do it is refused anyway, without bothering the player

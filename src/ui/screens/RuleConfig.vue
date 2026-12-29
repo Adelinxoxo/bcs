@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject } from "vue";
 import { NAV_KEY } from "@/ui/nav";
-import { isDominant, useBcsVersion, useNow } from "@/ui/composables";
+import { isClosed, useBcsVersion, useNow } from "@/ui/composables";
 import SettingRow from "@/ui/components/SettingRow.vue";
 import Conditions from "@/ui/screens/Conditions.vue";
 import { PICKER_KEY } from "@/ui/picker";
@@ -59,7 +59,7 @@ const ownerLocked = computed(() => {
 });
 const canEdit = computed(() => {
     version.value;
-    return access.canEdit() && (isOwner || !ownerLocked.value) && (state.value.active || !isDominant(core, props.member));
+    return access.canEdit() && (isOwner || !ownerLocked.value) && (state.value.active || !isClosed(props.member));
 });
 const collarLocked = computed(() => {
     version.value;

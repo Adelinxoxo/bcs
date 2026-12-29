@@ -1,5 +1,20 @@
 # BCS change log
 
+## 0.3.1
+
+- Dominant setup: the player can put anything on themselves: rules, presets, strict mode, and curses, for example to keep hair, eyes or freckles with every outfit. The button for curses was missing, and no rule or curse was ever in effect
+- Dominant setup: the permissions decide what others may do, and they start at nobody. Until now every rule and curse of somebody else was refused, even when the player had allowed it under Permissions. Keys can be handed over as well, but nobody can ask for them. The page of the permissions says "Nobody" where it said "BC Owner", as long as the owner has no control
+- Dominant setup: becoming Dominant switches off the rules and curses of others, except those of people who are still allowed to, and says how many. The same happens when an owner with control releases the player or gives the control back. Before, they rested and came back with the next setup. The player's own stay on
+- Dominant setup: rules and curses that were on while they rested are switched off once with this version, so that nothing takes hold by surprise
+- Dominant setup: rules can be at stake in a bet, and the log is kept like in every other setup
+- Whoever may change the rules, curses, roles or permissions of somebody can look into their BCS as well. A permission that was given by hand was worth nothing as long as looking was not allowed too
+- Curses that are switched on again belong to whoever did that, as rules do
+- Curses on eyes, eyebrows, mouth and the like leave the expression alone. The game stores it with them, so closing the eyes or smiling was undone after a second or two. When other eyes are put back, they stay closed or open as they are
+- Several allowed items of the same kind, like the same hair in two colors: all of them are accepted. Until now only the first one was, and the others were changed back into it
+- Several curses that take effect at once are one message for the player instead of one for each
+- Doll: moaning, whimpering, groaning, giggling and talking into the gag work again besides the wiggle. Whoever became a Doll in 0.3.0 gets this by itself. "Forbid activities" has "A wiggle and sounds into the gag" to choose
+- Home counts only the curses that are on
+
 ## 0.3.0
 
 - Whoever is in charge of the player gets through the rules: their owner in the game, whoever has their keys, and whoever put the preset on them that a rule belongs to. The last one ends with the preset. Until now only the owner did. It counts for sending whispers, beeps and beep messages, clicking others, profiles, being summoned and being put on a leash. The page of each of these rules names the people, and the Rules tab shows them under the preset

@@ -228,7 +228,7 @@ inTime("in a background tab, with one look a minute, it takes a little longer", 
     assert.equal(alerts().length, 1);
 });
 
-inTime("a Dominant finds it in the log, but nothing about themselves", () => {
+inTime("a Dominant finds it in the log, next to what is about themselves", () => {
     (g.Player as { Ownership: unknown }).Ownership = null;
     core.setSetting("setup", "Dominant");
     const log = new Logging(parent as never);
@@ -237,7 +237,8 @@ inTime("a Dominant finds it in the log, but nothing about themselves", () => {
     looks(0, 2, online());
     beepFrom(PET, { message: "Here", yours: true });
     log.log("other", "Something about the player");
-    assert.deepEqual(log.Entries.map((entry) => entry.message.split(",")[0]), ["Noticed: Pet is online", "Noticed: Pet's BCS is running again."]);
+    assert.deepEqual(log.Entries.map((entry) => entry.message.split(",")[0]), 
+        ["Noticed: The saved BCS of Sub was gone. It was put back from a copy.", "Noticed: Pet is online", "Noticed: Pet's BCS is running again.", "Something about the player"]);
 });
 
 inTime("it can be switched off", () => {

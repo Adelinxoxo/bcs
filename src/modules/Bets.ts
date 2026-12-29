@@ -28,6 +28,7 @@ import { OutfitStore } from "@/system/bets/OutfitStore";
 import { coverOf, coverOfPick, hiddenUnder, isCovered, listed } from "@/system/bets/Cover";
 import { captureItemSpec, wearSpec } from "@/system/curses/CurseTypes";
 import { clubTime } from "@/modules/Strict";
+import { takesNothing } from "@/system/setup/Setups";
 import type Authority from "@/modules/Authority";
 import type Core from "@/modules/Core";
 import type Curses from "@/modules/Curses";
@@ -536,8 +537,7 @@ export default class Bets extends ModuleInstance {
         const name = this.myName;
         switch (stake.kind) {
             case "rules":
-                return this.Preset === "Dominant" ? `rules never apply to ${name}, who is Dominant`
-                    : "rules" in stake && Object.keys(stake.rules ?? {}).every((id) => this.fixedRule(id))
+                return "rules" in stake && Object.keys(stake.rules ?? {}).every((id) => this.fixedRule(id))
                         ? `${name}'s owner has locked these rules` : null;
             case "set":
                 return "items" in stake ? this.takenRefusal(name, this.me, stake.items!)
@@ -562,7 +562,7 @@ export default class Bets extends ModuleInstance {
         const debts = this.remoteDebts(them);
         switch (stake.kind) {
             case "rules":
-                return them.BCSData?.["bets"]?.["dominant"] === true ? `rules never apply to ${other.name}, who is Dominant` : null;
+                return takesNothing(them) ? `${other.name} is Dominant, and rules only work for them once their BCS is updated to 0.3.1` : null;
             case "time": {
                 const { left, endless } = this.sentence(other.member);
                 return left > 0 || (("start" in stake ? stake.start! : 1) > 0 && endless > 0) ? null : `there is no time on ${other.name} to play for`;

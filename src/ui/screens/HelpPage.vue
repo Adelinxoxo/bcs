@@ -120,6 +120,14 @@ const TOPICS: { title: string; answers: Answer[] }[] = [
                 go: { label: "Open Curses", tab: "curses" },
             },
             {
+                ask: "Can I always keep my hair, eyes or freckles?",
+                text: [
+                    "Yes, curse them yourself. Open Curses, click \"Curse a body part\" and then Body. Whatever outfit you put on, they come back. Your face still moves.",
+                    "This works in every setup in which you may change your curses, also as a Dominant. To change something later, remove that curse, change it, and curse it again.",
+                ],
+                go: { label: "Open Curses", tab: "curses" },
+            },
+            {
                 ask: "Does the eternal collar ever come off?",
                 text: [
                     "Nobody can take it off, not you and not your owner. That is the point of it, and why you both had to type a word before it locked.",
@@ -141,11 +149,20 @@ const TOPICS: { title: string; answers: Answer[] }[] = [
             {
                 ask: "I have an owner but I am Dominant. Who controls me?",
                 text: [
-                    "Nobody, not even your owner. In the Dominant setup, rules and curses do not apply to you.",
+                    "Nobody, not even your owner. Only you can put rules and curses on yourself.",
                     "If you want your owner to have control, click \"Give your owner control\" at the top of your BCS, or let them ask for it. Everyone else stays out.",
                     "Once your owner has control, only they can give it back, also if you had another setup before. Otherwise Dominant would be an easy way out.",
                     "In every other setup, your owner always has full control.",
                 ],
+            },
+            {
+                ask: "I am Dominant. What can be on me?",
+                text: [
+                    "Whatever you put on yourself: rules, presets, curses, strict mode. Others can do nothing to you, until you allow it.",
+                    "To allow it, open Permissions and choose who may do what. \"Nobody\" is what it says there at first. To let one person do nearly everything, give them your keys on Home.",
+                    "If you had another setup before, the rules and curses that others put on you went off when you became Dominant. Your own stayed.",
+                ],
+                go: { label: "Open Permissions", tab: "permissions" },
             },
             {
                 ask: "What does \"At your mercy\" do?",

@@ -76,7 +76,7 @@ const LEADER_NOTES: Record<Leader, string> = {
     "BCX leads": "Not sure? Take this one. While a rule or curse is on in BCX, the same one in BCS waits.",
     "BCS leads": "While a rule or curse is on in BCS, the same one in BCX is switched off. It comes back on afterwards.",
 };
-/** In the Dominant setup no rule applies unless the owner has control, so there is nothing to share out. */
+/** Somebody Dominant only has what they put on themselves, so they are spared the question. It is on Home under Settings too. */
 const asksLeader = computed(() => hasBCX && (chosen.value?.id !== "Dominant" || ownerStand === "in control"));
 
 /** The questions that still make sense after the answers so far. */

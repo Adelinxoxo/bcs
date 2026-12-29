@@ -132,12 +132,14 @@ test("Complete Submission sees and hears the room, and can do nothing", () => {
     assert.equal(rules.peekRuleState("control.activities").settings.allowSelf, false);
 });
 
-test("a Doll can wiggle, and everybody else can do as they like with it", () => {
+test("a Doll can wiggle and make sounds into the gag, and everybody else can do as they like with it", () => {
     command(OWNER, "applyPreset", "", { id: "doll" });
     const all = ["Wiggle", "MoanGag", "MasturbateHand", "Nod"].map((Name) => ({ Activity: { Name } }));
     const names = (self: boolean): string[] => hookResult("ActivityAllowedForGroup", [{ IsPlayer: () => self }, "ItemArms"], all).map((a) => a.Activity.Name);
-    assert.deepEqual(names(true), ["Wiggle"]);
+    assert.deepEqual(names(true), ["Wiggle", "MoanGag"]);
     assert.equal(names(false).length, 4);
+    rules.setRuleSetting("control.activities", "ownBody", "Only a wiggle");
+    assert.deepEqual(names(true), ["Wiggle"]);
     rules.setRuleSetting("control.activities", "ownBody", "Small sounds and movements");
     assert.deepEqual(names(true), ["Wiggle", "MoanGag", "Nod"]);
     rules.setRuleSetting("control.activities", "ownBody", "All of them");
@@ -146,6 +148,25 @@ test("a Doll can wiggle, and everybody else can do as they like with it", () => 
     for (const id of ["settings.bodyMod", "settings.cosplayChange", "other.summon", "protect.breakup", "social.friendListChanges", "rooms.adminPowers"]) {
         assert.ok(of("doll")[id], id);
     }
+});
+
+test("whoever became a Doll in 0.3.0 gets the sounds back, once", () => {
+    const old = (): void => {
+        rules.setRuleSetting("control.activities", "ownBody", "Only a wiggle");
+        (rules as unknown as { soundsForDolls(): void }).soundsForDolls();
+    };
+    const body = (): unknown => rules.peekRuleState("control.activities").settings.ownBody;
+    command(OWNER, "applyPreset", "", { id: "doll" });
+    rules.Data.dollSounds = false;
+    old();
+    assert.equal(body(), of("doll")["control.activities"]!.ownBody);
+    old();
+    assert.equal(body(), "Only a wiggle", "chosen afterwards, it stays");
+    command(OWNER, "applyPreset", "", null);
+    rules.setRuleActive("control.activities", true);
+    rules.Data.dollSounds = false;
+    old();
+    assert.equal(body(), "Only a wiggle", "without the Doll it was chosen");
 });
 
 test("an admin's powers are gone, but the game may still open the room again", () => {

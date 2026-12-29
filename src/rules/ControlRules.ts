@@ -86,13 +86,13 @@ export const ForbidCommands: RuleDefinition = {
     },
 };
 
+const GAG_SOUNDS = ["MoanGag", "MoanGagTalk", "MoanGagWhimper", "MoanGagGroan", "MoanGagAngry", "MoanGagGiggle"];
+
 /** What is left of the activities on the player's own body, by the name of the option; undefined = everything. */
 const OWN_BODY: Record<string, readonly string[] | undefined> = {
     "All of them": undefined,
-    "Small sounds and movements": [
-        "Wiggle", "Nod", "StruggleArms", "StruggleLegs",
-        "MoanGag", "MoanGagTalk", "MoanGagWhimper", "MoanGagGroan", "MoanGagAngry", "MoanGagGiggle",
-    ],
+    "Small sounds and movements": ["Wiggle", "Nod", "StruggleArms", "StruggleLegs", ...GAG_SOUNDS],
+    "A wiggle and sounds into the gag": ["Wiggle", ...GAG_SOUNDS],
     "Only a wiggle": ["Wiggle"],
 };
 

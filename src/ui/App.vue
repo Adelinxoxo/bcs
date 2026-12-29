@@ -151,7 +151,7 @@ const keys = computed(() => {
     version.value;
     return (character.value ? authority?.remoteKeyHolder(character.value) : authority?.KeyHolder) ?? null;
 });
-/** Dominant, and no owner has control: nobody controls them, so there are no keys to ask for. */
+/** Dominant, and no owner has control: they are not asked for their keys, but can hand them over themselves. */
 const uncontrolled = computed(() => character.value?.BCSData?.["bets"]?.["dominant"] === true);
 /** The viewer owns them in the game, but they are Dominant and did not give them control. */
 const leftOut = computed(() => {
@@ -227,7 +227,7 @@ const status = computed(() => {
         }
         const setup = coreModule?.getPreset() ?? "Switch";
         if (setup === "Dominant" && Player.Ownership) {
-            return ownerLeftOut.value ? `Owned by ${Player.Ownership.Name}. Your setup: Dominant. Nobody controls you, not even your owner.`
+            return ownerLeftOut.value ? `Owned by ${Player.Ownership.Name}. Your setup: Dominant, so not even your owner controls you.`
                 : `Owned by ${Player.Ownership.Name}, who controls your BCS. Your setup: Dominant, so nobody else does.`;
         }
         return `${Player.Ownership ? `Owned by ${Player.Ownership.Name}. ` : ""}`
@@ -303,10 +303,9 @@ async function flipHardcore(): Promise<void> {
     }
     touch();
 }
-/** Nobody controls a Dominant, so these two would do nothing for them. */
 const ownSwitches = computed(() => {
     version.value;
-    return member.value === null && !welcome.value && !win.betsOnly.value && (coreModule?.getPreset() !== "Dominant" || strictOn.value || hardcoreOn.value);
+    return member.value === null && !welcome.value && !win.betsOnly.value;
 });
 
 const bets = core.ModuleManager.getModule<Bets>("bets");

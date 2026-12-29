@@ -107,8 +107,8 @@ function removeCurse(): void {
             <label class="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 hover:bg-surface" :class="{ 'opacity-50': !canEdit }">
                 <SwitchBox
                     role="switch"
-                    :on="slot.active" :disabled="!canEdit"
-                    @flip="set(() => access.setActive(props.group, !slot!.active))"
+                    :on="access.isOn(slot)" :disabled="!canEdit"
+                    @flip="set(() => access.setActive(props.group, !access.isOn(slot!)))"
                 />
                 <span>The curse is on</span>
             </label>

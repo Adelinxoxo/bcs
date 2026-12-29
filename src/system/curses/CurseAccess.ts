@@ -1,4 +1,5 @@
 import { CurseSlotData } from "@/system/curses/CurseTypes";
+import { takesNothing } from "@/system/setup/Setups";
 import { SendBCSMessage } from "@/utils/Messaging";
 import type { ConditionData } from "@/system/conditions/Conditions";
 import type Curses from "@/modules/Curses";
@@ -12,6 +13,8 @@ import type { BCSCharacter } from "@/utils/BCSCharacter";
 export interface CurseAccess {
     slots(): Record<string, CurseSlotData>;
     slot(group: string): CurseSlotData | undefined;
+    /** Whether a curse is in force. */
+    isOn(slot: CurseSlotData): boolean;
     canEdit(): boolean;
     /** The character whose appearance is consulted (for worn-item display) */
     subject(): Character;
@@ -39,6 +42,10 @@ export class LocalCurseAccess implements CurseAccess {
 
     slot(group: string): CurseSlotData | undefined {
         return this.curses.getSlot(group);
+    }
+
+    isOn(slot: CurseSlotData): boolean {
+        return slot.active;
     }
 
     canEdit(): boolean {
@@ -111,6 +118,10 @@ export class RemoteCurseAccess implements CurseAccess {
 
     slot(group: string): CurseSlotData | undefined {
         return this.slots()[group];
+    }
+
+    isOn(slot: CurseSlotData): boolean {
+        return slot.active && !takesNothing(this.character);
     }
 
     canEdit(): boolean {
