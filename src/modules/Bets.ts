@@ -24,7 +24,7 @@ import type { Game, Outcome, RestraintSet, SetItem, Stake } from "@/system/bets/
 import { clothesAmong, clothingPlaces, keptOff } from "@/system/bets/Outfit";
 import type { ClothItem, PutAway } from "@/system/bets/Outfit";
 import { outfitsFromFile } from "@/system/bets/OutfitFile";
-import { OutfitStore } from "@/system/bets/OutfitStore";
+import { AccountStore } from "@/system/storage/AccountStore";
 import { coverOf, coverOfPick, hiddenUnder, isCovered, listed } from "@/system/bets/Cover";
 import { captureItemSpec, wearSpec } from "@/system/curses/CurseTypes";
 import { clubTime } from "@/modules/Strict";
@@ -1621,10 +1621,10 @@ export default class Bets extends ModuleInstance {
 
     // --- Saved sets ---
 
-    private readonly store = new OutfitStore();
+    private readonly store = new AccountStore<RestraintSet>("BCSOutfits");
 
     get Sets(): RestraintSet[] {
-        return this.store.sets;
+        return this.store.items;
     }
 
     /** Before 0.3.0 they were part of the save itself. */

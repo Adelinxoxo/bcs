@@ -404,7 +404,7 @@ export default class TextCommands extends ModuleInstance {
     /** Also for when the window itself is what does not work. */
     private async copyReport(): Promise<void> {
         const report = writeReport(this.Core, "");
-        const where = `Send it to adelinxoxo on Discord${REPORT_PAGE === "" ? "" : ` or put it on ${EscapeHtml(REPORT_PAGE)}`}, `
+        const where = `Paste it to adelinxoxo on Discord${REPORT_PAGE === "" ? "" : ` or put it on ${EscapeHtml(REPORT_PAGE)}`}, `
             + "and write what you did and what happened. There are no names in it.";
         this.reply(await copyText(report)
             ? `The report is copied. ${where}`

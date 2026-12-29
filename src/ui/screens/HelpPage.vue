@@ -210,8 +210,8 @@ const TOPICS: { title: string; answers: Answer[] }[] = [
             {
                 ask: "Something does not work. Whom do I tell?",
                 text: [
-                    "Click \"Report a problem\" at the top of this page, or type /bcs report in the chat. BCS then writes down which versions you use and what went wrong, without any names.",
-                    "Send that to adelinxoxo on Discord, or put it on the project page. Say what you did and what happened. A screenshot helps.",
+                    "Click \"Report a problem\" at the top of this page, write what you did and what happened, and click \"Send it\". BCS adds which versions you use and what went wrong.",
+                    "You can also copy it, there or with /bcs report in the chat, and send it to adelinxoxo on Discord or put it on the project page. There you can add a screenshot, which helps.",
                     BCS_REPO ? `${BCS_REPO}/issues` : "",
                 ].filter((line) => line !== ""),
             },

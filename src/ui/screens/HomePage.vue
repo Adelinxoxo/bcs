@@ -14,6 +14,7 @@ import Relationships from "@/ui/screens/Relationships.vue";
 import RolesView from "@/ui/screens/RolesView.vue";
 import RoomsView from "@/ui/screens/RoomsView.vue";
 import ReportPage from "@/ui/screens/ReportPage.vue";
+import ReportsView from "@/ui/screens/ReportsView.vue";
 import Setup from "@/ui/screens/Setup.vue";
 import StrictView from "@/ui/screens/StrictView.vue";
 import EternalView from "@/ui/screens/EternalView.vue";
@@ -28,6 +29,7 @@ import type Bets from "@/modules/Bets";
 import type Core from "@/modules/Core";
 import type Curses from "@/modules/Curses";
 import type Eternal from "@/modules/Eternal";
+import type Reports from "@/modules/Reports";
 import type Rules from "@/modules/Rules";
 import type Strict from "@/modules/Strict";
 import type { IconName } from "@/ui/icons";
@@ -96,6 +98,7 @@ const curses = modules.getModule<Curses>("curses");
 const bets = modules.getModule<Bets>("bets");
 const eternal = modules.getModule<Eternal>("eternal");
 const strict = modules.getModule<Strict>("strict");
+const reports = modules.getModule<Reports>("reports");
 const coreModule = modules.getModule<Core>("core");
 const authority = modules.getModule<AuthorityModule>("authority");
 const character = bcsCharacter(props.member);
@@ -142,6 +145,15 @@ function setupState(): State {
     return { status: setup === "Custom" ? "Your own" : setup };
 }
 
+function waitingState(): State {
+    const waiting = reports?.Waiting.length ?? 0;
+    return waiting > 0 ? { note: `${waiting} still waiting` } : {};
+}
+function receivedState(): State {
+    const fresh = reports?.Received.filter((report) => !report.read).length ?? 0;
+    return fresh > 0 ? { note: `${fresh} new`, lit: "on" } : {};
+}
+
 const ROLES: Box = { icon: "roles", label: "Roles", note: "Mistress, co-owner, more", module: "roles", component: RolesView };
 const GROUPS: { title: string; boxes: Box[] }[] = [
     {
@@ -182,7 +194,8 @@ const GROUPS: { title: string; boxes: Box[] }[] = [
             { icon: "pet", label: "Pet", note: "Food, water and training", module: "pet" },
             { icon: "typing", label: "Typing indicator", note: "See who is typing", module: "typing" },
             { icon: "help", label: "Help", note: "Common questions", component: HelpPage },
-            { icon: "report", label: "Report a problem", note: "Something is broken", component: ReportPage },
+            { icon: "report", label: "Report a problem", note: "Something is broken", component: ReportPage, state: waitingState },
+            ...(local && reports?.Receives ? [{ icon: "logs" as const, label: "Reports from players", note: "What they sent", component: ReportsView, state: receivedState }] : []),
             { icon: "about", label: "About", note: "What is new", component: AboutPage, state: () => ({ status: BCS_VERSION }) },
         ],
     },

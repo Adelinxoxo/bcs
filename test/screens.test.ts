@@ -1,5 +1,5 @@
 import { outfitToCode, outfitsToFile } from "@/system/bets/OutfitFile";
-import { OutfitStore } from "@/system/bets/OutfitStore";
+import { AccountStore } from "@/system/storage/AccountStore";
 import { pack, unpack } from "@/utils/Pack";
 import type { RestraintSet } from "@/system/bets/BetTypes";
 import assert from "node:assert/strict";
@@ -11,10 +11,15 @@ import BetsPage from "@/ui/screens/BetsPage.vue";
 import EternalView from "@/ui/screens/EternalView.vue";
 import RestraintSets from "@/ui/screens/RestraintSets.vue";
 import CursesList from "@/ui/screens/CursesList.vue";
+import HomePage from "@/ui/screens/HomePage.vue";
+import ReportPage from "@/ui/screens/ReportPage.vue";
+import ReportsView from "@/ui/screens/ReportsView.vue";
 import RuleConfig from "@/ui/screens/RuleConfig.vue";
 import RulePresets from "@/ui/screens/RulePresets.vue";
 import RulesPage from "@/ui/screens/RulesPage.vue";
 import { CHANGES } from "@/system/Changes";
+import { REPORTS_TO } from "@/system/Constants";
+import type Reports from "@/modules/Reports";
 import { settle, tick } from "./dom";
 import type { FakeNode } from "./dom";
 import { ME, OWNER, STRANGER, authority, bets, core, eternal, g, modules, sent, strict } from "./world";
@@ -348,7 +353,7 @@ test("outfits are packed small, with every letter kept", () => {
     const before = account.BCSOutfits;
     for (const broken of ["", "?", "abcd", pack(text).slice(0, 200), pack("5"), pack("null")]) {
         account.BCSOutfits = broken;
-        assert.deepEqual(new OutfitStore().sets, [], broken.slice(0, 10));
+        assert.deepEqual(new AccountStore<RestraintSet>("BCSOutfits").items, [], broken.slice(0, 10));
     }
     account.BCSOutfits = before ?? null;
 });
@@ -369,17 +374,17 @@ test("outfits have a place of their own, move there once, and survive a lost con
         assert.notEqual(account.BCSOutfits, before);
         // The last change never got to the server
         account.BCSOutfits = before;
-        assert.deepEqual(new OutfitStore().sets.map((set) => set.name), ["Ropes", "Doll"]);
+        assert.deepEqual(new AccountStore<RestraintSet>("BCSOutfits").items.map((set) => set.name), ["Ropes", "Doll"]);
         assert.notEqual(account.BCSOutfits, before, "and now it is sent after all");
         // Everything is deleted here, and another computer still has its old copy
         const old = { ...copies };
         bets.forgetSets();
         assert.deepEqual([Object.keys(copies), bets.Sets], [[], []]);
         Object.assign(copies, old);
-        assert.deepEqual(new OutfitStore().sets, []);
+        assert.deepEqual(new AccountStore<RestraintSet>("BCSOutfits").items, []);
         bets.saveWorn(wearing, "New", true);
         Object.assign(copies, old);
-        assert.deepEqual(new OutfitStore().sets.map((set) => set.name), ["New"]);
+        assert.deepEqual(new AccountStore<RestraintSet>("BCSOutfits").items.map((set) => set.name), ["New"]);
     } finally {
         g.localStorage = real;
     }
@@ -473,4 +478,57 @@ test("with the Dominant setup everything can be put on oneself, and it says that
         main.getPreset = real;
         player.Ownership = owner;
     }
+});
+
+test("a report is sent with a click, waits where it can be seen, and shows up for whoever works on BCS", async (t) => {
+    const reports = modules.reports as Reports;
+    let { page, close } = open(ReportPage, {});
+    const send = (): FakeNode => find(page, "button", "Send it");
+    assert.equal(send().props["disabled"], true, "not without a word about what happened");
+    const field = page.all().find((node) => node.tag === "textarea")!;
+    field.value = "The Pet preset did nothing";
+    field.fire("input");
+    await settle();
+    assert.equal(send().props["disabled"], false);
+    send().click();
+    await settle();
+    assert.match(page.textContent, /Sending\.\.\./);
+    assert.match(page.textContent, /Still waiting/);
+    assert.match(reports.Waiting[0]!.text, /The Pet preset did nothing/);
+    assert.match(reports.Waiting[0]!.text, /BCS \d/);
+    // Nobody is there for a while
+    const real = Date.now;
+    t.after(() => { Date.now = real; });
+    Date.now = () => real() + 20_000;
+    await new Promise((resolve) => { setTimeout(resolve, 1100); });
+    await settle();
+    assert.match(page.textContent, /could not be sent right now/);
+    const { id, at, text } = reports.Waiting[0]!;
+    (reports as unknown as { arrived(id: string): void }).arrived(id);
+    await settle();
+    assert.match(page.textContent, /It has arrived/);
+    assert.equal(/Still waiting/.test(page.textContent), false);
+    close();
+    // Home of everybody, and of the account that gets them
+    ({ page, close } = open(HomePage, {}));
+    assert.equal(page.textContent.includes("Reports from players"), false);
+    close();
+    (g.Player as { MemberNumber: number }).MemberNumber = REPORTS_TO;
+    (reports as unknown as { onReport(from: number, name: string, report: object): void }).onReport(STRANGER, "Stranger", { id, at, text });
+    ({ page, close } = open(HomePage, {}));
+    assert.match(page.textContent, /Reports from players\s*1 new/);
+    close();
+    ({ page, close } = open(ReportsView, {}));
+    assert.match(page.textContent, /Stranger \(9\).*New.*The Pet preset did nothing/s);
+    close();
+    ({ page, close } = open(ReportsView, {}));
+    assert.equal(/New/.test(page.textContent), false, "it was read");
+    find(page, "button", "Delete").click();
+    await settle();
+    assert.equal(reports.Received.length, 1, "asks first");
+    find(page, "button", "Really delete?").click();
+    await settle();
+    assert.match(page.textContent, /Nothing yet/);
+    close();
+    assert.deepEqual(broken, []);
 });

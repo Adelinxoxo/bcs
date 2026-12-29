@@ -37,7 +37,7 @@ The pet part is switched off for now (`PET_PART` in `src/system/Constants.ts`). 
 - BCS is for adults, like the game itself.
 - You are asked before somebody puts you in a preset, unless it is your owner.
 - Strict mode, the eternal collar and the setup "Complete slave" are meant to last, and some presets switch the game's safeword off. You are told what each of them does before it goes on. Turn them on because you mean it, and only with someone you trust.
-- BCS sends nothing about you to its page. It only asks for the newest version number, and that can be switched off.
+- BCS sends nothing about you to its page. It only asks for the newest version number, and that can be switched off. A report of a problem is only sent when you click "Send it".
 
 ## Principles
 
@@ -63,7 +63,7 @@ npm run smoke
 ## Contact
 
 - **Discord:** `adelinxoxo`
-- **Problems and ideas:** type `/bcs report` in the club to copy a report without names, then [open an issue](https://github.com/Adelinxoxo/bcs/issues). Issues are public, so please leave out names and member numbers of other players.
+- **Problems and ideas:** in the club, open BCS and click "Report a problem" on Home. "Send it" makes an email of it for me, with the name and number of your character, by way of a small script at Google (`mailbox/Code.gs`). Where Google cannot be reached, it goes through the game to the account BCS is tested with. Or copy it there, or with `/bcs report`, and [open an issue](https://github.com/Adelinxoxo/bcs/issues). Issues are public, so please leave out names and member numbers of other players.
 - **Security problems:** please write to me on Discord first instead of posting them publicly, so I can fix them before anyone misuses them.
 
 ## Want to continue BCS?

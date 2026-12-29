@@ -67,6 +67,7 @@ export function useBcsVersion(): { version: ReturnType<typeof ref<number>>; touc
         unsubscribers.push(core.Events.on("logReceived", () => touch()));
         unsubscribers.push(core.Events.on("statsReceived", () => touch()));
         unsubscribers.push(core.Events.on("relationshipsReceived", () => touch()));
+        unsubscribers.push(core.Events.on("reportsChanged", touch));
     });
     onUnmounted(() => {
         for (const unsubscribe of unsubscribers.splice(0)) {

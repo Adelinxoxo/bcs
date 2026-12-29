@@ -1,5 +1,10 @@
 # BCS change log
 
+## 0.3.2
+
+- "Report a problem" has a "Send it" button. The report becomes an email, by way of a small script at Google (`mailbox/Code.gs`). Where Google cannot be reached, it goes through the game as a hidden beep to the account BCS is tested with, which only works while that is online. The player's BCS keeps up to three reports and tries again every five minutes and after each login, until one of the two says that it has arrived. Waiting ones can be copied or deleted. The page says that the name and number of the player's character go with it, and nothing is sent before the click. At most five reports a day
+- The account that gets them through the game has "Reports from players" on Home. They are kept with the account, apart from the save of BCS, also after a full reset. Whoever is on its blacklist or ghostlist gets nothing through
+
 ## 0.3.1
 
 - Dominant setup: the player can put anything on themselves: rules, presets, strict mode, and curses, for example to keep hair, eyes or freckles with every outfit. The button for curses was missing, and no rule or curse was ever in effect

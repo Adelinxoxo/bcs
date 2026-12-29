@@ -12,6 +12,7 @@ import Logging from "@/modules/Logging";
 import Overlap from "@/modules/Overlap";
 import Pet from "@/modules/Pet";
 import Relationships from "@/modules/Relationships";
+import Reports from "@/modules/Reports";
 import Roles from "@/modules/Roles";
 import RoomTemplates from "@/modules/RoomTemplates";
 import Rules from "@/modules/Rules";
@@ -47,6 +48,7 @@ export default class ModuleManager {
             new Strict(parent),
             new Watch(parent),
             new Overlap(parent),
+            new Reports(parent),
             new TextCommands(parent),
             new GUI(parent),
             new Core(parent),

@@ -16,6 +16,14 @@ export const BCS_REPO: string = BCS_SOURCE_URL;
 export const BCS_VERSION_ENDPOINT: string = BCS_HOME_URL === "" ? "" : `${BCS_HOME_URL}/version.json`;
 export const BCS_VERSION = BCS_BUILD;
 
+/**
+ * Where "Report a problem" sends to: the web address of the script in mailbox/Code.gs, which makes an email of it.
+ * Empty = there is none. Set it, and the account below, to your own when you continue BCS.
+ */
+export const REPORTS_MAILBOX: string = "https://script.google.com/macros/s/AKfycbyls9TJBk8srRTnPCEfrpRV2KD3jKNSgUkINoHVHckidaTpfTChqLe0Q0vdVtIolGRONA/exec";
+/** PermaTest, the account BCS is tested with: gets a report through the game when the mailbox cannot be reached. */
+export const REPORTS_TO: number = 263685;
+
 export const BCS_STORAGE = "BCS";
 export const BCS_PREFIX = "BCS_";
 

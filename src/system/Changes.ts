@@ -6,6 +6,17 @@ export interface VersionNotes {
 
 export const CHANGES: VersionNotes[] = [
     {
+        version: "0.3.2",
+        changes: [
+            "Report a problem: write what happened, click \"Send it\", and it reaches us. No Discord or GitHub needed. If it cannot be sent right away, your BCS keeps it and tries again",
+            // 0.3.1 came out the same day: its changes once more in short, so that nobody misses them
+            "Since 0.3.1, Dominants can put anything on themselves: rules, presets, strict mode, or curses to always keep the same hair, eyes or freckles. What was still on from before is switched off once",
+            "Dominants are still closed to everyone else, but whoever they allow under Permissions, or give their keys, really gets in now",
+            "A curse on eyes, eyebrows or mouth leaves your face alone: you can close your eyes and smile again. And a Doll can moan, whimper and groan into a gag again, besides the wiggle",
+            "The same hair or item can be allowed in more than one color under a curse. When a new outfit breaks many curses at once, you get one message instead of one for each",
+        ],
+    },
+    {
         version: "0.3.1",
         changes: [
             "Dominants can put anything on themselves now: rules, presets, strict mode, or curses to always keep the same hair, eyes or freckles. What was still on from before is switched off once",

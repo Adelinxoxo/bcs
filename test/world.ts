@@ -4,6 +4,7 @@ import Bets from "@/modules/Bets";
 import Commands from "@/modules/Commands";
 import Core from "@/modules/Core";
 import Overlap from "@/modules/Overlap";
+import Reports from "@/modules/Reports";
 import Roles from "@/modules/Roles";
 import Rules from "@/modules/Rules";
 import Strict from "@/modules/Strict";
@@ -129,10 +130,12 @@ beforeEach(async () => {
         },
     };
     modules = {};
-    for (const Module of [Roles, Authority, Rules, Bets, Eternal, Strict, Watch, Overlap, Commands, Core]) {
+    for (const Module of [Roles, Authority, Rules, Bets, Eternal, Strict, Watch, Overlap, Reports, Commands, Core]) {
         const module = new (Module as unknown as new (p: unknown) => ModuleInstance)(parent);
         modules[module.Slug] = module;
     }
+    // No test ever writes to the real mailbox
+    (modules.reports as Reports).mailbox = "";
     rules = modules.rules as Rules;
     authority = modules.authority as Authority;
     bets = modules.bets as Bets;

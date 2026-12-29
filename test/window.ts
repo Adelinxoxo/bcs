@@ -42,6 +42,7 @@ import RoomsView from "@/ui/screens/RoomsView.vue";
 import RulePresets from "@/ui/screens/RulePresets.vue";
 import RulesPage from "@/ui/screens/RulesPage.vue";
 import ReportPage from "@/ui/screens/ReportPage.vue";
+import ReportsView from "@/ui/screens/ReportsView.vue";
 import Setup from "@/ui/screens/Setup.vue";
 import SlotGrid from "@/ui/screens/SlotGrid.vue";
 import StatsView from "@/ui/screens/StatsView.vue";
@@ -88,6 +89,7 @@ export const SCREENS: Record<string, [Component, Record<string, unknown>][]> = {
     Relationships: TWICE(RelationshipsView),
     RestraintSets: [[RestraintSets, {}]],
     ReportPage: [[ReportPage, {}]],
+    ReportsView: [[ReportsView, {}]],
     RolesView: TWICE(RolesView),
     RoomsView: [[RoomsView, {}]],
     RuleConfig: [],

@@ -25,6 +25,8 @@ export interface BCSEvents {
     statsReceived: { memberNumber: number };
     /** Fired when a requested remote relationship list (or denial) arrives. */
     relationshipsReceived: { memberNumber: number };
+    /** Fired when a report was sent, has arrived, or was read or deleted. */
+    reportsChanged: undefined;
     /** Fired after the save file has been persisted (any data change). */
     saveSynced: undefined;
     /** Fired when the room roster changes (full sync, member join/leave). */
